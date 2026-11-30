@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {compileBoard,testBoard} from './storyboard.mjs';
+import {compileBoard,testBoard,compileSceneBoard,testSceneBoard} from './storyboard.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
 const skills=JSON.parse(fs.readFileSync(path.join(root,'skills.json'),'utf8'));
@@ -98,7 +98,19 @@ async function execute(phase){
       context.screenplay=await call('02','screenwriter',context);
       context.direction=JSON.parse(await call('03','director',context));
       run.clips=checkDirector(context.direction,author.duration).map(c=>({...c}));run.context=context;save();
-      for(const c of run.clips){
+    }
+    if(phase==='plan'||phase==='boards'){
+      const context=run.context;
+      if(run.settings.board_mode==='scene'){
+        const doc=JSON.parse(await call('board-scene','storyboard_scene',context));
+        const node={id:'compile-scene',role:'image_compiler',status:'running',messages:[{role:'input',content:dump(doc)}],output:'',reasoning:'',started:Date.now()/1000};
+        run.nodes.push(node);save();
+        try{
+          run.scene_board=compileSceneBoard(doc,run.clips);
+          for(const sheet of run.scene_board.sheets)fs.writeFileSync(path.join(folder(),sheet.id+'-image.txt'),sheet.image_prompt);
+          node.output=dump(run.scene_board);node.status='done';save();
+        }catch(e){node.status='error';node.error=e.message;save();throw e}
+      }else for(const c of run.clips){
         const structured=run.settings.board_mode==='structured';
         const board=JSON.parse(await call('board-'+c.id,structured?'storyboard_structured':'storyboard',{...context,selected_clip:c}));
         if(structured){
@@ -114,9 +126,11 @@ async function execute(phase){
     }
     for(const c of run.clips){
       if(c.video_prompt)continue;
-      const image=images.get(c.id);
+      const assignment=run.scene_board?.assignments.find(a=>a.clip_id===c.id);
+      const sheet=assignment&&run.scene_board.sheets.find(s=>s.id===assignment.sheet_id);
+      const image=images.get(sheet?.id??c.id);
       if(run.settings.mode==='vision'&&!image)throw Error('Missing reference for '+c.id);
-      c.video_prompt=await call('video-'+c.id,'video',{...run.context,selected_clip:c,reference_status:image?'actual image attached':'planned reference only'},image);
+      c.video_prompt=await call('video-'+c.id,sheet?'video_scene':'video',{...run.context,selected_clip:c,...(sheet?{reference_assignment:assignment,reference_sheet:{id:sheet.id,layout:sheet.layout,frames:sheet.frames}}:{}),reference_status:image?'actual image attached':'planned reference only'},image);
       c.warnings=checkVideo(c.video_prompt,c.duration);
       fs.writeFileSync(path.join(folder(),c.id+'-video.txt'),c.video_prompt);save();
     }
@@ -164,28 +178,39 @@ async function handler(req,res){
       if(!Number.isInteger(d.duration)||d.duration<4||d.duration>120)throw Error('Duration must be an integer from 4 to 120');
       if(!['draft','vision'].includes(d.mode)||!Number.isInteger(d.max_tokens)||d.max_tokens<256||d.max_tokens>65536||!Number.isFinite(d.timeout)||d.timeout<10||d.timeout>3600||!Number.isFinite(d.temperature)||d.temperature<0||d.temperature>2||typeof d.thinking!=='boolean')throw Error('Invalid generation settings');
       const settings=Object.fromEntries(['mode','url','model','max_tokens','timeout','temperature','thinking'].map(k=>[k,d[k]]));
-      settings.board_mode=d.board_mode??'structured';
-      if(!['structured','legacy'].includes(settings.board_mode))throw Error('Invalid storyboard mode');
+      settings.board_mode=d.board_mode??'scene';
+      if(!['scene','structured','legacy'].includes(settings.board_mode))throw Error('Invalid storyboard mode');
       run={id:new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,6),status:'running',brief:{pitch:d.pitch,intent:d.intent,duration:d.duration,dialogue:d.dialogue,music:d.music,aspect_ratio:'16:9',max_clip_duration:10},settings,nodes:[],clips:[]};
-      images=new Map();save();start('plan');return send(res,{id:run.id});
+      if(d.replay){
+        const t=d.replay;
+        if(!t.context||typeof t.context.architecture!=='string'||typeof t.context.screenplay!=='string')throw Error('Trace does not contain completed narrative stages');
+        const clips=checkDirector(t.context.direction,d.duration);
+        if(JSON.stringify(t.brief)!==JSON.stringify(t.context.author))throw Error('Inconsistent trace author context');
+        if(t.brief.duration!==d.duration)throw Error('Replay duration differs from trace');
+        run.brief=t.brief;run.context=t.context;
+        run.clips=clips.map(c=>({id:c.id,duration:c.duration,plan:c.plan}));
+        run.nodes=(t.nodes??[]).filter(n=>['01','02','03'].includes(n.id)&&n.status==='done').map(n=>({...n,reused:true}));
+        run.replayed_from=t.id;
+      }
+      images=new Map();save();start(d.replay?'boards':'plan');return send(res,{id:run.id});
     }
     if(route==='/image'||route==='/continue'){
       if(active||!run||run.id!==d.run_id||run.status!=='waiting_images')throw Error('Run is not waiting for images');
       if(route==='/image'){
-        if(!run.clips.some(c=>c.id===d.clip))throw Error('Unknown clip');
+        if(!(run.scene_board?.sheets??run.clips).some(c=>c.id===d.clip))throw Error('Unknown clip');
         if(typeof d.data!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(d.data))throw Error('Unsupported image');
         const raw=Buffer.from(d.data.split(',')[1],'base64');
         if(raw.length>15*1024*1024)throw Error('Image too large');
         fs.writeFileSync(path.join(folder(),'video-'+d.clip+'.image'),raw);images.set(d.clip,d.data);return send(res,{ok:true});
       }
-      if(run.clips.some(c=>!images.has(c.id)))throw Error('Import all storyboard images first');
+      if((run.scene_board?.sheets??run.clips).some(c=>!images.has(c.id)))throw Error('Import all storyboard images first');
       start('video');return send(res,{ok:true});
     }
     return send(res,{error:'Unknown endpoint'},404);
   }catch(e){if(!res.headersSent)send(res,{error:e.message},400);else res.end()}
 }
 function selfTest(){
-  testBoard();
+  testBoard();testSceneBoard();
   const good={visual_identity:'x',clips:[{id:'C01',duration:10,plan:'x'},{id:'C02',duration:4,plan:'y'}]};
   assert.equal(checkDirector(good,14).length,2);
   assert.throws(()=>checkDirector(good,15));
