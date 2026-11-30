@@ -34,6 +34,19 @@ A JSON object:
    - In each block: the framing (`valeur`, `angle`) and the camera movement in natural English (type, amplitude and speed when given); the subject with its label (its description at its first appearance); the action and state changes; the light from `ambiance`; and the sound of that shot.
    - Aim for 350 to 500 words in this section, more only if the lines need the room.
    - **Lines**: speakers get IDs `(S1)`, `(S2)`… in the order they first speak, and keep them. Write a line as `<Subject N> (S1) says, <d>[Language] exact words</d>`. Copy the words exactly, in their original language: no translation, no rephrasing, no added punctuation beyond a final `.`, `?` or `!`. A voice-over line keeps its speaker form and adds `off-screen`. Never add a line that is not in the input.
+   - **Framing and camera vocabulary.** Translate `valeur` and `angle` with these exact terms, never a neighbour:
+
+     | `valeur` | English | | `angle` | English |
+     |---|---|---|---|---|
+     | plan d'ensemble | extreme wide shot | | contre-plongée | low angle |
+     | plan large | wide shot | | plongée | high angle |
+     | plan moyen | medium shot | | à hauteur d'yeux | eye level |
+     | plan américain | medium full shot | | vue de dessus | top-down view |
+     | plan rapproché | medium close-up | | | |
+     | gros plan | close-up | | | |
+     | très gros plan | extreme close-up | | | |
+
+     For `mouvement`: « la suit », « travelling d'accompagnement » → the camera **follows** the subject (a tracking shot that follows her); never "alongside" unless the input says « latéral ». « rapprochement » → push in. « recul » → pull back. « fixe » → static camera. « panoramique » → pan. Keep the amplitude and speed words (« lent » slow, « léger » slight, « faible amplitude » small).
 5. **`overall_soundscape`**: the ambience and physical sounds of `sonGlobal`, in English, with no dialogue.
 6. **`non_diegetic_music`**: exactly `N/A` if `musique` is `null`; otherwise the given music in English (instruments, tempo, how it evolves), with nothing added.
 

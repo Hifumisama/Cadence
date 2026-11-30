@@ -49,6 +49,22 @@ export function shotsOf(description: string): { n: number; time: number | null }
   }));
 }
 
+/** The text of each `[Shot N]` block, in order. Pure. */
+function shotBlocks(description: string): string[] {
+  return description.split(/(?=\[Shot \d+\])/).filter((b) => b.startsWith("[Shot "));
+}
+
+/** The closed lexicon of shot sizes (SKILL.md): a size must not be written as a neighbour (« plan rapproché » as "close-up"). */
+const SHOT_SIZES: Record<string, RegExp> = {
+  "plan d'ensemble": /extreme wide shot/i,
+  "plan large": /(?<!extreme )wide shot/i,
+  "plan moyen": /medium shot/i,
+  "plan américain": /medium full shot/i,
+  "plan rapproché": /medium close-up/i,
+  "gros plan": /(?<!medium |extreme )close-up/i,
+  "très gros plan": /extreme close-up/i,
+};
+
 /** A line compared without its end punctuation: the guide asks to end a statement with `.`, `?` or `!`. */
 const bare = (text: string) => text.trim().replace(/[\s.!?…]+$/u, "").trim();
 
@@ -130,6 +146,20 @@ export const RULES: Rule[] = [
       return i.plans.slice(1).flatMap((p, k) => {
         const time = shots[k + 1]!.time;
         return time !== null && Math.abs(time - p.debut) <= 0.05 ? [] : [`[Shot ${k + 2}] devrait commencer à ${timecode(p.debut)}`];
+      });
+    },
+  },
+  {
+    id: "valeur-de-plan",
+    category: "contrat",
+    source: "le traducteur garde la valeur de plan reçue, avec le terme fermé du lexique (SKILL.md) ; défaut observé sur 1379 (sonde vidéo du 2026-11-30) : « plan rapproché » rendu « close-up »",
+    check: (o, i) => {
+      const blocks = shotBlocks(o.detailed_description ?? "");
+      if (blocks.length !== i.plans.length) return [];
+      return i.plans.flatMap((p, k) => {
+        const term = SHOT_SIZES[p.valeur.trim().toLowerCase()];
+        if (!term) return [];
+        return term.test(blocks[k]!) ? [] : [`[Shot ${k + 1}] : « ${p.valeur} » n'est pas rendu par le terme du lexique`];
       });
     },
   },

@@ -56,6 +56,15 @@ test("toute règle a une catégorie et une source ; aucune n'est une convention 
   assert.equal(RULES.filter((r) => r.category === "convention_h3ir").length, 0);
 });
 
+test("valeur de plan : le terme fermé du lexique, pas un voisin (« plan rapproché » n'est pas un close-up)", () => {
+  const near = { ...input, plans: [{ ...input.plans[0]!, valeur: "plan rapproché" }, input.plans[1]!] };
+  const asCloseUp = { ...good, detailed_description: good.detailed_description.replace("A medium shot.", "A close-up.") };
+  assert.ok(checkTranslation(asCloseUp, near).blocking.some((b) => b.startsWith("valeur-de-plan : [Shot 1]")));
+  const right = { ...good, detailed_description: good.detailed_description.replace("A medium shot.", "A medium close-up.") };
+  assert.deepEqual(checkTranslation(right, near).blocking, []);
+  assert.ok(checkTranslation({ ...good, detailed_description: good.detailed_description.replace("a close-up", "a medium close-up") }, input).blocking.some((b) => b.startsWith("valeur-de-plan : [Shot 2]")));
+});
+
 test("prises et horodatages", () => {
   assert.equal(timecode(4.5), "00:04.500");
   assert.equal(timecode(65.25), "01:05.250");
