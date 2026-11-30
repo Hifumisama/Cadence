@@ -1,0 +1,56 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["propos", "enjeux", "personnages", "sequences", "faitsAReveler", "inventions", "questions"],
+  "properties": {
+    "propos": { "type": "string" },
+    "enjeux": { "type": "string" },
+    "personnages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom", "desir", "obstacle", "arc"],
+        "properties": { "nom": { "type": "string" }, "desir": { "type": "string" }, "obstacle": { "type": "string" }, "arc": { "type": "string" } }
+      }
+    },
+    "sequences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titre", "fonction", "scenes"],
+        "properties": {
+          "titre": { "type": "string" },
+          "fonction": { "type": "string" },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["titre", "lieu", "resume", "dureeSecondes", "evenements"],
+              "properties": {
+                "titre": { "type": "string" },
+                "lieu": { "type": "string" },
+                "resume": { "type": "string" },
+                "dureeSecondes": { "type": "integer" },
+                "evenements": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "faitsAReveler": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fait", "connuDe", "revelation"],
+        "properties": { "fait": { "type": "string" }, "connuDe": { "type": "array", "items": { "type": "string" } }, "revelation": { "type": "string", "description": "Exact title of one of the scenes." } }
+      }
+    },
+    "inventions": { "type": "array", "items": { "type": "string" } },
+    "questions": { "type": "array", "items": { "type": "string" } }
+  }
+}

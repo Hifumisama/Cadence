@@ -2,3 +2,4 @@
  * Imported by the CLI, so that `npm run labo -- mission <jeu>` knows them. */
 
 import "./h3-traducteur";
+import "./narratif";

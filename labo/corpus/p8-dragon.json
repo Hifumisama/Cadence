@@ -1,0 +1,6 @@
+{
+  "id": "pitch-dragon",
+  "source": "Le cas de référence de la R&D (cadence-rd-01, P06) : un pitch d'une phrase, cadre de deux minutes, sans dialogue.",
+  "cadre": { "dureeSecondes": 120, "langue": "Sans dialogue", "style": "3D Render", "musique": "présente" },
+  "vision": { "pitch": "Une petite fille rencontre un dragon dans une forêt." }
+}

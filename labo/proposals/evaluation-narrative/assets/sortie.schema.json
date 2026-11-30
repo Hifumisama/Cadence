@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["constats", "pointsForts"],
+  "properties": {
+    "constats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["citation", "probleme", "type", "gravite", "piste"],
+        "properties": {
+          "citation": { "type": "string", "description": "Exact passage of the screenplay." },
+          "probleme": { "type": "string" },
+          "type": { "type": "string", "enum": ["causalite", "enjeu", "personnage", "information", "cadre", "fidelite", "autre"] },
+          "gravite": { "type": "string", "enum": ["majeur", "mineur"] },
+          "piste": { "type": "string" }
+        }
+      }
+    },
+    "pointsForts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["citation", "pourquoi"],
+        "properties": { "citation": { "type": "string" }, "pourquoi": { "type": "string" } }
+      }
+    }
+  }
+}

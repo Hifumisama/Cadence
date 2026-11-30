@@ -126,6 +126,10 @@ export async function refonteCommand(command: string, target: string, values: Re
       });
     const path = writeMissionDataset({ name: target, mission, createdAt: new Date().toISOString(), commit: gitState().commit, source: relative(LAB_ROOT, folder), cases });
     console.log(`${cases.length} cas : ${path}`);
+  } else if (command === "p8-datasets") {
+    // `target` is the frozen plans dataset (for the screenplays of 264 and 259).
+    const { buildP8Datasets } = await import("./p8-datasets");
+    for (const path of await buildP8Datasets(target)) console.log(`Jeu : ${path}`);
   } else if (command === "p1-compare") {
     const plansName = str("plans");
     if (!plansName) throw new Error("--plans est obligatoire : le jeu figé des plans (bras A, Open H3 IR).");
