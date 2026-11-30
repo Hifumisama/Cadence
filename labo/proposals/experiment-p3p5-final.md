@@ -19,7 +19,7 @@ Les deux bras partent du même récit (le traitement de 264, jeu `duration-259-2
 
 ### Deux pages pour un seul duel
 
-Les rendus de `main` datent du 18/11. L'encodeur de texte vidéo a changé le 23/11 (`3ab8691`) : le même prompt avec la même seed ne donne plus la même vidéo (vérifié sur 1379, PSNR 20 dB entre le rendu d'origine et le re-rendu du 30/11).
+Les rendus de `main` datent du 18/11. Le même prompt avec la même seed ne donne plus la même vidéo (vérifié sur 1379 : PSNR 20 dB entre le rendu d'origine et le re-rendu du 30/11). Cause probable, non isolée : l'encodeur de texte vidéo a changé le 23/11 (`3ab8691`).
 
 | Page | Bras A | Ce qu'elle mesure |
 |---|---|---|
@@ -72,5 +72,35 @@ C'est la recommandation de l'arbitrage A (doc 02 §12), étendue aux 3 scènes :
 Environ 30 clips (12 pour A re-rendu, 15 à 18 pour B), à 3 min : **environ 1 h 30 de GPU**, et moins de 20 min de LLM.
 
 ## Résultats
+
+Nuit du 2026-11-30, modèle `qwen3.8-27b-swift1.5-mtp-thinking-m`, commit `719f6d1`.
+
+### Texte du bras B
+
+| Étape | Essai (`labo/runs/`) | Appels | Bloquants | Renvois | Retenu |
+|---|---|---|---|---|---|
+| écriture | `p3p5-chaines-2026-11-30-23-05-54.json` | 6 | 0 | 3 | **r1** : r2 perd l'événement du titre à l'écran |
+| vision | `2026-11-30-23-06-20-vision-realisation-p3p5-vision` | 1 | 0 | 0 | prise telle quelle |
+| découpage | `2026-11-30-23-06-53-decoupage-p3p5-decoupage` | 6 | 0 | 0 | **r1 partout** (égalité sur les critères) ; 2, 6 et 7 clips |
+| traduction | `2026-11-30-23-17-15-h3-traducteur-p3p5-traduction` | 15 | 0 | 0 | 15 conformes (correction des chevrons appliquée aux 15) |
+
+**Ce qui tient.**
+- Tous les événements sont montrés, les durées de scène sont exactes (15, 40, 58 s).
+- Les deux découpages de la scène 3 **signalent une contradiction** de l'écriture (le pinceau posé, puis tenu) sans la réparer.
+- La caméra bouge avec une intention ; les marches sont filmées de dos ou de côté.
+
+**Défauts vus sur le texte avant rendu, non corrigés** (corriger B après coup aurait faussé le duel) :
+
+| Défaut | Étage | Risque visible |
+|---|---|---|
+| le clip final demande « le titre du film » sans en donner les mots | écriture (le titre du film ne passe pas dans la prose) | **lettres inventées à l'écran** (B scène 3, dernier clip) |
+| la fresque terminée garde l'image du mur **effacé** (`DEC_mur_de_pierre_aux_fresques`) ; r2 prenait le mur peint | découpage (état du décor) | fresque mal rendue ou absente (B scène 3) |
+| l'ambiance de toute la scène 3 (trois lieux) est répétée dans chaque clip | planification par le code (ambiance par scène) | lumière ou décor parasites |
+| « le bâton à la main » sur le rocher, repris de la clairière | écriture | accessoire sans cause |
+| un temps de **0 s** porte le titre | écriture, contrôle manquant | aucun ici : le découpage lui a donné sa place |
+| la consolidation signale deux fois un pinceau « laissé » dans la clairière, alors qu'il est rangé dans le sac | consolidation (`world.ts`) | faux positifs |
+| descriptions du traducteur de 106 à 215 mots (guide : 350 à 500) | traducteur (signal) | non prouvé |
+
+### Rendus et duel
 
 À compléter.
