@@ -37,7 +37,7 @@ Refonte (phase 1) :
   p1-compare <dossier d'essai> --plans <jeu de plans>
                                               P1 : traductions et fiches Open H3 IR mesurées par le même instrument
   p2-dataset <jeu de plans>                   P2 : scènes à découper (264 et Cabine 7)
-  p2-traductions <essai de découpage> [--arm sans] [--rep 1]
+  p2-traductions <essai de découpage> [--arm sans] [--rep 1] [--session nom-du-jeu]
                                               P2 : jeu du traducteur, bras A (clips de référence) et B (clips planifiés)
   p2-rendus <essai de traduction> --from <essai de découpage> --plans <jeu> [--arm sans] [--rep 1]
                                               P2 : clips à rendre (images, seeds partagées par rang)
@@ -155,7 +155,7 @@ export async function refonteCommand(command: string, target: string, values: Re
   } else if (command === "p2-traductions") {
     // `target` is a découpage run; the arm and repetition whose clips are translated.
     const { buildP2Translations } = await import("./p2");
-    console.log(`Jeu : ${writeMissionDataset(buildP2Translations(resolve(target), str("arm") ?? "sans", Number(str("rep") ?? 1), gitState().commit))}`);
+    console.log(`Jeu : ${writeMissionDataset(buildP2Translations(resolve(target), str("arm") ?? "sans", Number(str("rep") ?? 1), gitState().commit, str("session")))}`);
   } else if (command === "p2-rendus") {
     // `target` is the translation run; --from the découpage run; --plans the frozen plans dataset.
     const from = str("from");

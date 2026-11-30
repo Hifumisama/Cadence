@@ -77,7 +77,7 @@ export function buildP2Dataset(plans: PlansDataset, commit: string): MissionData
 }
 
 /** Translator cases: `A-<scene>-c<k>` from the reference clips, `B-<scene>-c<k>` from the découpage of `arm`, repetition `rep`. */
-export function buildP2Translations(decoupageRun: string, arm: string, rep: number, commit: string): MissionDataset {
+export function buildP2Translations(decoupageRun: string, arm: string, rep: number, commit: string, name = "p2-traduction"): MissionDataset {
   const { records } = readMissionRun(decoupageRun);
   const cases: MissionCase[] = [];
   for (const s of SCENES_264) s.plans.forEach((id, k) => cases.push({ id: `A-${s.id}-c${k + 1}`, input: reference(id).entree }));
@@ -85,7 +85,7 @@ export function buildP2Translations(decoupageRun: string, arm: string, rep: numb
   for (const r of own) {
     planClips(r.input as DecoupageInput, r.output as DecoupageOutput).forEach((c, k) => cases.push({ id: `B-${r.caseId}-c${k + 1}`, input: c.input }));
   }
-  return { name: "p2-traduction", mission: "h3-traducteur", createdAt: new Date().toISOString(), commit, source: `A : labo/corpus/p1-reference ; B : planification par le code de ${decoupageRun} (bras ${arm}, r${rep})`, cases };
+  return { name, mission: "h3-traducteur", createdAt: new Date().toISOString(), commit, source: `A : labo/corpus/p1-reference ; B : planification par le code de ${decoupageRun} (bras ${arm}, r${rep})`, cases };
 }
 
 /** Clips to render for a scene of 264: arm A's and arm B's translations (repaired first answers kept by the run), with the images of their
