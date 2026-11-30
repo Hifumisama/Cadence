@@ -1,0 +1,20 @@
+{
+  "id": "264-p1382",
+  "source": "Prises de la fiche Open H3 IR du plan 1382 (projet 264), réécrites au format de plan Cadence sans syntaxe moteur, pour le bras A de P2 (H1b). La fiche écrit « moves alongside » : rendu tel quel par « travelling latéral ».",
+  "entree": {
+    "dureeSecondes": 10,
+    "style": "Animation dessinée à la main, détaillée, couleurs en aplats, palette chaude légèrement désaturée.",
+    "ambiance": "Lumière basse de fin d'après-midi au pied de la falaise colorée, reflets dorés sur l'eau, ambiance grandiose et minérale.",
+    "sujets": [
+      { "image": 1, "nom": "la jeune femme", "type": "personnage", "description": "Jeune adulte mince, cheveux verts mi-longs attachés par un ruban bleu, salopette beige-brun aux jambes larges, t-shirt blanc à manches courtes, sandales brunes à lanières, taches de peinture sur la salopette et le t-shirt, pinceaux glissés dans la poche latérale, fin bracelet au poignet." },
+      { "image": 2, "nom": "la source colorée", "type": "decor", "description": "Bassin peu profond d'eau claire teintée de bleu, de vert et de jaune avec une tache lavande pâle, grand rocher plat gris pâle et crème taché de vert au bord de l'eau, berge de sable brun clair semée de galets lisses gris, verts et ocre." }
+    ],
+    "plans": [
+      { "debut": 0, "fin": 4, "valeur": "plan moyen", "angle": "à hauteur d'yeux", "mouvement": "travelling latéral lent, faible amplitude, qui finit sur ses mains", "action": "La jeune femme se laisse glisser en position assise au bord de la source ; ses genoux s'enfoncent dans l'eau bleue. Elle sort un pinceau de sa poche. L'eau ondule autour de ses jambes et renvoie la lumière dorée.", "repliques": [] },
+      { "debut": 4, "fin": 7, "valeur": "gros plan", "angle": "à hauteur d'yeux", "mouvement": "lent rapprochement, faible amplitude, qui garde ses mains au centre", "action": "Ses mains tachées de peinture trempent le pinceau dans l'eau colorée et le ressortent, la pointe chargée d'un pigment turquoise. Elle se penche vers la pierre plate.", "repliques": [] },
+      { "debut": 7, "fin": 10, "valeur": "plan moyen", "angle": "à hauteur d'yeux", "mouvement": "fixe", "action": "Elle trace un premier trait sur la pierre plate ; la couleur semble onduler sous le pinceau comme si elle était vivante. Son visage passe de la mélancolie à la joie : elle redevient peintre. La source renvoie la lumière dorée.", "repliques": [] }
+    ],
+    "sonGlobal": "Clapotis de l'eau et brise légère dans la forêt, tout du long.",
+    "musique": "Mélodie de piano douce avec percussions légères (congas, shaker) à 90 BPM, intime et poétique ; présente dès la première image et jusqu'à la dernière, sans fondu ni pause, nettement au-dessus de l'ambiance."
+  }
+}

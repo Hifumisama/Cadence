@@ -1,0 +1,14 @@
+{
+  "source": "Écrit par Claude depuis scenario.txt, pour le découpage (P2), en attendant que l'auteur joue le film dans l'appli : alors, les identités et les images de l'appli remplaceront ce fichier.",
+  "cadre": {
+    "style": "Photographie cinématographique réaliste, montagne en hiver, couleurs froides et contrastées.",
+    "langue": "French",
+    "musique": "Nappe de cordes graves et tendues, discrète sous les répliques, qui s'efface avec le silence après l'avalanche et revient, apaisée, sur la dernière réplique."
+  },
+  "identites": [
+    { "code": "CHAR_lena", "nom": "Léna", "type": "personnage", "description": "Alpiniste de 30 ans, veste rouge, sac à dos, cheveux attachés, visage tendu." },
+    { "code": "CHAR_marc", "nom": "Marc", "type": "personnage", "description": "Technicien des remontées de 55 ans, combinaison grise usée, radio à la ceinture, visage calme et buriné." },
+    { "code": "DEC_cabine_interieur", "nom": "l'intérieur de la cabine 7", "type": "decor", "description": "Petite cabine de téléphérique aux parois vitrées, banc métallique, porte vitrée avec bouton d'appel, trappe au plafond ; dehors, un ravin enneigé." },
+    { "code": "DEC_cabine_toit", "nom": "le toit de la cabine 7", "type": "decor", "description": "Toit métallique de la cabine suspendue au câble, trappe ouverte, frein manuel ; face à la crête enneigée et à la station d'arrivée en contrebas." }
+  ]
+}

@@ -46,7 +46,7 @@ export type Arm = {
   skillDir?: string;
 };
 
-type MissionCase = { id: string; input: unknown; meta?: Record<string, unknown> };
+export type MissionCase = { id: string; input: unknown; meta?: Record<string, unknown> };
 
 /** A frozen set of inputs for one mission. `source` says where the inputs come from (export, hand-written reference…). */
 export type MissionDataset = { name: string; mission: string; createdAt: string; commit: string; source: string; cases: MissionCase[] };

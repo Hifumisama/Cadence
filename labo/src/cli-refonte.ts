@@ -35,7 +35,12 @@ Refonte (phase 1) :
   mission-dataset <jeu> --mission <skill> --from <dossier>
                                               fige un jeu de mission depuis des fichiers {id, entree}
   p1-compare <dossier d'essai> --plans <jeu de plans>
-                                              P1 : traductions et fiches Open H3 IR mesurées par le même instrument`;
+                                              P1 : traductions et fiches Open H3 IR mesurées par le même instrument
+  p2-dataset <jeu de plans>                   P2 : scènes à découper (264 et Cabine 7)
+  p2-traductions <essai de découpage> [--arm sans] [--rep 1]
+                                              P2 : jeu du traducteur, bras A (clips de référence) et B (clips planifiés)
+  p2-rendus <essai de traduction> --from <essai de découpage> --plans <jeu> [--arm sans] [--rep 1]
+                                              P2 : clips à rendre (images, seeds partagées par rang)`;
 
 /** The arms a command line can ask for. A mission experiment that needs more writes its own arms in its file. */
 const PRESETS: Record<string, Omit<Arm, "id">> = {
@@ -142,6 +147,25 @@ export async function refonteCommand(command: string, target: string, values: Re
     // `target` is the frozen plans dataset (for the screenplays of 264 and 259).
     const { buildP8Datasets } = await import("./p8-datasets");
     for (const path of await buildP8Datasets(target)) console.log(`Jeu : ${path}`);
+  } else if (command === "p2-dataset") {
+    // `target` is the frozen plans dataset.
+    const { buildP2Dataset } = await import("./p2");
+    console.log(`Jeu : ${writeMissionDataset(buildP2Dataset(json<PlansDataset>(datasetPath(target)), gitState().commit))}`);
+  } else if (command === "p2-traductions") {
+    // `target` is a découpage run; the arm and repetition whose clips are translated.
+    const { buildP2Translations } = await import("./p2");
+    console.log(`Jeu : ${writeMissionDataset(buildP2Translations(resolve(target), str("arm") ?? "sans", Number(str("rep") ?? 1), gitState().commit))}`);
+  } else if (command === "p2-rendus") {
+    // `target` is the translation run; --from the découpage run; --plans the frozen plans dataset.
+    const from = str("from");
+    const plansName = str("plans");
+    if (!from || !plansName) throw new Error("--from (essai de découpage) et --plans (jeu figé) sont obligatoires.");
+    const media = process.env.MEDIA_ROOT;
+    if (!media) throw new Error("MEDIA_ROOT manque dans l'environnement.");
+    const { buildP2Renders } = await import("./p2");
+    const clips = buildP2Renders(resolve(target), json<PlansDataset>(datasetPath(plansName)), resolve(from), str("arm") ?? "sans", Number(str("rep") ?? 1), media);
+    write(join(resolve(target), "clips.json"), JSON.stringify(clips, null, 1));
+    console.log(`${clips.length} clip(s) : ${clips.map((c) => c.id).join(", ")}`);
   } else if (command === "p1-compare") {
     const plansName = str("plans");
     if (!plansName) throw new Error("--plans est obligatoire : le jeu figé des plans (bras A, Open H3 IR).");

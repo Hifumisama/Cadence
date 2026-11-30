@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intention", "plans", "sonGlobal"],
+  "properties": {
+    "intention": { "type": "string" },
+    "plans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lieu", "sujets", "valeur", "angle", "mouvement", "dureeSecondes", "raccord", "action", "son", "repliques"],
+        "properties": {
+          "lieu": { "type": "string" },
+          "sujets": { "type": "array", "items": { "type": "string" } },
+          "valeur": { "type": "string", "enum": ["plan d'ensemble", "plan large", "plan moyen", "plan américain", "plan rapproché", "gros plan", "très gros plan"] },
+          "angle": { "type": "string", "enum": ["à hauteur d'yeux", "contre-plongée", "plongée", "vue de dessus"] },
+          "mouvement": { "type": "string" },
+          "dureeSecondes": { "type": "number" },
+          "raccord": { "type": "string", "enum": ["continu", "ellipse"] },
+          "action": { "type": "string" },
+          "son": { "type": "string" },
+          "repliques": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["locuteur", "texte", "langue"],
+              "properties": {
+                "locuteur": { "type": "string" },
+                "texte": { "type": "string" },
+                "langue": { "type": "string" },
+                "mode": { "type": "string", "enum": ["voix_off"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sonGlobal": { "type": "string" }
+  }
+}

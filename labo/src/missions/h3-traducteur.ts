@@ -13,6 +13,7 @@
 
 import { dureeEffectiveSecondes } from "../../../lib/renders/image-grid";
 import { registerMission } from "../mission";
+import { SHOT_SIZES } from "./lexicon";
 
 type Replique = { locuteur: string; sujet?: number; langue: string; texte: string; mode?: "voix_off" };
 export type TranslatorInput = {
@@ -53,17 +54,6 @@ export function shotsOf(description: string): { n: number; time: number | null }
 function shotBlocks(description: string): string[] {
   return description.split(/(?=\[Shot \d+\])/).filter((b) => b.startsWith("[Shot "));
 }
-
-/** The closed lexicon of shot sizes (SKILL.md): a size must not be written as a neighbour (« plan rapproché » as "close-up"). */
-const SHOT_SIZES: Record<string, RegExp> = {
-  "plan d'ensemble": /extreme wide shot/i,
-  "plan large": /(?<!extreme )wide shot/i,
-  "plan moyen": /medium shot/i,
-  "plan américain": /medium full shot/i,
-  "plan rapproché": /medium close-up/i,
-  "gros plan": /(?<!medium |extreme )close-up/i,
-  "très gros plan": /extreme close-up/i,
-};
 
 /** A line compared without its end punctuation: the guide asks to end a statement with `.`, `?` or `!`. */
 const bare = (text: string) => text.trim().replace(/[\s.!?…]+$/u, "").trim();

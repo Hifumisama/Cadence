@@ -1,0 +1,20 @@
+{
+  "id": "264-p1384",
+  "source": "Prises de la fiche Open H3 IR du plan 1384 (projet 264), réécrites au format de plan Cadence sans syntaxe moteur, pour le bras A de P2 (H1b).",
+  "entree": {
+    "dureeSecondes": 10,
+    "style": "Animation dessinée à la main, détaillée, couleurs en aplats, palette vive et saturée.",
+    "ambiance": "Plein soleil, lumière directe venant du haut à droite, ombres courtes et nettes, ciel clair.",
+    "sujets": [
+      { "image": 1, "nom": "la jeune femme", "type": "personnage", "description": "Jeune adulte mince, cheveux verts mi-longs attachés par un ruban bleu, salopette beige-brun aux jambes larges, t-shirt blanc à manches courtes, sandales brunes à lanières, taches de peinture sur la salopette et le t-shirt, pinceaux glissés dans la poche latérale, fin bracelet au poignet." },
+      { "image": 2, "nom": "la clairière à l'herbe bleue", "type": "decor", "description": "Touffes denses d'herbe bleu électrique, chemin central de terre ocre et brun clair, lisière d'arbres dense aux feuilles vertes et jaunes, ciel clair et lumineux." }
+    ],
+    "plans": [
+      { "debut": 0, "fin": 4, "valeur": "plan moyen", "angle": "contre-plongée", "mouvement": "travelling d'accompagnement qui la suit de dos et la garde au centre", "action": "La jeune femme traverse une source peu profonde ; ses sandales éclaboussent l'eau claire, puis elle pose le pied sur le chemin de terre ocre. L'herbe bleu électrique borde le chemin en touffes denses ; la lisière d'arbres se dresse au fond.", "repliques": [] },
+      { "debut": 4, "fin": 7, "valeur": "plan moyen", "angle": "à hauteur d'yeux", "mouvement": "léger rapprochement qui se resserre sur ses mains et le bâton", "action": "Debout dans la clairière, elle se penche, ses cheveux verts tombant en avant, et ramasse un bâton fin et sec. D'un geste rapide, presque dansé, elle commence à tracer un motif dans la terre.", "repliques": [] },
+      { "debut": 7, "fin": 10, "valeur": "gros plan", "angle": "contre-plongée", "mouvement": "fixe, caméra basse", "action": "Ses mains tracent vite un deuxième puis un troisième motif dans la terre ; le bâton gratte la terre ocre et révèle des couches plus claires. L'herbe bleue entoure la terre et accroche la lumière. Elle achève le dernier motif.", "repliques": [] }
+    ],
+    "sonGlobal": "Éclaboussures dans la source, crissement des sandales sur la terre, grattement du bâton dans le sol.",
+    "musique": "Mélodie de piano douce avec percussions légères (congas, shaker) à 90 BPM, intime et poétique ; présente dès la première image et jusqu'à la dernière, sans fondu ni pause, nettement au-dessus de l'ambiance."
+  }
+}
