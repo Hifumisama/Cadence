@@ -4,11 +4,16 @@ const layouts={1:[1,1,'16:9'],2:[2,1,'1:1'],3:[3,1,'2:3'],4:[2,2,'16:9'],5:[5,1,
 export function compileBoard(board,clip,identity){
   const valid=s=>typeof s==='string'&&s.trim().length>0;
   if(!Array.isArray(board?.panels)||!layouts[board.panels.length])throw Error('Expected 1–6 structured panels');
-  const expected=[...new Set([...clip.plan.matchAll(/\bS([1-6])\s+\d/g)].map(m=>Number(m[1])))];
-  if(!expected.length)throw Error('Cannot identify planned shots in '+clip.id+'; expected S1 0.0-...');
+  // Accept both director notations; do not infer missing shots from the board itself.
+  const ranges=[...clip.plan.matchAll(/\b(?:S\s*|Shot\s+)([1-6])\s*(?:[:(]\s*)?(?:from\s+)?(\d+(?:\.\d+)?)\s*(?:s(?:ec(?:onds?)?)?\s*)?(?:[-–—]|\bto\b)\s*(\d+(?:\.\d+)?)/gi)].map(m=>({shot:Number(m[1]),start:Number(m[2]),end:Number(m[3])}));
+  const expected=[...new Set(ranges.map(r=>r.shot))];
+  if(!expected.length)throw Error('Cannot identify planned shots in '+clip.id+'; expected S1 0.0-3.0 or Shot 1 from 0 to 3');
+  if(ranges.length!==expected.length||ranges.some((r,i)=>r.shot!==i+1||r.start<0||r.end<=r.start||r.end>clip.duration))throw Error('Invalid or ambiguous shot ranges in '+clip.id);
   let prev=0;
   for(const p of board.panels){
     if(!Number.isInteger(p.shot)||!expected.includes(p.shot)||p.shot<prev||!Number.isFinite(p.time)||p.time<0||p.time>=clip.duration||!valid(p.framing)||!valid(p.visible)||!valid(p.pose)||!valid(p.background))throw Error('Invalid panel in '+clip.id);
+    const range=ranges.find(r=>r.shot===p.shot);
+    if(p.time<range.start||p.time>=range.end)throw Error('Panel instant outside shot S'+p.shot+' in '+clip.id);
     prev=p.shot;
   }
   if(expected.some(s=>!board.panels.some(p=>p.shot===s)))throw Error('Missing planned shot in '+clip.id);
@@ -36,4 +41,12 @@ export function testBoard(){
     assert.throws(()=>compileBoard({panels:[]},clip,'style'));
     if(n>1)assert.throws(()=>compileBoard({panels:board.panels.slice(1)},clip,'style'));
   }
+  // Regression: exact director notation from the reported C01.
+  const reported={id:'C01',duration:10,plan:'Opening state: quiet. Shot 1 from 0 to 3: wide. Shot 2 from 3 to 5.5: medium. Shot 3 from 5.5 to 8: tracking. Shot 4 from 8 to 10: low close. Continuity: unchanged.'};
+  const board={panels:[1.5,4,7,9].map((time,i)=>({...p,shot:i+1,time}))};
+  const result=compileBoard(board,reported,'painted animation');
+  assert.deepEqual(result.layout,{rows:2,columns:2,aspect_ratio:'16:9'});
+  assert.throws(()=>compileBoard({panels:board.panels.map((f,i)=>i===1?{...f,time:2.5}:f)},reported,'style'),/outside shot/);
+  assert.throws(()=>compileBoard({panels:board.panels.slice(0,3)},reported,'style'),/Missing planned shot/);
+
 }
