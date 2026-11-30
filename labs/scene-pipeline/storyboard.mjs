@@ -50,3 +50,48 @@ export function testBoard(){
   assert.throws(()=>compileBoard({panels:board.panels.slice(0,3)},reported,'style'),/Missing planned shot/);
 
 }
+
+export function compileSceneBoard(doc,clips){
+  const valid=s=>typeof s==='string'&&s.trim().length>0;
+  if(!['purpose','characters','setting','style'].every(k=>valid(doc?.[k]))||!Array.isArray(doc.sheets)||!doc.sheets.length)throw Error('Invalid scene storyboard');
+  const offsets=new Map();let total=0;
+  for(const c of clips){offsets.set(c.id,{start:total,end:total+c.duration});total+=c.duration}
+  let previous=-1;
+  const sheets=doc.sheets.map((sheet,i)=>{
+    if(!Array.isArray(sheet?.panels)||!layouts[sheet.panels.length])throw Error('Each sheet requires 1–6 panels');
+    const [rows,columns,aspect_ratio]=layouts[sheet.panels.length];
+    const frames=sheet.panels.map((p,j)=>{
+      if(!Number.isFinite(p.time)||p.time<=previous||p.time<0||p.time>=total||!valid(p.description))throw Error('Invalid or non-chronological scene panel');
+      previous=p.time;
+      const clip_id=clips.find(c=>p.time>=offsets.get(c.id).start&&p.time<offsets.get(c.id).end).id;
+      return {time:p.time,description:p.description,clip_id,row:Math.floor(j/columns)+1,column:j%columns+1};
+    });
+    const panels=frames.map(p=>'Row '+p.row+', column '+p.column+': '+p.description).join('\n\n');
+    return {id:'B'+String(i+1).padStart(2,'0'),layout:{rows,columns,aspect_ratio},frames,panels,image_prompt:[
+      'A cinematic storyboard sheet depicting '+doc.purpose+' through '+frames.length+' sequential film stills.',
+      'The sheet consists of '+rows+' rows and '+columns+' columns of equally sized panels, arranged in chronological reading order from left to right and top to bottom. Each panel captures a distinct, meaningful moment of the same scene.',
+      'Characters: '+doc.characters,
+      'Setting: '+doc.setting,
+      panels,
+      'Visual treatment: '+doc.style,
+      'The panels preserve character identity and environmental continuity while depicting different moments, compositions and actions. Each panel is a separate cinematic image. The image contains no text, letters or numbers.'
+    ].join('\n\n')};
+  });
+  // Choose one existing sheet per clip, preferring coverage, then nearest scene time.
+  const assignments=clips.map(c=>{
+    const {start,end}=offsets.get(c.id),mid=(start+end)/2;
+    const ranked=sheets.map(s=>({s,count:s.frames.filter(p=>p.clip_id===c.id).length,distance:Math.min(...s.frames.map(p=>Math.abs(p.time-mid)))})).sort((a,b)=>b.count-a.count||a.distance-b.distance);
+    return {clip_id:c.id,sheet_id:ranked[0].s.id,has_local_panel:ranked[0].count>0};
+  });
+  return {sheets,assignments};
+}
+export function testSceneBoard(){
+  const clips=[{id:'C01',duration:10},{id:'C02',duration:10},{id:'C03',duration:10}];
+  const doc={purpose:'a duel',characters:'two fighters',setting:'court',style:'painted',sheets:[{panels:[{time:1,description:'wide'},{time:25,description:'close'}]}]};
+  const out=compileSceneBoard(doc,clips);
+  assert.equal(out.sheets[0].layout.aspect_ratio,'1:1');
+  assert.equal(out.assignments[1].has_local_panel,false);
+  assert.equal(out.assignments[2].sheet_id,'B01');
+  assert.throws(()=>compileSceneBoard({...doc,sheets:[{panels:[{time:30,description:'x'}]}]},clips));
+  assert.throws(()=>compileSceneBoard({...doc,sheets:[{panels:[{time:2,description:'x'},{time:1,description:'y'}]}]},clips));
+}
