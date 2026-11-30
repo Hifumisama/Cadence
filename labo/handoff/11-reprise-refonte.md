@@ -183,6 +183,46 @@ Chaque domaine vient avec ses tests et le retrait de son ancien équivalent :
 
 **À chaque point d'étape** : un bilan court, `BACKLOG.md` à jour, et la décision de l'auteur. Ne jamais lancer la phase suivante sans elle.
 
+## Mode autonome (nuit sans l'auteur)
+
+L'auteur a autorisé, le 2026-11-30, une session qui avance **seule, toute une nuit**, avec le GPU entièrement disponible. Il veut **un rapport complet** au réveil. Quand l'avancée n'est plus possible sans lui, la décision **lui est gardée** : on la prépare, on ne la prend pas.
+
+**Ce qui est permis sans demander :**
+- Le GPU et le LLM, autant que nécessaire. Vérifier quand même la file ComfyUI avant chaque séance, et ne rien lancer si elle n'est pas vide : l'auteur pourrait s'en servir.
+- Les commits et le push sur `refonte` après chaque étape terminée, pour que le travail survive à un arrêt de la session.
+- Les choix réversibles. Ils se rangent dans un bloc « Décidé par défaut » du rapport, une ligne par choix, que l'auteur peut contester d'un mot. Exemples : la forme de la vision de réalisation, la règle de décision du duel écrite **avant** les rendus, le choix entre deux répétitions annoncé.
+
+**Ce qui est interdit :**
+- Toucher à `main`, fusionner, toucher à la prod ou à la base de dev (aucune migration).
+- Supprimer des fichiers de l'auteur ou des médias.
+- Commencer le code de la phase 3 (`noyau-v2`).
+- Juger un goût à la place de l'auteur : un duel se **prépare**, il ne se tranche pas.
+- Relancer une tâche arrêtée pour mémoire basse plus d'une fois. Si elle s'arrête de nouveau, la noter dans le rapport et passer à la suite.
+
+**Ordre de travail de la nuit** : chaque étape est vérifiée et commitée avant la suivante.
+1. **Faits à révéler** (étape 1) : correction, vérification (4 appels), fiche P8.
+2. **Duel final P3+P5** (étape 2), préparé jusqu'au bout :
+   - écrire la vision de réalisation, la règle de décision et le budget dans une fiche `labo/proposals/experiment-p3p5-final.md` ;
+   - faire passer la chaîne Cadence complète sur les scènes de 264 ;
+   - rendre les clips du bras B (bras A : les rendus existants de `main`) ;
+   - mettre les scènes bout à bout ;
+   - **laisser la page de duel prête à servir** (la commande pour la lancer est dans le rapport) ; ne pas laisser un serveur tourner toute la nuit.
+
+   Si les médias de 264 manquent (voir plus haut), le rendu est impossible : préparer tout le texte, puis passer à la suite.
+3. **Bilan de la phase 1, en brouillon** : `labo/proposals/bilan-phase-1.md`. Il dit ce qui est retenu, avec les preuves, ce qui est ouvert et ce que l'auteur doit trancher. Le duel final y figure « en attente du vote ».
+4. **ADR de la phase 2, en brouillon**, statut **« proposé »** : un par contrat de mission retenu, plus le profil moteur et la forme plan/clip. Ils restent des propositions : la phase 2 ne commence vraiment qu'avec la décision de l'auteur au point d'étape. Ne pas écrire le schéma de données.
+5. **S'il reste du temps** : des corrections déjà prouvées par un défaut et vérifiables sur le texte, chacune notée dans sa fiche. **Pas de nouvelle expérience sans question écrite.**
+
+**Quand une étape est bloquée** (une décision de l'auteur, une ressource absente, deux échecs de suite) : écrire la décision à garder dans le rapport, avec les options, sa recommandation et ce qu'elle débloque, puis **passer à l'étape suivante qui n'en dépend pas**. Ne jamais rester bloqué à attendre.
+
+**Le rapport** : `labo/handoff/12-rapport-nuit.md`, commité et poussé. Il est **tenu à jour après chaque étape**, pour qu'un arrêt en pleine nuit laisse quand même un rapport lisible. Il contient, dans cet ordre :
+1. **Le résumé en cinq lignes** et le graphique des phases mis à jour.
+2. **Les décisions gardées pour l'auteur**, chacune avec ses options et la recommandation de Claude. C'est ce que l'auteur lit en premier.
+3. **Ce qui l'attend** : le duel à faire, avec la commande pour servir la page, et ce qu'il doit regarder.
+4. **Le détail par étape** : ce qui a été fait, les chiffres, les commits, les essais (dossiers de `labo/runs/`), ce qui a échoué et pourquoi.
+5. **Le bloc « Décidé par défaut »**.
+6. **Le temps GPU et LLM consommé.**
+
 ## Pièges connus
 
 - **Un serveur de duel arrêté peut laisser un `node` qui occupe le port 4751.** Le tuer avant de relancer ; sinon la page et la clé ne correspondent plus.
