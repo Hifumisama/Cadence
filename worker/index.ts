@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { LIBELLE_SOURCE_INVALIDE, MEGAPIXELS_VIDEO, continuiteEffective, etapesDuRendu, raccordImageARejouer, raisonSourceInvalide, type Continuite, type EtapeVideo } from "../lib/renders/video-steps";
+import { LIBELLE_SOURCE_INVALIDE, MEGAPIXELS_VIDEO, continuiteEffective, etapesDuRendu, raccordImageARejouer, raisonSourceInvalide, retenuApresRenduFinal, type Continuite, type EtapeVideo } from "../lib/renders/video-steps";
 import { essaiSourceDuLatent, planPrecedent, precedentEnRendu } from "../lib/clips/queries-continuity";
 import { doitAttendreLePrecedent } from "../lib/clips/chains";
 import { ficheChangeeDepuis } from "../lib/clips/stale-clips";
@@ -321,6 +321,15 @@ async function traiterJob(job: typeof jobs.$inferSelect): Promise<boolean> {
     // final render — see db/schema.ts, planStatutEnum.
     const statutPlan = job.activerUpscale ? "termine" : "previsualise";
     await cloreJob(job, { statut: "termine", cheminSortie: cheminRelatif, finishedAt: new Date() }, statutPlan);
+    // The upscale of the KEPT preview becomes the kept render (D1): otherwise the edit and the export keep the preview. Guarded by the
+    // current value, read again: if the author has chosen another take in the meantime, nothing moves.
+    if (job.activerUpscale && depuisSource && job.jobSourceId != null) {
+      const [actuel] = await db.select({ renduRetenuId: plans.renduRetenuId }).from(plans).where(eq(plans.id, job.planId));
+      const nouveau = retenuApresRenduFinal({ renduRetenuId: actuel?.renduRetenuId ?? null, jobId: job.id, jobSourceId: job.jobSourceId, depuisSource });
+      if (nouveau != null) {
+        await db.update(plans).set({ renduRetenuId: nouveau }).where(and(eq(plans.id, job.planId), eq(plans.renduRetenuId, job.jobSourceId)));
+      }
+    }
     console.log(`[worker] Job ${job.id} (plan ${job.planId}) -> ${statutPlan} (${cheminRelatif})`);
     return true;
   } catch (err) {

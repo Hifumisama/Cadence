@@ -65,13 +65,14 @@ export async function creerJobRelance(
   });
 
   // A new attempt puts a « ready to upscale » clip back into iteration (clip sheet 2026-10-12); only the upscale of the kept attempt
-  // (`garderPret`) leaves the marker in place.
+  // (`garderPret`) leaves the marker in place. The KEPT render, on the other hand, stays (audit of 2026-11-29, C13: making is not choosing):
+  // until the author keeps another take, the edit, the export and the next clip's continuity keep using the one they chose.
   await exec
     .update(plans)
     .set({
       statut: "en_attente",
       seed,
-      ...(options.garderPret ? {} : { pretUpscaleAt: null, renduRetenuId: null }),
+      ...(options.garderPret ? {} : { pretUpscaleAt: null }),
       updatedAt: new Date(),
     })
     .where(eq(plans.id, plan.id));

@@ -20,6 +20,15 @@ export function raisonSourceInvalide(source: { statut: string; latentDossier: st
   return ficheModifiee ? "fiche_modifiee" : null;
 }
 
+/** The clip's kept render once a FINAL render has succeeded (audit of 2026-11-29, defect D1). A final render that started from the kept
+ * preview (its latent was resumed: `depuisSource`) is the same take, upscaled: it becomes the kept render, otherwise the edit and the export
+ * would keep showing the 0.4 MP preview. A final render that had to regenerate (sheet changed since), or that started from another preview,
+ * is a new take: the author's choice is left untouched. Returns the new kept render id, or null to leave it as is. */
+export function retenuApresRenduFinal(r: { renduRetenuId: number | null; jobId: number; jobSourceId: number | null; depuisSource: boolean }): number | null {
+  if (!r.depuisSource || r.jobSourceId == null) return null;
+  return r.renduRetenuId === r.jobSourceId ? r.jobId : null;
+}
+
 export const LIBELLE_SOURCE_INVALIDE: Record<RaisonSourceInvalide, string> = {
   pas_de_source: "aucune prévisualisation retenue",
   pas_termine: "la prévisualisation n'est pas terminée",

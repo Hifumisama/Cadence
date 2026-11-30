@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { continuiteEffective, etapesDuRendu, raccordImageARejouer, raisonSourceInvalide } from "./video-steps";
+import { continuiteEffective, etapesDuRendu, raccordImageARejouer, raisonSourceInvalide, retenuApresRenduFinal } from "./video-steps";
 
 test("une prévisualisation est la génération seule", () => {
   assert.deepEqual(etapesDuRendu(false, true), ["generation"]);
@@ -32,4 +32,15 @@ test("l'upscale ne rejoue une image de raccord que si la prévisualisation en av
   assert.equal(raccordImageARejouer({ continuite: "image", raccordJobId: 9 }), 9);
   assert.equal(raccordImageARejouer({ continuite: "latent", raccordJobId: 9 }), null, "le contexte était un latent : pas d'image dans le conditioning");
   assert.equal(raccordImageARejouer({ continuite: null, raccordJobId: null }), null);
+});
+
+test("D1 : l'upscale de la prévisualisation retenue devient le rendu retenu", () => {
+  assert.equal(retenuApresRenduFinal({ renduRetenuId: 7, jobId: 12, jobSourceId: 7, depuisSource: true }), 12);
+});
+
+test("D1 : rien ne bouge si l'auteur a retenu un autre essai, si le final a dû régénérer, ou sans source", () => {
+  assert.equal(retenuApresRenduFinal({ renduRetenuId: 5, jobId: 12, jobSourceId: 7, depuisSource: true }), null, "autre essai retenu");
+  assert.equal(retenuApresRenduFinal({ renduRetenuId: null, jobId: 12, jobSourceId: 7, depuisSource: true }), null, "aucun essai retenu");
+  assert.equal(retenuApresRenduFinal({ renduRetenuId: 7, jobId: 12, jobSourceId: 7, depuisSource: false }), null, "fiche changée : régénéré");
+  assert.equal(retenuApresRenduFinal({ renduRetenuId: 7, jobId: 12, jobSourceId: null, depuisSource: true }), null, "sans source");
 });

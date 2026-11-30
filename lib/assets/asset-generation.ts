@@ -32,6 +32,11 @@ type ModeGeneration = (typeof MODES_GENERATION)[number];
 /** Source images of an edit, the target included (H3 Image accepts more; 6 like the references of a video clip). */
 export const MAX_IMAGES_EDITION = 6;
 
+/** Automatic adoption of a BATCH generation (audit of 2026-11-29, defect D4): only if the asset's file has not been replaced since the
+ * request (import by hand, adoption of another candidate). Otherwise the result stays a candidate: the author's image is never overwritten.
+ * `fichierAt` null = the asset had no file yet. Limit: a prompt edited by hand leaves no date, it is not detected. */
+export const adoptionAutoPermise = (fichierAt: Date | null, demandeeLe: Date): boolean => fichierAt == null || fichierAt.getTime() <= demandeeLe.getTime();
+
 /** A source image of a generation in « images » mode, in order:
  * - `asset`: the current image of a registry asset;
  * - `import`: a file dropped on the fly into the popup (disposable, stored under

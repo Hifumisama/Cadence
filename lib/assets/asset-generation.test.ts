@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  adoptionAutoPermise,
   ASPECTS,
   ASPECTS_COMFYUI,
   estAspect,
@@ -76,4 +77,11 @@ test("consigne d'un essai : une retouche exige une consigne, une création peut 
   assert.match(raisonConsigneInvalide("", false, "  ")!, /Décris/);
   assert.equal(raisonConsigneInvalide("une danseuse rousse", false, null), null);
   assert.match(raisonConsigneInvalide("x".repeat(2001), false, "d")!, /trop longue/);
+});
+
+test("D4 : l'adoption automatique n'écrase jamais une image posée depuis la demande", () => {
+  const demande = new Date("2026-11-30T10:00:00Z");
+  assert.equal(adoptionAutoPermise(null, demande), true, "pas encore d'image");
+  assert.equal(adoptionAutoPermise(new Date("2026-11-30T09:00:00Z"), demande), true, "image antérieure à la demande");
+  assert.equal(adoptionAutoPermise(new Date("2026-11-30T10:05:00Z"), demande), false, "image importée ou adoptée pendant la génération");
 });
