@@ -152,8 +152,9 @@ export function checkSameSettings(source: { manifest: RunManifest; records: Call
   if (differs.length) throw new Error(`Paramètres différents de l'appel réutilisé : ${differs.join(", ")}.`);
 }
 
-/** Keeps every request and answer of one `executerSkill` call, resends included, with what the probes saw around it. */
-function recording(provider: FournisseurLlm, record: CallRecord, probes: Probes): FournisseurLlm {
+/** Keeps every request and answer of one `executerSkill` call, resends included, with what the probes saw around it. Shared with the
+ * mission runner (mission.ts). */
+export function recording(provider: FournisseurLlm, record: Pick<CallRecord, "attempts" | "failedMs">, probes: Probes): FournisseurLlm {
   return {
     nom: provider.nom,
     async generer(request) {

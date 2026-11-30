@@ -1,0 +1,109 @@
+/** Commands of the refonte des fondations (phase 1) in the lab's CLI: missions, renders, video duels, Open H3 IR measures, frozen plans.
+ * Kept apart from cli.ts so that the campaigns of `scenario-scene` stay as they were. */
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { HttpComfyUIClient } from "../../worker/comfyui/httpClient";
+import { LAB_ROOT } from "./files";
+import { countFindings, measureH3, type H3Context } from "./h3-validate";
+import { launchMission, missionSummary, planMission, readMissionDataset, readMissionRun, type Arm } from "./mission";
+import "./missions";
+import { renderSession, type ClipRequest } from "./render";
+import { serveDuels } from "./duel-server";
+import { table } from "./score";
+import { videoDuelReport, writeVideoDuels, type VideoDuelSpec } from "./video-duel";
+import type { DuelKey, DuelVotes } from "./duel";
+
+export const USAGE_REFONTE = `
+Refonte (phase 1) :
+  export-plans <jeu> --projects 264,259       fige les plans, leurs fiches, références et rendus (lecture seule)
+  mission <jeu> [--arms sans,avec] [--reps 1] [--only id] [--model X] [--temperature 0.2] [--launch]
+                                              rejoue une mission du labo ; sans --launch, n'appelle rien
+  mission-report <dossier d'essai>            tableau par bras (renvois, bloquants, signaux, durée, jetons)
+  h3-measure <prompts.json>                   mesure des prompts avec le validateur d'Open H3 IR (instrument)
+  render <clips.json> --session <nom> [--launch]
+                                              rend des clips (GPU, worker de l'app arrêté) ; sans --launch, estime
+  video-duels <spec.json> [--port 4751]       prépare et sert des duels vidéo à l'aveugle
+  video-duels-score <dossier de lecture> --pair A,B`;
+
+/** The arms a command line can ask for. A mission experiment that needs more writes its own arms in its file. */
+const PRESETS: Record<string, Omit<Arm, "id">> = {
+  sans: { label: "Sans réflexion", thinking: false },
+  avec: { label: "Avec réflexion", thinking: true },
+};
+
+/** Minutes of GPU per preview clip: median of the worker's journal (about 3 min), not a measure of the lab's sessions. */
+const MINUTES_PER_CLIP = 3;
+
+function write(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  console.log(`Écrit : ${file}`);
+}
+
+const json = <T>(file: string): T => JSON.parse(readFileSync(resolve(file), "utf8")) as T;
+
+/** Returns false when the command is not one of the refonte's. */
+export async function refonteCommand(command: string, target: string, values: Record<string, string | boolean | undefined>): Promise<boolean> {
+  const str = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : undefined);
+  if (command === "export-plans") {
+    const projects = (str("projects") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (projects.length === 0) throw new Error("--projects est obligatoire (ex. --projects 264,259).");
+    const { exportPlans } = await import("./export-plans");
+    console.log(await exportPlans(target, projects));
+  } else if (command === "mission") {
+    const dataset = readMissionDataset(target);
+    const arms = (str("arms") ?? "sans").split(",").map((id) => {
+      const preset = PRESETS[id];
+      if (!preset) throw new Error(`Bras inconnu : « ${id} » (${Object.keys(PRESETS).join(", ")}).`);
+      return { id, ...preset, ...(str("temperature") ? { temperature: Number(str("temperature")) } : {}) };
+    });
+    const plan = planMission({ mission: dataset.mission, dataset: target, arms, repetitions: Number(str("reps") ?? 1), only: str("only")?.split(","), model: str("model") });
+    console.log(`Mission ${plan.mission.skill} : ${plan.cases.length} cas × ${arms.length} bras × ${plan.manifest.repetitions} répétition(s) = ${plan.calls} appels (hors renvois)`);
+    console.log(`Modèle : ${plan.manifest.model} ; bras : ${plan.manifest.arms.map((a) => `${a.id} ${JSON.stringify(a.body)}`).join(" · ")}`);
+    if (values.launch !== true) {
+      console.log("Rien n'a été appelé. Ajoute --launch pour lancer (consomme le GPU de la machine LLM).");
+      return true;
+    }
+    const folder = await launchMission(plan, (line) => console.log(line));
+    console.log(`Essai : ${folder}\nPas de lecture des sorties avant la comparaison à l'aveugle ; « mission-report » donne les mesures.`);
+  } else if (command === "mission-report") {
+    const folder = resolve(target);
+    const { manifest, records } = readMissionRun(folder);
+    const rows = missionSummary(manifest, records).map((s) => [s.arm, s.label, String(s.calls), String(s.failures), String(s.resends), String(s.blocking), String(s.signals), String(s.truncated), `${s.meanSeconds} s`, String(s.meanTokensOut)]);
+    write(join(folder, "summary.md"), `# ${manifest.mission} · ${manifest.id}\n\nModèle ${manifest.model}, commit ${manifest.commit}${manifest.dirty ? " (modifié)" : ""}.\n\n${table(["Bras", "Réglage", "Appels", "Échecs", "Renvois", "Bloquants restants", "Signaux", "Coupés", "Durée moyenne", "Jetons de sortie"], rows)}\n`);
+  } else if (command === "h3-measure") {
+    const items = json<{ id: string; text: string; ctx: H3Context }[]>(target);
+    const measures = measureH3(items);
+    const out = resolve(target).replace(/\.json$/, "") + ".mesure.json";
+    write(out, `${JSON.stringify({ measures, counts: countFindings(measures) }, null, 2)}\n`);
+  } else if (command === "render") {
+    const clips = json<ClipRequest[]>(target);
+    const session = str("session");
+    if (!session || !/^[a-z0-9-]+$/.test(session)) throw new Error("--session est obligatoire : lettres minuscules, chiffres et tirets.");
+    console.log(`${clips.length} clip(s), environ ${clips.length * MINUTES_PER_CLIP} min de GPU (médiane du journal, à titre indicatif).`);
+    if (values.launch !== true) {
+      console.log("Rien n'a été rendu. Ajoute --launch, avec l'accord de l'auteur et le worker de l'app arrêté.");
+      return true;
+    }
+    const url = process.env.COMFYUI_URL;
+    if (!url) throw new Error("COMFYUI_URL manque dans l'environnement.");
+    const out = join(LAB_ROOT, "runs", `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}-rendu-${session}`);
+    await renderSession(new HttpComfyUIClient(url), clips, out, session, (line) => console.log(line));
+    console.log(`Rendus : ${out}`);
+  } else if (command === "video-duels") {
+    const spec = json<VideoDuelSpec>(target);
+    const folder = dirname(resolve(target));
+    console.log(`Page : ${writeVideoDuels(folder, spec)}`);
+    const server = await serveDuels(folder, Number(str("port") ?? 4751), spec.name);
+    console.log(`Duels à ouvrir : ${server.url}`);
+    console.log(`Réponses enregistrées : ${await server.saved}`);
+  } else if (command === "video-duels-score") {
+    const folder = resolve(target);
+    const pair = (str("pair") ?? "").split(",");
+    if (pair.length !== 2) throw new Error("--pair attend deux bras, ex. --pair A,B.");
+    write(join(folder, "verdict.md"), videoDuelReport(json<DuelKey>(join(folder, "key.json")), json<DuelVotes>(join(folder, "votes.json")), pair as [string, string]));
+    console.log(`Lecture : ${basename(folder)}`);
+  } else return false;
+  return true;
+}

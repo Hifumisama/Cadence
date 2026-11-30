@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duels vidéo</title>
+<style>
+  :root { --ground: #121217; --surface: #1a1a21; --surface-2: #23232c; --line: #33333f; --ink: #ece9e3; --ink-2: #b7b2c0; --or: #c9a24b; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 18px/1.6 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 20px 16px 80px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  .muted { color: var(--ink-2); font-size: .95rem; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+  .columns { display: grid; gap: 14px; grid-template-columns: 1fr; margin-top: 14px; }
+  @media (min-width: 900px) { .columns { grid-template-columns: 1fr 1fr; } }
+  video { width: 100%; border-radius: 10px; background: #000; }
+  button { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 14px; cursor: pointer; }
+  button:focus-visible, textarea:focus-visible, video:focus-visible { outline: 2px solid var(--or); outline-offset: 2px; }
+  button[aria-pressed="true"] { background: var(--or); border-color: var(--or); color: #17130a; font-weight: 650; }
+  button:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  textarea { width: 100%; font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px; margin-top: 8px; }
+  .foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const app = document.getElementById("app");
+  const storageKey = `labo-duels-video-${data.readingId}`;
+  const served = location.protocol.startsWith("http");
+  let answers = {};
+  try { answers = JSON.parse(localStorage.getItem(storageKey)) ?? {}; } catch { /* storage unavailable: answers live in the page */ }
+  let index = 0;
+  let state = null;
+
+  /** Every text goes in through text nodes: nothing is ever read as HTML. */
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (value == null || value === false) continue;
+      if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value === true ? "" : value);
+    }
+    node.append(...children.flat().filter((c) => c != null && c !== false));
+    return node;
+  }
+
+  const answered = () => data.duels.filter((d) => answers[d.id]?.choice).length;
+  const store = () => { try { localStorage.setItem(storageKey, JSON.stringify(answers)); } catch { /* ignored */ } };
+  const exported = () => JSON.stringify({ readingId: data.readingId, duels: answers }, null, 2);
+  const change = (id, patch) => { answers[id] = { ...answers[id], ...patch }; store(); render(); };
+  const press = (pressed, label, onclick) => el("button", { type: "button", "aria-pressed": String(pressed), onclick }, label);
+  const go = (target) => { index = target; render(); window.scrollTo(0, 0); };
+
+  async function save() {
+    state = "saving";
+    render();
+    try {
+      const response = await fetch("votes", { method: "POST", headers: { "content-type": "application/json" }, body: exported() });
+      state = response.ok ? "saved" : await response.text();
+    } catch {
+      state = "le serveur du labo ne répond pas";
+    }
+    render();
+  }
+
+  function ending() {
+    if (answered() < data.duels.length) return null;
+    if (state === "saved") return el("div", { class: "panel" }, el("h2", {}, "Enregistré, merci !"), el("div", {}, "Tu peux fermer la page."));
+    const failed = state && state !== "saving";
+    return el("div", { class: "panel" }, el("h2", {}, "Tous les duels ont une réponse"),
+      served ? el("button", { type: "button", disabled: state === "saving", onclick: save }, "J'ai fini : enregistrer") : null,
+      failed ? el("p", {}, `Enregistrement impossible : ${state}.`) : null,
+      !served || failed ? el("div", {}, el("p", {}, "Copie ce texte et envoie-le :"), el("textarea", { rows: "8", readonly: true }, exported())) : null);
+  }
+
+  /** Both videos start together, so a scene is seen side by side at the same moment. */
+  function playBoth() {
+    const videos = [...app.querySelectorAll("video")];
+    videos.forEach((v) => { v.currentTime = 0; });
+    videos.forEach((v) => { void v.play(); });
+  }
+
+  function render() {
+    const duel = data.duels[index];
+    const answer = answers[duel.id] ?? {};
+    app.replaceChildren(...[
+      el("h1", {}, duel.title),
+      el("div", { class: "muted" }, `Duel ${index + 1} sur ${data.duels.length} · ${answered()} répondu(s)`),
+      duel.context ? el("div", { class: "panel" }, el("h2", {}, "Ce que le plan doit montrer"), el("div", {}, duel.context)) : null,
+      el("div", { class: "columns" }, duel.videos.map((src, side) => el("section", { class: "panel" }, el("h2", {}, `Vidéo ${side + 1}`), el("video", { src, controls: true, preload: "auto" })))),
+      el("div", { class: "row" }, el("button", { type: "button", onclick: playBoth }, "Lire les deux ensemble")),
+      el("div", { class: "panel" },
+        el("h2", {}, data.question),
+        el("div", { class: "row" }, [["1", "Vidéo 1"], ["2", "Vidéo 2"], ["equal", "Elles se valent"], ["none", "Aucune ne me satisfait"], ["skip", "Je passe"]]
+          .map(([choice, label]) => press(answer.choice === choice, label, () => change(duel.id, { choice })))),
+        el("textarea", { rows: "2", "aria-label": "Pourquoi ? (facultatif)", placeholder: "Pourquoi ? (facultatif)", oninput: (e) => { answers[duel.id] = { ...answers[duel.id], comment: e.target.value }; store(); } }, answer.comment ?? "")),
+      el("div", { class: "foot" },
+        el("button", { type: "button", disabled: index === 0, onclick: () => go(index - 1) }, "← Précédent"),
+        el("button", { type: "button", disabled: index === data.duels.length - 1, onclick: () => go(index + 1) }, "Suivant →")),
+      ending(),
+    ].flat().filter(Boolean));
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { auditReport, collect } from "./audit";
+import { refonteCommand, USAGE_REFONTE } from "./cli-refonte";
 import { REASONING_CAMPAIGN } from "./campaign";
 import { duelReport, writeDuels, type DuelKey, type DuelVotes } from "./duel";
 import { serveDuels } from "./duel-server";
@@ -63,6 +64,10 @@ async function main(): Promise<number> {
       answer: { type: "string" },
       reader: { type: "string" },
       launch: { type: "boolean", default: false },
+      arms: { type: "string" },
+      temperature: { type: "string" },
+      session: { type: "string" },
+      pair: { type: "string" },
     },
   });
   const [command, target] = positionals;
@@ -84,9 +89,10 @@ async function main(): Promise<number> {
     return 0;
   }
   if (!command || !target) {
-    console.error(USAGE);
+    console.error(USAGE + USAGE_REFONTE);
     return 2;
   }
+  if (await refonteCommand(command, target, values)) return 0;
   if (command === "export") {
     const projects = (values.projects ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     if (projects.length === 0) throw new Error("--projects est obligatoire (ex. --projects 259,261,264).");
