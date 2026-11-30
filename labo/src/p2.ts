@@ -4,9 +4,11 @@
  *   of Cabine 7 (dialogue; text stage only until the author plays the film in the app).
  * - `buildP2Translations`: arm A = the P1 reference clips of the same scenes (Open H3 IR's shot choices), arm B = the clips the code plans
  *   from a découpage run; both become one translator dataset, so the same translator (P1) writes both arms.
- * - `buildP2Renders`: the clips to render, with their images and a seed per clip shared by the two arms of the same scene (same rank). */
+ * - `buildP2Renders`: the clips to render, with their images and a seed per clip shared by the two arms of the same scene (same rank).
+ * - `writeSceneDuels`: each arm's clips of a scene put end to end, and the spec of the blind duel (one scene, played through). */
 
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemblerPrompt } from "../../lib/clips/prompt";
 import type { PlansDataset } from "./export-plans";
@@ -116,3 +118,33 @@ export function buildP2Renders(translationRun: string, plans: PlansDataset, deco
 
 const assemble = (o: Record<string, string>) => assemblerPrompt(SECTIONS.map((section) => ({ section, contenu: o[section] ?? "" })) as never);
 
+
+/** The ffmpeg arguments that put clips end to end, each scaled and padded to the first one's size (clips may differ by their images' shape),
+ * with their sound. Pure. */
+export function concatArgs(files: string[], width: number, height: number, out: string): string[] {
+  const fit = files.map((_, k) => `[${k}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24[v${k}]`);
+  const chain = files.map((_, k) => `[v${k}][${k}:a]`).join("");
+  return ["-y", ...files.flatMap((f) => ["-i", f]), "-filter_complex", `${fit.join(";")};${chain}concat=n=${files.length}:v=1:a=1[v][a]`, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-c:a", "aac", out];
+}
+
+/** For each scene of 264 rendered in `folder` (`<scene>-<arm>-c<k>.mp4`), the two arms end to end, and the duel spec next to them. */
+export function writeSceneDuels(folder: string): string {
+  const files = readdirSync(folder).filter((f) => /^264-s\d+-[AB]-c\d+\.mp4$/.test(f));
+  const scenes = [...new Set(files.map((f) => f.split("-").slice(0, 2).join("-")))].sort();
+  const items = scenes.map((scene) => {
+    const versions: Record<string, string> = {};
+    for (const arm of ["A", "B"]) {
+      const own = files.filter((f) => f.startsWith(`${scene}-${arm}-c`)).sort((x, y) => Number(x.match(/c(\d+)/)![1]) - Number(y.match(/c(\d+)/)![1]));
+      if (own.length === 0) throw new Error(`${scene} : aucun clip du bras ${arm}`);
+      const size = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", join(folder, own[0]!)], { encoding: "utf8" }).trim().split(",").map(Number);
+      const out = join(folder, `${scene}-${arm}.mp4`);
+      execFileSync("ffmpeg", concatArgs(own.map((f) => join(folder, f)), size[0]!, size[1]!, out), { stdio: "ignore" });
+      versions[arm] = out;
+    }
+    const title = SCENES_264.find((s) => s.id === scene)?.title ?? scene;
+    return { caseId: scene, title, context: "La scène entière, jouée d'un bout à l'autre.", versions };
+  });
+  const spec = join(folder, "duels.json");
+  writeFileSync(spec, JSON.stringify({ name: "lecture-p2", question: "Laquelle gardes-tu ?", pair: ["A", "B"], items }, null, 1));
+  return spec;
+}

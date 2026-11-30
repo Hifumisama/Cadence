@@ -40,7 +40,8 @@ Refonte (phase 1) :
   p2-traductions <essai de découpage> [--arm sans] [--rep 1]
                                               P2 : jeu du traducteur, bras A (clips de référence) et B (clips planifiés)
   p2-rendus <essai de traduction> --from <essai de découpage> --plans <jeu> [--arm sans] [--rep 1]
-                                              P2 : clips à rendre (images, seeds partagées par rang)`;
+                                              P2 : clips à rendre (images, seeds partagées par rang)
+  p2-duels <dossier de rendu> [--port 4751]   P2 : clips de chaque bras mis bout à bout par scène, duel à l'aveugle`;
 
 /** The arms a command line can ask for. A mission experiment that needs more writes its own arms in its file. */
 const PRESETS: Record<string, Omit<Arm, "id">> = {
@@ -166,6 +167,15 @@ export async function refonteCommand(command: string, target: string, values: Re
     const clips = buildP2Renders(resolve(target), json<PlansDataset>(datasetPath(plansName)), resolve(from), str("arm") ?? "sans", Number(str("rep") ?? 1), media);
     write(join(resolve(target), "clips.json"), JSON.stringify(clips, null, 1));
     console.log(`${clips.length} clip(s) : ${clips.map((c) => c.id).join(", ")}`);
+  } else if (command === "p2-duels") {
+    // `target` is the render folder of P2: each arm's clips of a scene end to end, then the blind duel served.
+    const { writeSceneDuels } = await import("./p2");
+    const specPath = writeSceneDuels(resolve(target));
+    const spec = json<VideoDuelSpec>(specPath);
+    console.log(`Page : ${writeVideoDuels(dirname(specPath), spec)}`);
+    const server = await serveDuels(dirname(specPath), Number(str("port") ?? 4751), spec.name);
+    console.log(`Duels à ouvrir : ${server.url}`);
+    console.log(`Réponses enregistrées : ${await server.saved}`);
   } else if (command === "p1-compare") {
     const plansName = str("plans");
     if (!plansName) throw new Error("--plans est obligatoire : le jeu figé des plans (bras A, Open H3 IR).");

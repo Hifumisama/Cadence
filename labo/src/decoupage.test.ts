@@ -85,6 +85,16 @@ test("planification : même lieu et même moment dans un clip, nouveau clip au c
   assert.equal(clips[1]!.input.plans[0]!.fin, 4);
 });
 
+test("mise bout à bout d'une scène : chaque clip ramené à la taille du premier, image et son enchaînés dans l'ordre", async () => {
+  const { concatArgs } = await import("./p2");
+  const args = concatArgs(["a.mp4", "b.mp4"], 832, 480, "out.mp4");
+  assert.deepEqual(args.filter((_, k) => args[k - 1] === "-i"), ["a.mp4", "b.mp4"]);
+  const graph = args[args.indexOf("-filter_complex") + 1]!;
+  assert.ok(graph.includes("[0:v]scale=832:480") && graph.includes("[1:v]scale=832:480"));
+  assert.ok(graph.endsWith("[v0][0:a][v1][1:a]concat=n=2:v=1:a=1[v][a]"));
+  assert.equal(args.at(-1), "out.mp4");
+});
+
 test("planification : un nouveau clip quand le suivant déborderait, ou sur une ellipse", () => {
   const long = { ...good, plans: [shot({ raccord: "ellipse", dureeSecondes: 6 }), shot({ dureeSecondes: 5 }), shot({ raccord: "ellipse", dureeSecondes: 4 })] };
   assert.deepEqual(planClips(input, long).map((c) => c.shots), [[0], [1], [2]]);
