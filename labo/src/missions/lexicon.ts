@@ -15,4 +15,21 @@ export const SHOT_SIZES: Record<string, RegExp> = {
 
 export const VALEURS = Object.keys(SHOT_SIZES);
 
-export const ANGLES = ["à hauteur d'yeux", "contre-plongée", "plongée", "vue de dessus"];
+/** Camera movements: the découpage starts `mouvement` with one of them (then free words: amplitude, speed, what it reveals); the translator
+ * renders each with the English term of the right. Source: the P2 probe of 2026-11-30, where the author found the camera too static. */
+const MOVEMENTS: Record<string, string> = {
+  fixe: "static camera",
+  "travelling d'accompagnement": "tracking shot that follows the subject",
+  "travelling avant": "push in",
+  "travelling arrière": "pull back",
+  "travelling latéral": "lateral tracking shot alongside the subject",
+  panoramique: "pan",
+  "mouvement de grue": "crane shot",
+  "caméra portée": "handheld camera",
+};
+
+/** The type of a movement written by the découpage, or null if it does not start with one. Pure. */
+export const movementType = (mouvement: string): string | null =>
+  Object.keys(MOVEMENTS).find((m) => mouvement.trim().toLowerCase().startsWith(m)) ?? null;
+
+export const ANGLES =["à hauteur d'yeux", "contre-plongée", "plongée", "vue de dessus"];

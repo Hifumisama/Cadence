@@ -46,7 +46,7 @@ A JSON object:
      | gros plan | close-up | | | |
      | très gros plan | extreme close-up | | | |
 
-     For `mouvement`: « la suit », « travelling d'accompagnement » → the camera **follows** the subject (a tracking shot that follows her); never "alongside" unless the input says « latéral ». « rapprochement » → push in. « recul » → pull back. « fixe » → static camera. « panoramique » → pan. Keep the amplitude and speed words (« lent » slow, « léger » slight, « faible amplitude » small).
+     For `mouvement`, translate its type with these terms: « fixe » → static camera; « travelling d'accompagnement » (or « la suit ») → a tracking shot that **follows** the subject (never "alongside"); « travelling avant » (« rapprochement ») → push in; « travelling arrière » (« recul ») → pull back; « travelling latéral » → lateral tracking shot alongside the subject; « panoramique » → pan; « mouvement de grue » → crane shot; « caméra portée » → handheld camera. Keep the amplitude and speed words (« lent » slow, « léger » slight, « faible amplitude » small).
 5. **`overall_soundscape`**: the ambience and physical sounds of `sonGlobal`, in English, with no dialogue.
 6. **`non_diegetic_music`**: exactly `N/A` if `musique` is `null`; otherwise the given music in English (instruments, tempo, how it evolves), with nothing added.
 

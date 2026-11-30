@@ -101,3 +101,15 @@ Essai `labo/runs/2026-11-30-15-20-26-decoupage-p2-decoupage`. Commit `d270923`. 
 - C'est un défaut prouvé en vidéo. Il donne droit à **une correction de consigne** : la durée d'un plan se déduit de ce qu'il contient, environ 1,5 à 2 s par geste, et le temps d'une réplique, sans être répartie à parts égales. On l'appliquera avant la scène suivante.
 
 **Selon la règle** : encourageant, B gagne sans défaut de format. Prochaine étape, sur accord de l'auteur : 264-s2, avec la correction des durées.
+
+**L'auteur ajoute : « dans la vidéo 2, la caméra est un peu trop statique également ».** Le second défaut candidat de l'étape texte, la caméra presque toujours fixe, est donc confirmé.
+
+**Corrections appliquées au skill `decoupage`, une par défaut prouvé :**
+1. **Durées** : la durée d'un plan découle de son contenu, à raison d'environ 1,5 à 2 s par geste, plus le temps des répliques (environ 2,5 mots par seconde), plus un temps pour qu'un regard porte. Jamais un partage égal.
+2. **Caméra** :
+   - un **lexique fermé de mouvements** : fixe, travelling d'accompagnement, avant, arrière ou latéral, panoramique, mouvement de grue, caméra portée ;
+   - chacun avec son usage, et le plan fixe présenté comme un choix ;
+   - le champ `mouvement` commence par un type, ce que vérifie la règle `vocabulaire-ferme` (contrat) ;
+   - le traducteur reçoit le terme anglais de chaque type.
+
+**Suite** : relancer le découpage avec réflexion sur 264-s1 et 264-s2 (texte), vérifier les durées et les mouvements, puis lancer une sonde vidéo sur 264-s2.

@@ -64,6 +64,13 @@ test("identités, vocabulaire fermé, plan trop long, répliques changées : blo
   assert.deepEqual([...rules].sort(), ["identites-connues", "plan-dans-un-clip", "repliques-mot-pour-mot", "vocabulaire-ferme"]);
 });
 
+test("le mouvement commence par un type du lexique, suivi de mots libres", () => {
+  const moving = { ...good, plans: [{ ...good.plans[0]!, mouvement: "travelling d'accompagnement, de dos, lent" }, ...good.plans.slice(1)] };
+  assert.deepEqual(checkDecoupage(moving, input).blocking, []);
+  const vague = { ...good, plans: [{ ...good.plans[0]!, mouvement: "léger suivi latéral" }, ...good.plans.slice(1)] };
+  assert.ok(checkDecoupage(vague, input).blocking.some((b) => b.startsWith("vocabulaire-ferme : plan 1, mouvement")));
+});
+
 test("un décor visible au fond peut être un sujet ; une identité inventée bloque", () => {
   const withDecor = { ...good, plans: [{ ...good.plans[0]!, sujets: ["CHAR_lena", "DEC_toit"] }, ...good.plans.slice(1)] };
   assert.deepEqual(checkDecoupage(withDecor, input).blocking, []);

@@ -9,7 +9,7 @@
 
 import { registerMission } from "../mission";
 import type { TranslatorInput } from "./h3-traducteur";
-import { ANGLES, VALEURS } from "./lexicon";
+import { ANGLES, movementType, VALEURS } from "./lexicon";
 
 type Identity = { code: string; nom: string; type: "personnage" | "decor" | "objet"; description: string };
 export type DecoupageInput = {
@@ -56,6 +56,7 @@ export function checkDecoupage(output: unknown, input: unknown): { blocking: str
     for (const r of p.repliques ?? []) if (byCode.get(r.locuteur)?.type !== "personnage") blocking.push(`identites-connues : ${n}, locuteur « ${r.locuteur} » inconnu`);
     if (!VALEURS.includes(p.valeur)) blocking.push(`vocabulaire-ferme : ${n}, valeur « ${p.valeur} »`);
     if (!ANGLES.includes(p.angle)) blocking.push(`vocabulaire-ferme : ${n}, angle « ${p.angle} »`);
+    if (!movementType(p.mouvement ?? "")) blocking.push(`vocabulaire-ferme : ${n}, mouvement « ${p.mouvement} » ne commence pas par un type du lexique`);
     if (!(p.dureeSecondes > 0) || p.dureeSecondes > i.profil.clipMaxSecondes) blocking.push(`plan-dans-un-clip : ${n} dure ${p.dureeSecondes} s (au plus ${i.profil.clipMaxSecondes} s, profil sans continuation)`);
     else if (p.dureeSecondes < i.profil.planMinSecondes) signals.push(`plan-lisible : ${n} dure ${p.dureeSecondes} s (moins de ${i.profil.planMinSecondes} s)`);
   });

@@ -22,15 +22,16 @@ Everything you write is in French, except the `langue` of a line.
 
 1. **One shot, one piece of information.** A cut is worth it when it shows something new: a gesture, a look, a reaction, a place, a detail that matters. Do not cut for the sake of cutting.
 2. **Choose the framing for what matters.** A wide shot to place someone in a space; a medium shot for a gesture; a close-up for an emotion or a detail that carries the story.
-3. **Camera with intent.** A movement must serve something: follow a run, reveal a place, close in on an emotion. Otherwise, the camera is static. Write the movement in plain French, with its amplitude and speed when they matter (« lent rapprochement, faible amplitude »).
+3. **A living camera.** A static camera is a choice, not a default: keep it for a held look, a line in a tense exchange, a tableau. Otherwise, pick the movement that serves the shot (see the closed vocabulary): someone walks or runs → `travelling d'accompagnement`; an emotion rises → `travelling avant`; a place or a threat is revealed → `travelling arrière`, `panoramique` or `mouvement de grue`; an action has energy → `caméra portée`. A scene of several shots rarely keeps the camera still in all of them.
 4. **Visible action only.** Write what the camera sees and the microphone hears, in the order it happens: « elle pose le sac et le referme », not « elle se sent prête ». Describe the gesture an emotion produces.
 5. **Continuity.** `raccord` says how a shot follows the previous one: `continu` when time and place carry on (a cut inside the same moment), `ellipse` when time jumps. A change of `lieu` always starts a new moment.
-6. **Durations.** Give each shot the time its action needs (a line needs the time to say it). The sum of the shots is close to `scene.dureeSecondes`.
+6. **Durations come from the content, never from an even split.** Count about 1.5 to 2 seconds per visible gesture or step of the action, plus the time to say each line (about 2.5 words per second), plus a beat when a look or an emotion must land. A shot that carries a walk through a place, a reveal or a turning point needs room. Shots of the same scene usually have different lengths. The sum of the shots is close to `scene.dureeSecondes`: if it does not fit, show less in a shot rather than squeezing it.
 
 # Closed vocabulary
 
 - `valeur`: one of « plan d'ensemble », « plan large », « plan moyen », « plan américain », « plan rapproché », « gros plan », « très gros plan ».
 - `angle`: one of « à hauteur d'yeux », « contre-plongée », « plongée », « vue de dessus ».
+- `mouvement` **starts with** one of: « fixe », « travelling d'accompagnement », « travelling avant », « travelling arrière », « travelling latéral », « panoramique », « mouvement de grue », « caméra portée ». Then, after a comma, what it does, its amplitude and speed when they matter: « travelling d'accompagnement, de dos, lent », « travelling avant, faible amplitude, jusqu'à son visage ».
 
 # Output
 
@@ -40,7 +41,7 @@ A JSON object:
   - `lieu`: the code of the `decor` where it happens;
   - `sujets`: the codes of the characters and objects visible in it;
   - `valeur`, `angle`: from the closed vocabulary;
-  - `mouvement`: the camera movement, or « fixe »;
+  - `mouvement`: the camera movement, starting with its type from the closed vocabulary;
   - `dureeSecondes`: its duration;
   - `raccord`: `continu` or `ellipse` (the first shot: `ellipse`);
   - `action`: what is visible, in order, in two to four sentences;
