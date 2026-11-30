@@ -82,7 +82,35 @@ Sans réflexion, le renvoi ne les a pas corrigées. Avec réflexion, les 3 renvo
 
 Pour un avis stable, il faudra soit agréger 2 lectures, soit faire relire par l'auteur les seuls constats majeurs. C'est à mesurer dans P4.
 
+## Correction des « faits à révéler », nuit du 2026-11-30
+
+**Correction** : la règle 4 de `labo/proposals/dramaturgie/SKILL.md` est remplacée. Un fait à révéler est une information que quelqu'un cache et dont la découverte change la lecture de ce qui précède ; test de la première scène ; liste vide admise. Source : le défaut commun aux deux réglages ci-dessus.
+
+Tous les essais : `labo/runs/2026-11-30-22-42-29…22-50-50-dramaturgie-p8-dramaturgie`, commit `c71eb0b`, `qwen3.8-27b-swift1.5-mtp-thinking-m`, sans réflexion, température 0,7. 40 appels, 0 échec.
+
+**Vérification prévue** (`pitch-dragon` et `brief-264`, 2 répétitions) :
+- **264 : liste vide** aux deux répétitions ;
+- dragon : un seul fait par répétition, une information réellement cachée (le dragon est bienveillant ; le dragon est blessé) ;
+- plus aucun fait de décor ; 0 renvoi, 0 bloquant.
+
+**Question ajoutée : la règle supprime-t-elle de vraies révélations ?** Les 4 autres cas, 2 répétitions :
+- 259 (un clip dansé) : liste vide ;
+- Cabine 7 : « Marc a bloqué la cabine pour éviter l'avalanche », aux deux répétitions ;
+- La Dernière Livraison : Madeleine est la grand-mère (et, une fois sur deux, la montre laissée à réparer) ;
+- Le Marché des Ombres : l'ombre vendue.
+
+Les vraies révélations restent. **Lecture de Claude** : la correction fait ce qu'elle devait faire.
+
+**Défaut découvert au passage, antérieur à la correction : une scène du scénario de l'auteur disparaît.** Sur Le Marché des Ombres, la structure s'arrête parfois après la scène 1 (30 à 35 s pour 90 s demandées), et une réponse affirme que la scène 2 « n'est pas dans le document ».
+
+| Consigne | Appels | Scène 2 perdue |
+|---|---|---|
+| ancienne | 14 | 1 |
+| nouvelle | 16 | 3 |
+
+L'écart entre les deux consignes ne se distingue pas du hasard à cette taille. Les 4 pertes déclenchent toutes le signal `duree`, qui ne bloque pas. Piste de correction : rendre ce cas bloquant quand l'auteur a fourni un scénario.
+
 ## Suite
 
-- Corriger la consigne des faits à révéler, puis relancer la dramaturgie une fois, sans réflexion.
 - P4, l'écriture de scène, réutilisera l'évaluation narrative comme relecteur.
+- Scène perdue : à corriger (voir ci-dessus).
