@@ -1,0 +1,45 @@
+{
+  "id": "264-p1383",
+  "source": "Prises de la fiche Open H3 IR du plan 1383 (projet 264, temps fort), réécrites au format de plan Cadence sans syntaxe moteur, pour le banc P1 (H1a).",
+  "entree": {
+    "dureeSecondes": 10,
+    "style": "Animation dessinée à la main, détaillée, couleurs en aplats, trait net, palette légèrement désaturée qui fait ressortir la matière minérale de la roche et la lumière chaude et rasante de fin d'après-midi.",
+    "ambiance": "Lumière rasante de fin d'après-midi sur la falaise de roche colorée, strates visibles, ambiance grandiose et minérale.",
+    "sujets": [
+      {
+        "image": 1,
+        "nom": "la jeune femme",
+        "type": "personnage",
+        "description": "Jeune adulte mince, cheveux verts mi-longs attachés par un ruban bleu, salopette beige-brun aux jambes larges, t-shirt blanc à manches courtes, sandales brunes à lanières, taches de peinture sur la salopette et le t-shirt, pinceaux glissés dans la poche latérale, fin bracelet au poignet."
+      },
+      {
+        "image": 2,
+        "nom": "la falaise de roche colorée",
+        "type": "decor",
+        "description": "Immense paroi rocheuse faite de strates horizontales de pierre aux couleurs vives, jaune, rouge, bleu et vert ; soleil bas qui crée des reflets marqués et des ombres profondes."
+      }
+    ],
+    "plans": [
+      {
+        "debut": 0,
+        "fin": 8,
+        "valeur": "plan d'ensemble",
+        "angle": "contre-plongée",
+        "mouvement": "recul lent, amplitude moyenne, qui la garde au centre",
+        "action": "La falaise rayée domine l'herbe du premier plan. La jeune femme se lève d'un bond ; ses pieds tachés de pigment laissent des traces bleues dans l'herbe tandis qu'elle bondit en arrière, les bras grands ouverts vers la falaise. Elle trace un long trait vertical dans l'air devant la roche, le dos cambré en arc, et ses cheveux verts fouettent le soleil couchant. La lumière rasante frôle sa silhouette et la transforme en coup de pinceau vivant.",
+        "repliques": []
+      },
+      {
+        "debut": 8,
+        "fin": 10,
+        "valeur": "plan rapproché",
+        "angle": "contre-plongée",
+        "mouvement": "lent rapprochement, faible amplitude, qui se resserre sur son visage",
+        "action": "Elle atterrit sur le genou droit, le pinceau encore tendu, et relève la tête vers la paroi ; sa mâchoire se crispe et un rictus triomphant se dessine. La lumière rasante sculpte sa silhouette, les taches de peinture de sa salopette et le fin bracelet. L'explosion de joie : elle incarne la peinture.",
+        "repliques": []
+      }
+    ],
+    "sonGlobal": "Froissement de l'herbe sous les pieds, souffle des cheveux et du tissu dans l'air, vent bas et continu qui souligne l'échelle de la falaise.",
+    "musique": "Mélodie de piano douce avec percussions légères (congas, shaker) à 90 BPM, intime et poétique ; présente dès la première image et jusqu'à la dernière, sans fondu ni pause, nettement au-dessus de l'ambiance."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "264-p1380",
+  "source": "Prises de la fiche Open H3 IR du plan 1380 (projet 264), réécrites au format de plan Cadence sans syntaxe moteur, pour le banc P1 (H1a).",
+  "entree": {
+    "dureeSecondes": 7,
+    "style": "Illustration anime/manga numérique, trait net, couleurs en aplats (cel shading), palette saturée et douce.",
+    "ambiance": "Matinée ensoleillée, lumière naturelle douce.",
+    "sujets": [
+      { "image": 1, "nom": "la jeune femme", "type": "personnage", "description": "Jeune adulte mince, cheveux verts mi-longs attachés par un ruban bleu, salopette beige-brun aux jambes larges, t-shirt blanc à manches courtes, sandales brunes à lanières, taches de peinture sur la salopette et le t-shirt, pinceaux glissés dans la poche latérale, fin bracelet au poignet." },
+      { "image": 2, "nom": "la forêt aux couleurs vives", "type": "decor", "description": "Forêt stylisée : sentier de terre brun clair, épais troncs brun foncé à l'écorce marquée, feuillages saturés vert, rouge, jaune et orange ; la lumière du jour filtre à travers les feuilles et tache le sentier de lumière." }
+    ],
+    "plans": [
+      { "debut": 0, "fin": 3, "valeur": "plan moyen", "angle": "contre-plongée", "mouvement": "travelling d'accompagnement, faible amplitude, lent, qui la garde au centre", "action": "La jeune femme franchit la limite de la plage de sable ocre et s'engage sur le sentier de la forêt ; ses sandales soulèvent de légères volutes de sable à chaque pas, tandis que les feuilles saturées, vertes, rouges, jaunes et bleu électrique, défilent de part et d'autre. La lumière filtrée tache le sentier.", "repliques": [] },
+      { "debut": 3, "fin": 5.5, "valeur": "plan rapproché", "angle": "à hauteur d'yeux", "mouvement": "travelling d'accompagnement plus serré, léger rapprochement", "action": "Elle lève les mains pour écarter une branche basse ; sa salopette frotte contre l'écorce et les pinceaux bougent dans sa poche. Elle continue d'avancer en regardant de chaque côté, le sac toujours en main. Des taches de lumière colorée passent sur son visage et ses épaules.", "repliques": [] },
+      { "debut": 5.5, "fin": 7, "valeur": "plan large", "angle": "à hauteur d'yeux", "mouvement": "travelling d'accompagnement qui s'élargit, léger recul", "action": "Elle accélère légèrement le pas, le nœud bleu de ses cheveux rebondit, son expression s'éclaircit. Elle disparaît entre deux troncs colorés, le sentier s'enfonçant plus loin sous la canopée ; on découvre la profondeur de la forêt.", "repliques": [] }
+    ],
+    "sonGlobal": "Pas feutrés sur le sable puis la terre, froissement du tissu contre l'écorce, léger balancement des feuilles dans la brise.",
+    "musique": "Mélodie de piano douce avec percussions légères (congas, shaker) à 90 BPM, intime et poétique ; présente dès la première image et jusqu'à la dernière, sans fondu ni pause, nettement au-dessus de l'ambiance."
+  }
+}

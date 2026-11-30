@@ -1,13 +1,16 @@
 /** Commands of the refonte des fondations (phase 1) in the lab's CLI: missions, renders, video duels, Open H3 IR measures, frozen plans.
  * Kept apart from cli.ts so that the campaigns of `scenario-scene` stay as they were. */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { HttpComfyUIClient } from "../../worker/comfyui/httpClient";
-import { LAB_ROOT } from "./files";
-import { countFindings, measureH3, type H3Context } from "./h3-validate";
-import { launchMission, missionSummary, planMission, readMissionDataset, readMissionRun, type Arm } from "./mission";
+import { assemblerPrompt } from "../../lib/clips/prompt";
+import { datasetPath, gitState, LAB_ROOT } from "./files";
+import type { PlansDataset } from "./export-plans";
+import { contextOfClip, countFindings, measureH3, type H3Context } from "./h3-validate";
+import { launchMission, missionSummary, planMission, readMissionDataset, readMissionRun, writeMissionDataset, type Arm } from "./mission";
 import "./missions";
+import { checkTranslation, SECTIONS, type TranslatorInput } from "./missions/h3-traducteur";
 import { renderSession, type ClipRequest } from "./render";
 import { serveDuels } from "./duel-server";
 import { table } from "./score";
@@ -24,7 +27,11 @@ Refonte (phase 1) :
   render <clips.json> --session <nom> [--launch]
                                               rend des clips (GPU, worker de l'app arrêté) ; sans --launch, estime
   video-duels <spec.json> [--port 4751]       prépare et sert des duels vidéo à l'aveugle
-  video-duels-score <dossier de lecture> --pair A,B`;
+  video-duels-score <dossier de lecture> --pair A,B
+  mission-dataset <jeu> --mission <skill> --from <dossier>
+                                              fige un jeu de mission depuis des fichiers {id, entree}
+  p1-compare <dossier d'essai> --plans <jeu de plans>
+                                              P1 : traductions et fiches Open H3 IR mesurées par le même instrument`;
 
 /** The arms a command line can ask for. A mission experiment that needs more writes its own arms in its file. */
 const PRESETS: Record<string, Omit<Arm, "id">> = {
@@ -104,6 +111,60 @@ export async function refonteCommand(command: string, target: string, values: Re
     if (pair.length !== 2) throw new Error("--pair attend deux bras, ex. --pair A,B.");
     write(join(folder, "verdict.md"), videoDuelReport(json<DuelKey>(join(folder, "key.json")), json<DuelVotes>(join(folder, "votes.json")), pair as [string, string]));
     console.log(`Lecture : ${basename(folder)}`);
+  } else if (command === "mission-dataset") {
+    const mission = str("mission");
+    const from = str("from");
+    if (!mission || !from) throw new Error("--mission et --from sont obligatoires (ex. --mission h3-traducteur --from labo/corpus/p1-reference).");
+    const folder = resolve(from);
+    const cases = readdirSync(folder)
+      .filter((f) => f.endsWith(".json"))
+      .sort()
+      .map((f) => {
+        const file = json<{ id?: string; entree?: unknown }>(join(folder, f));
+        if (!file.id || file.entree === undefined) throw new Error(`${f} : « id » et « entree » sont obligatoires.`);
+        return { id: file.id, input: file.entree };
+      });
+    const path = writeMissionDataset({ name: target, mission, createdAt: new Date().toISOString(), commit: gitState().commit, source: relative(LAB_ROOT, folder), cases });
+    console.log(`${cases.length} cas : ${path}`);
+  } else if (command === "p1-compare") {
+    const plansName = str("plans");
+    if (!plansName) throw new Error("--plans est obligatoire : le jeu figé des plans (bras A, Open H3 IR).");
+    write(join(resolve(target), "p1-compare.md"), p1Compare(resolve(target), json<PlansDataset>(datasetPath(plansName))));
   } else return false;
   return true;
+}
+
+/** P1: every translation of a run (arms B…) next to the Open H3 IR prompt of the same plan (arm A), measured by the same instrument and by
+ * the translator's own rules. A measure, not a judgement: the videos decide. */
+function p1Compare(folder: string, plans: PlansDataset): string {
+  const { manifest, records } = readMissionRun(folder);
+  const prompt = (sections: Record<string, string>) => assemblerPrompt(SECTIONS.map((section) => ({ section, contenu: sections[section] ?? "" })));
+  const contextOf = (input: TranslatorInput): H3Context =>
+    contextOfClip({ dureeSecondes: input.dureeSecondes, pictures: input.sujets.length, dialogue: input.plans.flatMap((p) => p.repliques.map((r) => r.texte)), musicNa: input.musique === null });
+  const items: { id: string; text: string; ctx: H3Context; arm: string; caseId: string; sections: Record<string, string>; input: TranslatorInput }[] = [];
+  for (const caseId of manifest.cases) {
+    const input = records.find((r) => r.caseId === caseId)?.input as TranslatorInput | undefined;
+    const a = plans.plans.find((p) => p.id === caseId);
+    if (!input) continue;
+    if (a) items.push({ id: `${caseId}__A`, text: a.prompt, ctx: contextOf(input), arm: "A (Open H3 IR)", caseId, sections: a.sections, input });
+    for (const r of records.filter((x) => x.caseId === caseId && x.output)) {
+      const sections = r.output as Record<string, string>;
+      items.push({ id: `${caseId}__${r.arm}__r${r.repetition}`, text: prompt(sections), ctx: contextOf(input), arm: `${r.arm} r${r.repetition}`, caseId, sections, input });
+    }
+  }
+  const counts = new Map(countFindings(measureH3(items)).map((c) => [c.id, c]));
+  const rows = items.map((it) => {
+    const own = checkTranslation(it.sections, it.input);
+    const c = counts.get(it.id)!;
+    const words = (it.sections.detailed_description ?? "").split(/\s+/).filter(Boolean).length;
+    return [it.caseId, it.arm, String(own.blocking.length), own.blocking.join(" ; ") || "–", String(c.errors), String(c.warnings), c.rules.join(", ") || "–", String(words)];
+  });
+  const failed = records.filter((r) => !r.output).map((r) => `- ${r.caseId} ${r.arm} r${r.repetition} : ${r.error}`);
+  return `# P1 · traducteur contre Open H3 IR · ${manifest.id}
+
+Mesures seulement : le validateur d'Open H3 IR est un **instrument** (ses règles ne sont pas des exigences de Cadence), les règles du
+traducteur sont celles de \`labo/src/missions/h3-traducteur.ts\`. Le verdict vient des vidéos.
+
+${table(["Plan", "Bras", "Bloquants (règles Cadence)", "Détail", "Erreurs Open H3 IR", "Avertissements", "Règles Open H3 IR relevées", "Mots"], rows)}
+${failed.length ? `\n## Échecs\n\n${failed.join("\n")}\n` : ""}`;
 }

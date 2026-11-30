@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["subject_definitions", "summary", "retention_analysis", "detailed_description", "overall_soundscape", "non_diegetic_music"],
+  "properties": {
+    "subject_definitions": { "type": "string", "description": "One line per picture: <Subject N> is the ... in <Picture N>, ..." },
+    "summary": { "type": "string", "description": "One English paragraph starting with [reference generation]." },
+    "retention_analysis": { "type": "string", "description": "One line per subject: <Subject N> (appears in [Shot a], ...): fully_preserved - ..." },
+    "detailed_description": { "type": "string", "description": "Style sentence(s), then [Shot 1] ..., [Shot k] At MM:SS.mmm, ... in playback order, one per input shot." },
+    "overall_soundscape": { "type": "string", "description": "Ambience and physical sounds, English, no dialogue." },
+    "non_diegetic_music": { "type": "string", "description": "Exactly N/A when there is no music; otherwise the given music in English." }
+  }
+}

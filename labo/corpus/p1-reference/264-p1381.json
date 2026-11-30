@@ -1,0 +1,20 @@
+{
+  "id": "264-p1381",
+  "source": "Prises de la fiche Open H3 IR du plan 1381 (projet 264), réécrites au format de plan Cadence sans syntaxe moteur, pour le banc P1 (H1a).",
+  "entree": {
+    "dureeSecondes": 10,
+    "style": "Animation dessinée à la main, détaillée, couleurs en aplats, palette chaude légèrement désaturée.",
+    "ambiance": "Lumière rasante de fin d'après-midi sur la falaise de roche colorée, strates visibles, ambiance grandiose et minérale.",
+    "sujets": [
+      { "image": 1, "nom": "la jeune femme", "type": "personnage", "description": "Jeune adulte mince, cheveux verts mi-longs attachés par un ruban bleu, salopette beige-brun aux jambes larges, t-shirt blanc à manches courtes, sandales brunes à lanières, taches de peinture sur la salopette et le t-shirt, pinceaux glissés dans la poche latérale, fin bracelet au poignet." },
+      { "image": 2, "nom": "la falaise de roche colorée", "type": "decor", "description": "Immense paroi rocheuse faite de bandes horizontales de pierre aux couleurs vives, ocre, rouge, bleu et jaune, comme rayée ; reflets marqués sur le dessus de chaque strate et ombres profondes dans les fissures." }
+    ],
+    "plans": [
+      { "debut": 0, "fin": 4.5, "valeur": "plan d'ensemble", "angle": "contre-plongée", "mouvement": "la caméra la suit pendant sa course", "action": "La falaise aux strates ocre, rouge, bleu et jaune domine la colline ; une source coule à ses pieds, une pierre plate occupe le centre du premier plan. La jeune femme sort du sentier en courant vers la paroi ; sa salopette et son t-shirt bougent avec sa foulée. La lumière rasante allonge les ombres sur les bandes colorées.", "repliques": [] },
+      { "debut": 4.5, "fin": 8, "valeur": "plan moyen", "angle": "à hauteur d'yeux", "mouvement": "lent rapprochement, faible amplitude, qui la garde au centre", "action": "Elle s'arrête à mi-course face à la paroi, les mains le long du corps, ses cheveux verts se balançant doucement. Elle s'approche de la roche, ses doigts frôlent la surface rugueuse et ses yeux remontent le long des strates.", "repliques": [] },
+      { "debut": 8, "fin": 10, "valeur": "gros plan", "angle": "à hauteur d'yeux", "mouvement": "fixe", "action": "Sur son visage mélancolique passe une lueur d'émerveillement tandis qu'elle lève les yeux vers les bandes colorées. La lumière rasante accroche ses traits, les taches de peinture de son t-shirt et le fin bracelet à son poignet. Le moment de la découverte s'installe.", "repliques": [] }
+    ],
+    "sonGlobal": "Pas de course sur la terre, ruissellement de la source, vent bas et continu.",
+    "musique": "Mélodie de piano douce avec percussions légères (congas, shaker) à 90 BPM, intime et poétique ; présente dès la première image et jusqu'à la dernière, sans fondu ni pause, nettement au-dessus de l'ambiance."
+  }
+}

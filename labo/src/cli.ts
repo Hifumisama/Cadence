@@ -68,6 +68,9 @@ async function main(): Promise<number> {
       temperature: { type: "string" },
       session: { type: "string" },
       pair: { type: "string" },
+      mission: { type: "string" },
+      from: { type: "string" },
+      plans: { type: "string" },
     },
   });
   const [command, target] = positionals;
