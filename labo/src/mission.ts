@@ -28,6 +28,9 @@ export type Mission = {
   label: string;
   /** What the code can say about an output. Absent: only the schema is checked (by the executor). */
   check?: (output: unknown, input: unknown) => Findings;
+  /** Mechanical corrections of what has only one right answer (a format detail), applied BEFORE the check, so that they never cost a
+   * resend. Each one says what it changed; the run keeps the raw answer in its attempts. */
+  repair?: (output: unknown) => { output: unknown; repairs: string[] };
 };
 
 export type Arm = {
@@ -56,6 +59,8 @@ export type MissionRecord = {
   input: unknown;
   attempts: CallRecord["attempts"];
   output: unknown;
+  /** Mechanical corrections applied to the kept output (empty when none). */
+  repairs?: string[];
   /** What the mission's check says about the KEPT output (after resends); null when it failed or has no check. */
   findings: Findings | null;
   resends: number;
@@ -150,6 +155,8 @@ export function planMission(
   return { manifest, mission, cases, calls: cases.length * options.arms.length * options.repetitions };
 }
 
+const repaired = (mission: Mission, json: unknown) => (mission.repair ? mission.repair(json) : { output: json, repairs: [] });
+
 async function executeOnce(record: MissionRecord, mission: Mission, arm: MissionManifest["arms"][number], root: string, model: string, provider: FournisseurLlm): Promise<void> {
   try {
     const result = await executerSkill(mission.skill, record.input as object, {
@@ -161,11 +168,13 @@ async function executeOnce(record: MissionRecord, mission: Mission, arm: Mission
       ...(arm.temperature !== undefined ? { temperature: arm.temperature } : {}),
       maxRenvois: arm.maxResends ?? 1,
       enregistrer: null,
-      ...(mission.check ? { controler: (json: unknown) => mission.check!(json, record.input).blocking } : {}),
+      ...(mission.check ? { controler: (json: unknown) => mission.check!(repaired(mission, json).output, record.input).blocking } : {}),
     });
-    record.output = result.json;
+    const kept = repaired(mission, result.json);
+    record.output = kept.output;
+    record.repairs = kept.repairs;
     record.resends = result.renvois;
-    record.findings = mission.check ? mission.check(result.json, record.input) : null;
+    record.findings = mission.check ? mission.check(kept.output, record.input) : null;
   } catch (e) {
     record.resends = Math.max(0, record.attempts.length - 1);
     // Run files may be shared: the address of the LLM server stays out of them.

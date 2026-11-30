@@ -61,3 +61,14 @@ test("prises et horodatages", () => {
   assert.equal(timecode(65.25), "01:05.250");
   assert.deepEqual(shotsOf("[Shot 1] a [Shot 2] At 00:06.500, b"), [{ n: 1, time: null }, { n: 2, time: 6.5 }]);
 });
+
+test("correction mécanique : les étiquettes sans chevrons sont rétablies, sans toucher celles qui en ont, et chaque correction est nommée", async () => {
+  const { repairTranslation } = await import("./missions/h3-traducteur");
+  const raw = { ...good, subject_definitions: "Subject 1 is Léna in Picture 1, wearing a red jacket.\n<Subject 2> is the cabin in <Picture 2>, a glass cabin.", retention_analysis: "Subject 1 (appears in [Shot 1], [Shot 2]): fully_preserved - red jacket.\n<Subject 2> (appears in [Shot 1]): fully_preserved - glass cabin." };
+  assert.ok(checkTranslation(raw, input).blocking.length > 0);
+  const { output, repairs } = repairTranslation(raw);
+  assert.deepEqual(repairs, ["etiquettes-entre-chevrons"]);
+  assert.equal((output as TranslatorOutput).subject_definitions.split("\n")[1], "<Subject 2> is the cabin in <Picture 2>, a glass cabin.");
+  assert.deepEqual(checkTranslation(output, input).blocking, []);
+  assert.deepEqual(repairTranslation(good).repairs, []);
+});

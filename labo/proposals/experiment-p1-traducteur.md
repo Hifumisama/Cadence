@@ -51,4 +51,28 @@ Les budgets sont indicatifs : une rallonge motivée est possible avec l'accord d
 
 ## Résultats
 
-*(à remplir après chaque étape)*
+### Étape texte, 2026-11-30
+
+Essai `labo/runs/2026-11-30-10-58-16-h3-traducteur-p1-264`. Commit `20b18d4`, modèle `qwen3.8-27b-swift1.5-mtp-thinking-m`. 4 cas × 2 réglages × 3 répétitions : 24 appels, aucun échec.
+
+| Réglage | Renvois | Bloquants restants | Durée moyenne | Jetons de sortie |
+|---|---|---|---|---|
+| sans réflexion | 12 / 12 | 24, sur 6 traductions | 14 s | 1 423 |
+| avec réflexion | 12 / 12 | 0 | 119 s | 12 619 |
+
+**Diagnostic.** Toutes les premières réponses, avec ou sans réflexion, ont écrit des étiquettes sans leurs chevrons (`Subject 1` au lieu de `<Subject 1>`). Sans réflexion, le renvoi ne les corrigeait qu'une fois sur deux.
+
+Ce défaut a une seule bonne réponse. Il devient donc une **correction mécanique** (catégorie moteur, source ref-en.txt §2), appliquée avant les contrôles, et non une règle de plus pour le modèle. C'est la seule ajoutée.
+
+**Vérifié sur les sorties existantes, sans nouvel appel** : avec cette correction, **24 premières réponses sur 24 passent tous les contrôles bloquants**, sans renvoi, dans les deux réglages.
+
+**Décision, selon la règle de l'étape texte** : pour la vidéo, on retient **sans réflexion + correction**. Elle est conforme en un appel d'environ 7 s, contre 119 s avec réflexion, qui n'apporte rien de mesurable ici.
+
+**Instrument Open H3 IR** (mesure, pas exigence ; détail dans `p1-compare.md` de l'essai). Les deux bras ont 0 à 2 erreurs selon ses règles. Celles de B portent sur des conventions propres au paquet :
+- la caméra hors de son vocabulaire fermé (P5, P8) ;
+- les phrases de coupe (P7) ;
+- un son répété (A2).
+
+Le bras A (Open H3 IR) est relevé « trop court » (P2) sur toutes ses fiches, alors que leurs rendus ont plu. Les longueurs sont de 245 à 277 mots pour A, de 206 à 261 pour B sans réflexion, et de 357 à 400 pour B avec réflexion.
+
+**Prochaine étape** : séances vidéo S1 et S2, sur accord de l'auteur, avec les traductions « sans réflexion » corrigées.

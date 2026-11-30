@@ -167,6 +167,37 @@ export const RULES: Rule[] = [
   },
 ];
 
+/** Mechanical corrections: only what has a single right answer, each with the defect that justified it (one rule per proven defect).
+ *
+ * - `etiquettes-entre-chevrons` (moteur, ref-en.txt §2): labels are written `<Subject N>` / `<Picture N>`. Observed in the P1 run of
+ *   2026-11-30 (10-58-16): the 24 first answers, with and without reasoning, wrote some labels without their angle brackets; each cost a
+ *   resend. With this correction, all 24 first answers pass every blocking rule. */
+const REPAIRS = [
+  {
+    id: "etiquettes-entre-chevrons",
+    category: "moteur" as Category,
+    source: "ref-en.txt §2 ; défaut observé sur 24 premières réponses sur 24 (essai P1 du 2026-11-30)",
+    apply: (text: string) => text.replace(/(?<!<)\b(Subject|Picture) (\d+)\b(?!>)/g, "<$1 $2>"),
+  },
+];
+
+export function repairTranslation(output: unknown): { output: unknown; repairs: string[] } {
+  const o = output as Record<string, unknown>;
+  const repairs = new Set<string>();
+  const fixed = Object.fromEntries(
+    Object.entries(o).map(([k, v]) => {
+      if (typeof v !== "string") return [k, v];
+      const after = REPAIRS.reduce((text, r) => {
+        const next = r.apply(text);
+        if (next !== text) repairs.add(r.id);
+        return next;
+      }, v);
+      return [k, after];
+    }),
+  );
+  return { output: fixed, repairs: [...repairs] };
+}
+
 /** What the code says about a translation. Pure. */
 export function checkTranslation(output: unknown, input: unknown): { blocking: string[]; signals: string[] } {
   const o = output as TranslatorOutput;
@@ -178,4 +209,4 @@ export function checkTranslation(output: unknown, input: unknown): { blocking: s
   };
 }
 
-registerMission({ skill: "h3-traducteur", label: "Traducteur MiniMax H3 (P1)", check: checkTranslation });
+registerMission({ skill: "h3-traducteur", label: "Traducteur MiniMax H3 (P1)", check: checkTranslation, repair: repairTranslation });
