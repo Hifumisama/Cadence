@@ -119,3 +119,20 @@ Rendus : `labo/runs/2026-11-30-14-19-38-rendu-p1-sonde`, 6 sur 6, environ 3 min 
 Pour le nouveau noyau, cela plaide pour une **valeur de plan en vocabulaire fermé** dans le modèle de plan. La traduction se fait alors par le code, pas par le modèle.
 
 **Suite proposée** : appliquer le lexique, puis re-rendre 1379-B seul, environ 2,5 min de GPU, avec la même seed. La série complète S1 et S2 suivra, sur accord de l'auteur.
+
+### Correction appliquée et vérifiée, 2026-11-30
+
+- **Lexique** : il est dans `SKILL.md`, et la règle `valeur-de-plan` (contrat) le vérifie. La nouvelle traduction de 1379 passe tous les bloquants au premier appel, avec « the camera follows » et « medium close-up ».
+- **Re-rendu** : `labo/runs/2026-11-30-14-50-39-rendu-p1-sonde-lexique`, même seed, environ 6,5 min avec le rechargement du modèle.
+- **Duel A contre B2** (à moitié à l'aveugle, l'auteur avait déjà vu A) : **égalité.**
+  - A : elle descend par le côté du bateau, plus réaliste ; la physique est un peu meilleure.
+  - B2 : le plan sur la mer est un peu plus long, ce qui plaît ; mais au dernier plan, sa tenue change (un t-shirt au lieu de la salopette).
+- La caméra et l'enchaînement, qui faisaient perdre B, ne sont plus relevés.
+
+**Bilan de P1 sur la sonde** : contre Open H3 IR, B fait **1 victoire et 2 égalités** sur 3 clips, sans défaut de format. Ses deux défauts ont la même nature, une précision de vocabulaire, et chacun est corrigé par une règle sourcée :
+- les chevrons ;
+- le lexique.
+
+La tenue qui change relève probablement de la seed : le même défaut n'apparaît ni dans A ni dans le premier B, avec la même seed. On le surveillera.
+
+**Ce qui n'est pas encore testé** : les **répliques**. Aucun des clips de 264 n'a de dialogue. La série complète se fera donc sur les plans dialogués du corpus, Cabine 7 en tête, dès que l'auteur les aura joués dans l'appli. D'ici là, rien ne bloque P2.
