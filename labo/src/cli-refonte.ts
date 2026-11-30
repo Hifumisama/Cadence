@@ -15,6 +15,7 @@ import { renderSession, type ClipRequest } from "./render";
 import { serveDuels } from "./duel-server";
 import { table } from "./score";
 import { videoDuelReport, writeVideoDuels, type VideoDuelSpec } from "./video-duel";
+import { writeMissionDuels } from "./mission-duel";
 import type { DuelKey, DuelVotes } from "./duel";
 
 export const USAGE_REFONTE = `
@@ -28,6 +29,9 @@ Refonte (phase 1) :
                                               rend des clips (GPU, worker de l'app arrêté) ; sans --launch, estime
   video-duels <spec.json> [--port 4751]       prépare et sert des duels vidéo à l'aveugle
   video-duels-score <dossier de lecture> --pair A,B
+  mission-duels <dossier d'essai> [--pair sans,avec] [--rep 1] [--port 4752]
+                                              duels à l'aveugle sur des structures courtes (P8)
+  duels-compte <dossier de lecture> --pair sans,avec
   mission-dataset <jeu> --mission <skill> --from <dossier>
                                               fige un jeu de mission depuis des fichiers {id, entree}
   p1-compare <dossier d'essai> --plans <jeu de plans>
@@ -105,11 +109,19 @@ export async function refonteCommand(command: string, target: string, values: Re
     const server = await serveDuels(folder, Number(str("port") ?? 4751), spec.name);
     console.log(`Duels à ouvrir : ${server.url}`);
     console.log(`Réponses enregistrées : ${await server.saved}`);
-  } else if (command === "video-duels-score") {
+  } else if (command === "mission-duels") {
+    const pair = (str("pair") ?? "sans,avec").split(",");
+    if (pair.length !== 2) throw new Error("--pair attend deux bras, ex. --pair sans,avec.");
+    const folder = resolve(target);
+    const name = writeMissionDuels(folder, pair as [string, string], Number(str("rep") ?? 1));
+    const server = await serveDuels(folder, Number(str("port") ?? 4752), name);
+    console.log(`Duels à ouvrir : ${server.url}`);
+    console.log(`Réponses enregistrées : ${await server.saved}`);
+  } else if (command === "video-duels-score" || command === "duels-compte") {
     const folder = resolve(target);
     const pair = (str("pair") ?? "").split(",");
     if (pair.length !== 2) throw new Error("--pair attend deux bras, ex. --pair A,B.");
-    write(join(folder, "verdict.md"), videoDuelReport(json<DuelKey>(join(folder, "key.json")), json<DuelVotes>(join(folder, "votes.json")), pair as [string, string]));
+    write(join(folder, "verdict.md"), videoDuelReport(json<DuelKey>(join(folder, "key.json")), json<DuelVotes>(join(folder, "votes.json")), pair as [string, string], command === "duels-compte" ? "Duels" : "Duels vidéo"));
     console.log(`Lecture : ${basename(folder)}`);
   } else if (command === "mission-dataset") {
     const mission = str("mission");

@@ -71,6 +71,7 @@ async function main(): Promise<number> {
       mission: { type: "string" },
       from: { type: "string" },
       plans: { type: "string" },
+      rep: { type: "string" },
     },
   });
   const [command, target] = positionals;

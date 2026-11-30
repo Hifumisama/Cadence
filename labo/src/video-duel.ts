@@ -78,10 +78,10 @@ export function videoDuelCount(key: DuelKey, votes: DuelVotes, pair: [string, st
   return { rows, wins: { [pair[0]]: count(pair[0]), [pair[1]]: count(pair[1]), equal: count("equal"), none: count("none"), skip: count("skip") } };
 }
 
-export function videoDuelReport(key: DuelKey, votes: DuelVotes, pair: [string, string]): string {
+export function videoDuelReport(key: DuelKey, votes: DuelVotes, pair: [string, string], title = "Duels vidéo"): string {
   const { rows, wins } = videoDuelCount(key, votes, pair);
   const labels: Record<string, string> = { equal: "égalité", none: "aucune", skip: "passé" };
-  return `# Duels vidéo ${pair[0]} contre ${pair[1]} (${key.run})
+  return `# ${title} ${pair[0]} contre ${pair[1]} (${key.run})
 
 ${table(["Bras", "Victoires"], [[pair[0], String(wins[pair[0]])], [pair[1], String(wins[pair[1]])], ["égalités", String(wins.equal)], ["aucune", String(wins.none)], ["passés", String(wins.skip)]])}
 
