@@ -98,7 +98,90 @@ Consigner le résultat dans `experiment-p8-narratif.md`.
   Ils sont écrits pour 264 et ses scènes s1/s2 : il faudra les généraliser au minimum.
 - **À surveiller dans ce duel** (P4) : chaque événement visible, le ton demandé par l'auteur, et le découpage qui signale les contradictions au lieu de les réparer.
 
-### 3. Puis la phase 2 : un ADR par contrat retenu, sur le bilan de la phase 1 et avec la décision de l'auteur.
+### 3. Bilan de la phase 1 (point d'étape)
+
+Un bilan court des expériences P1, P2, P4, P5, P8, P3 et P5 : ce qui est retenu et ce qui reste ouvert. Mettre `BACKLOG.md` à jour, puis l'auteur décide : continuer, réorienter, ou arrêter une approche.
+
+**Reste ouvert, à reprendre ou à classer au bilan :**
+- **Cabine 7 jouée dans l'appli** : l'étape 2 du plan initial. L'auteur devait jouer le scénario de `labo/corpus/cabine-7/` dans l'application actuelle (bras A dialogué de référence, identités réelles). Lui demander où il en est. Les identités de Cabine 7 utilisées au labo ont été écrites par Claude.
+- **P6, réflexion** : les réglages retenus mission par mission sont dans les fiches. Ce n'est pas un chantier séparé.
+- **P7, taille des dossiers** : pas mesurée en tant que telle. Les entrées font 3 à 4,5 kcaractères par scène pour l'écriture. À mesurer sur un long texte d'auteur si le bilan le demande.
+
+## Après la phase 1 : les phases suivantes
+
+Le détail est dans `audit/claude/03-feuille-de-route.md`. Ce qui suit le résume, avec les adaptations venues de la phase 1.
+
+### Phase 2 — Contrats et stockage (point d'étape)
+
+- **Un ADR par décision**, dans `docs/adr/` : les contrats des missions retenues, c'est-à-dire leurs entrées, leurs sorties et les règles classées avec leur source. Ils viennent de `labo/proposals/*/SKILL.md` et de `labo/src/missions/*.ts` :
+  - dramaturgie, évaluation narrative ;
+  - écriture à enveloppe ;
+  - découpage ;
+  - traducteur.
+
+  Il faut aussi trancher :
+  - la forme du plan et du clip (planification par le code, `planClips`) ;
+  - les états calculés et narratifs (`world.ts`) ;
+  - la granularité de la protection ;
+  - les forces de dépendance ;
+  - le profil moteur (clip de 4 à 10 s, sans continuation).
+- **Le schéma minimal de la tranche**, déduit de ces contrats et de rien d'autre.
+- **`GLOSSARY.md`** : plan, clip, prise, temps de scène, protection, référence active.
+- **Le plan de travail détaillé** des phases 3 et 4.
+
+### Phase 3 — Tranche verticale minimale (branche `noyau-v2`, point d'étape)
+
+- **Isolement complet de `main`** :
+  - une base portant un autre nom, avec une assertion au démarrage ;
+  - un `MEDIA_ROOT` séparé ;
+  - des préfixes ComfyUI propres ;
+  - un seul worker sur le GPU à la fois ;
+  - une nouvelle chaîne de migrations, avec un test de dérive dès le départ.
+- **Le parcours de bout en bout sur une scène dialoguée, à partir d'un scénario fourni.** C'était prévu sur 269, qui a disparu de la base de dev : **prendre Cabine 7**. Les étapes :
+  - écriture en mode adaptation ;
+  - consolidation du monde ;
+  - identités ;
+  - découpage ;
+  - planification ;
+  - traduction ;
+  - aperçus ;
+  - sélection ;
+  - montage ;
+  - export.
+- **Les mécanismes** : intégration commune, protection, révisions, dépendances directes, et une recette « scène → aperçus ». L'interface peut rester sommaire.
+- **La tranche est réussie si :**
+  - le parcours passe d'un geste, et une reprise après interruption fonctionne ;
+  - une retouche manuelle survit à une relance ;
+  - un changement d'identité signale les clips concernés, avec la raison ;
+  - la vidéo n'est pas moins bonne que le duel final P3+P5.
+- **Le code du labo est la base des missions.** Il se réécrit proprement dans le noyau, en anglais : le labo importe `lib/`, jamais l'inverse.
+
+### Phase 4 — Élargissement, domaine par domaine
+
+Chaque domaine vient avec ses tests et le retrait de son ancien équivalent :
+1. Vision et entretien : l'entretien est gardé, et ses sorties alimentent la vision et le monde.
+2. Récit : dramaturgie, plan d'information, travail par séquence.
+3. Identités : variantes d'état, observation d'image, affiche.
+4. Réalisation : vision et intentions de scène.
+5. Fabrication : recettes, diagnostic, retouche, musique, voix off.
+6. Péremption : dépendances et alertes, avec la précision mesurée.
+7. Écrans : Récit, Réalisation, Fabrication, conversation globale. On coche la liste de parité du doc 02 §10.1.
+
+### Phase 5 — Court-métrage complet (point d'étape)
+
+- Un film entier sur le nouveau noyau, tiré d'un pitch ou du défi de 10 minutes de l'auteur. La réserve « Les Yeux de Rubis » sert ici pour la première fois.
+- Comparaison avec `main` :
+  - qualité, à l'aveugle sur des scènes ;
+  - coût : temps GPU et temps humain ;
+  - usage : interventions, parité.
+
+### Phase 6 — Bascule
+
+- On exporte les films finis de l'ancienne version et on sauvegarde l'ancienne base.
+- On retire tout ce que liste le doc 02 §10 dans la même version, sans compatibilité.
+- Mise en prod : arrêt, sauvegarde, déploiement, contrôle.
+
+**À chaque point d'étape** : un bilan court, `BACKLOG.md` à jour, et la décision de l'auteur. Ne jamais lancer la phase suivante sans elle.
 
 ## Pièges connus
 
