@@ -93,3 +93,29 @@ Une heure de GPU, c'était trop long pour un premier regard. On rend donc **3 cl
 **Lecture, sans mesure de variabilité** : seuls comptent un écart net ou un défaut visible de format ou de prise. Un écart serré ne dit rien.
 - **Encourageant** si B n'est pas nettement battu sur au moins 2 clips sur 3 et ne montre aucun défaut de format. On poursuit alors avec S1 et S2 complètes, sur accord.
 - **Sinon**, on part des défauts observés, clip par clip.
+
+### Résultat de la sonde, 2026-11-30
+
+Rendus : `labo/runs/2026-11-30-14-19-38-rendu-p1-sonde`, 6 sur 6, environ 3 min chacun. Duel à l'aveugle par l'auteur : **A 1, B 1, égalité 1.**
+
+| Clip | Préféré | Ce qu'en dit l'auteur |
+|---|---|---|
+| 1379, la plage | **A**, net | A : « elle descend bien du bateau, la caméra la suit dans le bon sens… la chaîne d'évènements est totalement cohérente » ; B : « pas du tout » cohérente |
+| 1381, la falaise | égalité | « Les deux se valent », A a peut-être un rendu un peu meilleur, sans doute grâce à la seed |
+| 1383, le saut | **B**, net | A oublie la course vers la falaise, un trait de pinceau sort de nulle part, puis une coupe qui ne veut rien dire |
+
+**Lecture selon la règle de la sonde** : B n'est pas nettement battu sur 2 clips sur 3, et il ne montre aucun défaut de format. Le résultat est **encourageant**. Les deux défaites, une de chaque côté, portent sur l'**enchaînement des actions**, pas sur le format.
+
+**Diagnostic de 1379, en comparant les textes** (même seed, mêmes images) :
+- **Le mouvement de caméra est mal traduit.** « Travelling d'accompagnement qui la suit » devient « the camera tracks **alongside** » (à côté d'elle), là où A écrit « A Tracking Shot **follows** ». C'est exactement ce que l'auteur relève : « la caméra la suit dans le bon sens ».
+- **La valeur de plan est mal traduite.** « Plan rapproché » devient « close-up », alors que A écrit « medium close-up ».
+- Ce sont des défauts du traducteur sur le **vocabulaire de réalisation** ; la décision reçue n'est pas en cause.
+
+**Correction proposée, une seule** :
+- **Règle** : un lexique fermé de valeurs de plan et de mouvements, du terme Cadence au terme du guide MiniMax, appliqué par le code ou donné au traducteur.
+- **Catégorie** : contrat, puisque le traducteur conserve les décisions reçues.
+- **Source** : ce clip.
+
+Pour le nouveau noyau, cela plaide pour une **valeur de plan en vocabulaire fermé** dans le modèle de plan. La traduction se fait alors par le code, pas par le modèle.
+
+**Suite proposée** : appliquer le lexique, puis re-rendre 1379-B seul, environ 2,5 min de GPU, avec la même seed. La série complète S1 et S2 suivra, sur accord de l'auteur.
