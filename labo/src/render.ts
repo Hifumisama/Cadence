@@ -24,6 +24,9 @@ export type ClipRequest = {
   seed: string;
   /** Nominal seconds (4 to 10), like a plan's generation duration. */
   dureeSecondes: number;
+  /** Identifier of an earlier clip of the same session whose first-pass latent this one continues, like the app's « suite » plans
+   * (VID_Generation_suite.json, whose output is trimmed of the context frames). */
+  previous?: string;
 };
 
 export type ClipResult = {
@@ -40,6 +43,8 @@ export type ClipResult = {
 
 const NEVER_CANCELLED = { promesse: new Promise<"annulee">(() => {}) };
 const WORKFLOW = resolve(REPO_ROOT, "workflows", "video-generation", "VID_Generation.json");
+const WORKFLOW_SUITE = resolve(REPO_ROOT, "workflows", "video-generation", "VID_Generation_suite.json");
+const prefixOf = (session: string, id: string) => `labo_${session}_${id}`;
 
 /** Remote name of a reference: prefixed and fingerprinted by its path, so two images with the same name never overwrite each other. */
 export const remoteRefName = (path: string): string => `labo_${createHash("sha256").update(resolve(path)).digest("hex").slice(0, 10)}_${basename(path)}`;
@@ -80,7 +85,7 @@ async function renderClip(
   outDir: string,
   options: { session: string; delaiMs?: number; intervalleMs?: number; workflow?: WorkflowJson } = { session: "s" },
 ): Promise<ClipResult> {
-  const prefix = `labo_${options.session}_${request.id}`;
+  const prefix = prefixOf(options.session, request.id);
   const started = Date.now();
   const result: ClipResult = { id: request.id, file: null, measuredSeconds: null, effectiveSeconds: dureeEffectiveSecondes(request.dureeSecondes), elapsedMs: 0, promptId: null, error: null };
   try {
@@ -89,8 +94,8 @@ async function renderClip(
       if (!existsSync(ref.cheminLocal)) throw new Error(`Image de référence introuvable : ${ref.cheminLocal}`);
       await client.uploadRef(ref.cheminLocal, ref.nomDistant!);
     }
-    const workflow = options.workflow ?? (JSON.parse(readFileSync(WORKFLOW, "utf8")) as WorkflowJson);
-    const graph = injecterGeneration(workflow, input, prefix);
+    const workflow = options.workflow ?? (JSON.parse(readFileSync(request.previous ? WORKFLOW_SUITE : WORKFLOW, "utf8")) as WorkflowJson);
+    const graph = injecterGeneration(workflow, input, prefix, request.previous ? prefixOf(options.session, request.previous) : undefined);
     const suivi = await client.ouvrirSuivi(() => {}).catch(() => null);
     try {
       result.promptId = await client.submitGraph(graph);
@@ -130,7 +135,11 @@ export async function renderSession(client: ComfyUIClient, requests: ClipRequest
   if (!(await client.healthcheck())) throw new Error("ComfyUI ne répond pas.");
   const results: ClipResult[] = [];
   for (const [i, request] of requests.entries()) {
-    const r = await renderClip(client, request, outDir, { session });
+    // A continuation without its previous clip would render something else under the same name: it fails, saying so.
+    const orphan = request.previous !== undefined && !results.some((x) => x.id === request.previous && x.error === null);
+    const r: ClipResult = orphan
+      ? { id: request.id, file: null, measuredSeconds: null, effectiveSeconds: dureeEffectiveSecondes(request.dureeSecondes), elapsedMs: 0, promptId: null, error: `Clip précédent « ${request.previous} » non rendu dans cette séance.` }
+      : await renderClip(client, request, outDir, { session });
     results.push(r);
     writeFileSync(join(outDir, "renders.json"), `${JSON.stringify(results, null, 2)}\n`);
     log(`${i + 1}/${requests.length} ${request.id} : ${r.error ?? `ok (${Math.round(r.elapsedMs / 1000)} s, ${r.measuredSeconds ?? "?"} s mesurées)`}`);

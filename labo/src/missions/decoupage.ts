@@ -18,6 +18,8 @@ export type DecoupageInput = {
   scene: { titre: string; texte: string; ambiance: string; dureeSecondes: number };
   identites: Identity[];
   profil: { clipMaxSecondes: number; clipMinSecondes: number; planMinSecondes: number };
+  /** The directing vision of the film and its choices for this scene (P5), when there is one. */
+  vision?: { partiPris: string; fils: string[]; scene: { rythme: string; camera: string; son: string } };
 };
 type Line = { locuteur: string; texte: string; langue: string; mode?: "voix_off" };
 type Shot = {

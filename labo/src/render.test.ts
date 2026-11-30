@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { StubComfyUIClient } from "../../worker/comfyui/stubClient";
-import { NODE_IDS_GENERATION } from "../../worker/comfyui/mappingThreeSteps";
+import { NODE_IDS_GENERATION, NODE_IDS_GENERATION_SUITE } from "../../worker/comfyui/mappingThreeSteps";
 import { remoteRefName, renderSession, submissionOf } from "./render";
 
 /** The stub answers like ComfyUI; this one also writes the video and keeps what was sent. */
@@ -59,6 +59,23 @@ test("session de rendu sur le client factice : graphe de production câblé, fic
     assert.equal(graph[NODE_IDS_GENERATION.seed]!.inputs.seed ?? graph[NODE_IDS_GENERATION.seed]!.inputs.noise_seed, 123);
     assert.match(String(graph[NODE_IDS_GENERATION.apercu]!.inputs.filename_prefix), /^labo_essai_p1/);
     assert.deepEqual(JSON.parse(readFileSync(join(dir, "sortie", "renders.json"), "utf8")).length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("suite : le graphe de continuation charge le latent du clip précédent ; sans ce clip, le rendu échoue sans rien envoyer", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "labo-suite-"));
+  try {
+    const ref = join(dir, "hero.png");
+    writeFileSync(ref, "png");
+    const client = new RecordingStub();
+    const clip = (id: string, previous?: string) => ({ id, prompt: "Un plan.", refs: [{ slot: 1, path: ref }], seed: "1", dureeSecondes: 6, ...(previous ? { previous } : {}) });
+    const results = await renderSession(client, [clip("c1"), clip("c2", "c1"), clip("c3", "absent")], join(dir, "sortie"), "essai", () => {});
+    assert.deepEqual(results.map((r) => r.error === null), [true, true, false]);
+    assert.equal(client.graphs.length, 2);
+    const context = (client.graphs[1] as Record<string, { inputs: Record<string, unknown> }>)[NODE_IDS_GENERATION_SUITE.latentContexte]!;
+    assert.equal(context.inputs.latent_path, "h3_latents/labo_essai_c1/gen");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

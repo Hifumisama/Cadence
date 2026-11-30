@@ -1,0 +1,76 @@
+# Expérience P3+P5 — la chaîne Cadence complète contre `main`
+
+Refonte des fondations, fin de phase 1 : `audit/claude/03-feuille-de-route.md`, révision du 2026-11-30.
+
+**Écrite avant tout appel et tout rendu**, pendant la nuit autonome du 2026-11-30. Les choix marqués « défaut » sont réversibles et repris dans le [rapport de nuit](../handoff/12-rapport-nuit.md).
+
+## Question
+
+La chaîne Cadence complète vaut-elle `main` (Open H3 IR) sur le film 264 ? Le verdict conditionne le retrait d'Open H3 IR.
+
+## Bras
+
+| Bras | Texte | Rendus |
+|---|---|---|
+| A | `main` : les fiches de plans de l'app (jeu figé `plans-264-259`, plans 1379 à 1390) | selon la page (voir ci-dessous) |
+| B | écriture P4 → vision de réalisation (P5) → découpage P2 → planification par le code → traducteur P1 | rendus cette nuit |
+
+Les deux bras partent du même récit (le traitement de 264, jeu `duration-259-261-264`), des mêmes 11 images de référence, de la même musique, et visent les mêmes durées de scène : **15, 40 et 58 s** (celles des plans de l'app).
+
+### Deux pages pour un seul duel
+
+Les rendus de `main` datent du 18/11. L'encodeur de texte vidéo a changé le 23/11 (`3ab8691`) : le même prompt avec la même seed ne donne plus la même vidéo (vérifié sur 1379, PSNR 20 dB entre le rendu d'origine et le re-rendu du 30/11).
+
+| Page | Bras A | Ce qu'elle mesure |
+|---|---|---|
+| **« même pipeline »** (recommandée) | les 12 prompts de `main`, re-rendus cette nuit, mêmes seeds, continuations comprises | la chaîne de texte seule |
+| « rendus d'origine » (prévue par la passation) | les 12 rendus existants de `main` | `main` tel qu'il a produit le film, ancien encodeur compris |
+
+**Tu n'en joues qu'une.** La recommandée évite qu'un écart vienne de l'encodeur.
+
+Les plans 1382, 1383, 1388 et 1389 sont des « suite » : leur rendu prolonge le latent du clip précédent. Le re-rendu de A fait de même. Le bras B n'a pas de continuation (profil de la tranche).
+
+## La vision de réalisation (P5)
+
+Une mission, un appel par film, avec réflexion (défaut) : `labo/proposals/vision-realisation/`.
+
+- **Elle lit** : le cadre, le propos du film, et pour chaque scène son titre, sa fonction, son résumé, son ambiance, sa durée et les mots de l'auteur. Pas la prose.
+- **Elle rend** : un parti pris (2 à 3 phrases), 2 à 4 fils qui relient les plans, et pour chaque scène une phrase de rythme, une de caméra, une de son.
+- **Le découpage la reçoit** et l'applique sans ajouter d'événement ni passer outre ses propres règles.
+
+Pas de bras « sans vision » (fusion décidée de P3 et P5).
+
+## Choix entre répétitions (fixés d'avance, faits sur le texte)
+
+| Étape | Répétitions | Critères, dans l'ordre ; à égalité, r1 |
+|---|---|---|
+| écriture | 2 chaînes entières | aucun bloquant ; chaque événement visible dans un temps ; durées à ±20 % ; mots de l'auteur suivis (ton aventureux de la scène 2) |
+| vision | 1 | prise telle quelle, sauf bloquant |
+| découpage | 2 par scène | aucun bloquant ; chaque événement montré, aucun ajouté ; durée à ±20 % ; aucune caméra contraire à l'intention (destination cadrée) ; moins de clips |
+| traduction | 1 | conforme, première réponse corrigée par le code |
+
+Un rendu par clip. Une panne technique se relance une fois et se signale ; un résultat décevant se garde.
+
+## Règle de décision (proposée, à confirmer avant de jouer)
+
+Duel à l'aveugle, 3 scènes jouées d'un bout à l'autre, une question : « Laquelle gardes-tu ? ».
+
+C'est la recommandation de l'arbitrage A (doc 02 §12), étendue aux 3 scènes :
+
+- **Cadence vaut `main`** s'il gagne ou fait égalité sur **chacune des 3 scènes**, sans défaut de format visible (sujets confondus, texte parasite, prise manquante).
+- « Aucune » compte comme une égalité. « Je passe » laisse la scène non jugée : pas de verdict.
+- **Sinon** : diagnostic scène par scène (écriture, vision, découpage ou traduction). Aucun re-rendu sans toi ; une dérogation reste possible, comme pour P2.
+
+## À surveiller
+
+- Chaque événement visible, et le ton demandé (P4).
+- Le découpage signale les contradictions au lieu de les réparer (P2).
+- La scène 3 : 1387 à 1390 portent la fresque et le titre à l'écran.
+
+## Budget
+
+Environ 30 clips (12 pour A re-rendu, 15 à 18 pour B), à 3 min : **environ 1 h 30 de GPU**, et moins de 20 min de LLM.
+
+## Résultats
+
+À compléter.

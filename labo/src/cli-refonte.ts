@@ -9,6 +9,7 @@ import { datasetPath, gitState, LAB_ROOT } from "./files";
 import type { PlansDataset } from "./export-plans";
 import { contextOfClip, countFindings, measureH3, type H3Context } from "./h3-validate";
 import { launchMission, missionSummary, planMission, readMissionDataset, readMissionRun, writeMissionDataset, type Arm } from "./mission";
+import type { VisionOutput } from "./missions/vision";
 import "./missions";
 import { checkTranslation, SECTIONS, type TranslatorInput } from "./missions/h3-traducteur";
 import { renderSession, type ClipRequest } from "./render";
@@ -44,7 +45,17 @@ Refonte (phase 1) :
   p2-duels <dossier de rendu> [--port 4751]   P2 : clips de chaque bras mis bout à bout par scène, duel à l'aveugle
   p4-chaine <essai de dramaturgie P8> [--arms sans,avec] [--only 264,cabine-7] [--launch]
                                               P4 : écriture scène par scène, états consolidés par le code d'une scène à l'autre
-  p4-evaluation <chaine.json>                 P4 : jeu du relecteur narratif, textes A et B à l'aveugle (clé à part)`;
+  p4-evaluation <chaine.json>                 P4 : jeu du relecteur narratif, textes A et B à l'aveugle (clé à part)
+  p3p5-ecriture <jeu de plans> [--reps 2] [--launch]
+                                              P3+P5 : écriture de 264, une chaîne entière par répétition
+  p3p5-vision <chaines.json> --choice <rep>   P3+P5 : jeu de la vision de réalisation, depuis l'écriture choisie
+  p3p5-decoupage <chaines.json> --choice <rep> --from <essai de vision> --plans <jeu>
+                                              P3+P5 : jeu du découpage, avec la vision
+  p3p5-traductions <essai de découpage> --choice 264-s1=1,264-s2=1,264-s3=1
+                                              P3+P5 : jeu du traducteur, clips planifiés des répétitions choisies
+  p3p5-rendus <essai de traduction> --from <essai de découpage> --choice … --plans <jeu>
+                                              P3+P5 : clips des deux bras à rendre (clips.json)
+  p3p5-duels <dossier de rendu> --plans <jeu> P3+P5 : scènes mises bout à bout et deux pages de duel prêtes, sans les servir`;
 
 /** The arms a command line can ask for. A mission experiment that needs more writes its own arms in its file. */
 const PRESETS: Record<string, Omit<Arm, "id">> = {
@@ -192,6 +203,8 @@ export async function refonteCommand(command: string, target: string, values: Re
     const { dataset, key } = buildP4Evaluation(films, chain.chains, gitState().commit);
     console.log(`Jeu : ${writeMissionDataset(dataset)} (${dataset.cases.length} textes)`);
     write(resolve(target).replace(/\.json$/, ".cle.json"), JSON.stringify(key, null, 1));
+  } else if (command.startsWith("p3p5-")) {
+    return p3p5Command(command, target, values);
   } else if (command === "p2-duels") {
     // `target` is the render folder of P2: each arm's clips of a scene end to end, then the blind duel served.
     const { writeSceneDuels } = await import("./p2");
@@ -205,6 +218,64 @@ export async function refonteCommand(command: string, target: string, values: Re
     const plansName = str("plans");
     if (!plansName) throw new Error("--plans est obligatoire : le jeu figé des plans (bras A, Open H3 IR).");
     write(join(resolve(target), "p1-compare.md"), p1Compare(resolve(target), json<PlansDataset>(datasetPath(plansName))));
+  } else return false;
+  return true;
+}
+
+/** The steps of the last video session of phase 1 (p3p5.ts). */
+async function p3p5Command(command: string, target: string, values: Record<string, string | boolean | undefined>): Promise<boolean> {
+  const need = (k: string) => {
+    const v = values[k];
+    if (typeof v !== "string") throw new Error(`--${k} est obligatoire.`);
+    return v;
+  };
+  const p = await import("./p3p5");
+  const plansOf = (name: string) => json<PlansDataset>(datasetPath(name)).plans;
+  const chainFolders = () => {
+    const rep = Number(need("choice"));
+    const folders = json<{ chains: { rep: number; folders: string[] }[] }>(target).chains.find((c) => c.rep === rep)?.folders;
+    if (!folders) throw new Error(`Pas de chaîne r${rep} dans ${target}.`);
+    return p.chainOf(folders);
+  };
+  const mediaRoot = () => {
+    const media = process.env.MEDIA_ROOT;
+    if (!media) throw new Error("MEDIA_ROOT manque dans l'environnement.");
+    return resolve(media);
+  };
+  if (command === "p3p5-ecriture") {
+    const film = p.filmOf264(plansOf(target));
+    const reps = Number(values.reps ?? 2);
+    console.log(`264 : ${film.scenes.map((s) => `${s.scene.titre} (${s.scene.dureeSecondes} s)`).join(", ")} ; ${reps} chaîne(s), ${reps * film.scenes.length} appels (hors renvois)`);
+    if (values.launch !== true) {
+      console.log("Rien n'a été appelé. Ajoute --launch pour lancer (consomme le GPU de la machine LLM).");
+      return true;
+    }
+    const { runP4Chain } = await import("./p4");
+    const chains: { rep: number; folders: string[] }[] = [];
+    for (let rep = 1; rep <= reps; rep++) {
+      const folders = await runP4Chain([film], [{ id: "sans", ...PRESETS.sans!, temperature: 0.7 }], (line) => console.log(line));
+      chains.push({ rep, folders: folders.sans! });
+    }
+    write(join(LAB_ROOT, "runs", `p3p5-chaines-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`), JSON.stringify({ chains }, null, 1));
+  } else if (command === "p3p5-vision") {
+    console.log(`Jeu : ${writeMissionDataset(p.visionDataset(chainFolders(), gitState().commit))}`);
+  } else if (command === "p3p5-decoupage") {
+    const vision = readMissionRun(resolve(need("from"))).records.find((r) => r.output)?.output;
+    if (!vision) throw new Error("L'essai de vision n'a pas de sortie.");
+    console.log(`Jeu : ${writeMissionDataset(p.decoupageDataset(chainFolders(), vision as VisionOutput, plansOf(need("plans")), p.extraIdentities(), gitState().commit))}`);
+  } else if (command === "p3p5-traductions") {
+    console.log(`Jeu : ${writeMissionDataset(p.translationDataset(resolve(target), p.parseChoice(need("choice")), gitState().commit))}`);
+  } else if (command === "p3p5-rendus") {
+    const clips = p.buildRenders(resolve(target), resolve(need("from")), p.parseChoice(need("choice")), plansOf(need("plans")), mediaRoot());
+    write(join(resolve(target), "clips.json"), JSON.stringify(clips, null, 1));
+    console.log(`${clips.length} clip(s) : ${clips.map((c) => c.id + (c.previous ? " (suite)" : "")).join(", ")}`);
+  } else if (command === "p3p5-duels") {
+    const plans = plansOf(need("plans"));
+    const titles = Object.fromEntries(p.filmOf264(plans).scenes.map((s, k) => [`264-s${k + 1}`, s.scene.titre]));
+    for (const specPath of p.writeFinalSpecs(resolve(target), plans, mediaRoot(), titles)) {
+      console.log(`Page : ${writeVideoDuels(dirname(specPath), json<VideoDuelSpec>(specPath))}`);
+      console.log(`À servir : npm run labo -- video-duels "${specPath.replace(/\\/g, "/")}" --port 4751`);
+    }
   } else return false;
   return true;
 }

@@ -34,7 +34,7 @@ export type FilmP4 = {
 
 type AppCase = { id: string; project: number; sceneRank: number; input: Record<string, any>; stored: { plans: { description: string }[] } };
 
-function appFilms(): FilmP4[] {
+export function appFilms(): FilmP4[] {
   const data = JSON.parse(readFileSync(datasetPath("duration-259-261-264"), "utf8")) as { cases: AppCase[] };
   const projects = [...new Set(data.cases.map((c) => c.project))];
   return projects.map((project) => {
@@ -174,7 +174,7 @@ export async function runP4Chain(films: FilmP4[], arms: Arm[], log: (line: strin
 }
 
 /** A beat as a screenplay reads it: the prose, then its lines. Pure. */
-const textOfScene = (o: EcritureOutput): string =>
+export const textOfScene = (o: EcritureOutput): string =>
   o.temps.map((t) => [t.prose.trim(), ...t.repliques.map((r) => `${r.locuteur.toUpperCase()}${r.mode === "ecran" ? "" : ` (${r.mode === "voix_off" ? "voix off" : "intérieure"})`} : « ${r.texte} »`)].join("\n")).join("\n\n");
 
 /** The reviewer's dataset: for each film, arm A (when it exists) and each chained arm; cases are named by a letter drawn per film, the key

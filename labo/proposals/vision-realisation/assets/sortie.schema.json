@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["partiPris", "fils", "scenes"],
+  "properties": {
+    "partiPris": { "type": "string" },
+    "fils": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titre", "rythme", "camera", "son"],
+        "properties": {
+          "titre": { "type": "string" },
+          "rythme": { "type": "string" },
+          "camera": { "type": "string" },
+          "son": { "type": "string" }
+        }
+      }
+    }
+  }
+}

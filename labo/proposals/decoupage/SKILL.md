@@ -17,6 +17,7 @@ Everything you write is in French, except the `langue` of a line.
 - `scene`: `titre`, `texte` (the scene as written), `ambiance` (time, weather, light), `dureeSecondes` (the duration the scene should last on screen).
 - `identites`: what can be shown, each with its `code`, `nom`, `type` (`personnage`, `decor`, `objet`) and `description`. Use only these codes.
 - `profil`: what the video engine can do. `clipMaxSecondes`: no shot may be longer. `planMinSecondes`: below it, a shot is not readable.
+- `vision` (not always given): the director's choices for the whole film: `partiPris` (how it is filmed), `fils` (what links its shots) and, for this scene, `scene.rythme`, `scene.camera` and `scene.son`.
 
 # How to cut
 
@@ -27,6 +28,7 @@ Everything you write is in French, except the `langue` of a line.
 4. **Visible action only.** Write what the camera sees and the microphone hears, in the order it happens: « elle pose le sac et le referme », not « elle se sent prête ». Describe the gesture an emotion produces.
 5. **Continuity.** `raccord` says how a shot follows the previous one: `continu` when time and place carry on (a cut inside the same moment), `ellipse` when time jumps. A change of `lieu` always starts a new moment.
 6. **Durations come from the content, never from an even split.** Count about 1.5 to 2 seconds per visible gesture or step of the action, plus the time to say each line (about 2.5 words per second), plus a beat when a look or an emotion must land. A shot that carries a walk through a place, a reveal or a turning point needs room. Shots of the same scene usually have different lengths. The sum of the shots is close to `scene.dureeSecondes`: if it does not fit, show less in a shot rather than squeezing it.
+7. **Follow the vision.** When `vision` is given, apply it to the rhythm, the camera and the sound of this scene, and bring in its `fils` where the scene's events allow. It never adds, removes or changes an event, and it never overrides the rules above.
 
 # Closed vocabulary
 

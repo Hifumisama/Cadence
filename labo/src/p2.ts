@@ -19,7 +19,7 @@ import { SECTIONS, type TranslatorInput } from "./missions/h3-traducteur";
 import { scenesOf, screenplayOf } from "./p8-datasets";
 import type { ClipRequest } from "./render";
 
-const PROFILE: DecoupageInput["profil"] = { clipMaxSecondes: 10, clipMinSecondes: 4, planMinSecondes: 1.2 };
+export const PROFILE: DecoupageInput["profil"] = { clipMaxSecondes: 10, clipMinSecondes: 4, planMinSecondes: 1.2 };
 
 /** The scenes of 264 cut in P2, with the plans (clips) the app made of them. */
 const SCENES_264: { id: string; title: string; plans: number[] }[] = [
@@ -28,10 +28,10 @@ const SCENES_264: { id: string; title: string; plans: number[] }[] = [
 ];
 
 type Reference = { id: string; entree: TranslatorInput };
-const reference = (planId: number): Reference => JSON.parse(readFileSync(join(LAB_ROOT, "corpus", "p1-reference", `264-p${planId}.json`), "utf8")) as Reference;
+export const reference = (planId: number): Reference => JSON.parse(readFileSync(join(LAB_ROOT, "corpus", "p1-reference", `264-p${planId}.json`), "utf8")) as Reference;
 
 /** The identity code of each reference subject: the asset in the same slot of the app's plan. */
-function identitiesOf264(plans: PlansDataset["plans"], planIds: number[]): DecoupageInput["identites"] {
+export function identitiesOf264(plans: PlansDataset["plans"], planIds: number[]): DecoupageInput["identites"] {
   const out = new Map<string, DecoupageInput["identites"][number]>();
   for (const id of planIds) {
     const plan = plans.find((p) => p.planId === id);
@@ -118,7 +118,7 @@ export function buildP2Renders(translationRun: string, plans: PlansDataset, deco
   return out;
 }
 
-const assemble = (o: Record<string, string>) => assemblerPrompt(SECTIONS.map((section) => ({ section, contenu: o[section] ?? "" })) as never);
+export const assemble = (o: Record<string, string>) => assemblerPrompt(SECTIONS.map((section) => ({ section, contenu: o[section] ?? "" })) as never);
 
 
 /** The ffmpeg arguments that put clips end to end, each scaled and padded to the first one's size (clips may differ by their images' shape),
