@@ -193,3 +193,5 @@ L'auteur ne veut plus de duels à répétition : la suite se juge sur les faits 
 - **Vérification sur le texte** (`labo/runs/2026-11-30-21-12-20-decoupage-p2-decoupage`, 264-s1 × 2, 0 renvoi) : les deux répétitions **nomment la contradiction du sac**, en citant le texte, et **n'ajoutent plus de geste**.
 - **Effet de bord bienvenu** (r2) : le bateau, qui n'a pas de référence, reste « hors champ ».
 - Durées : r1 donne 5/5/5, r2 donne 5/4/4/2. On continue de surveiller.
+
+**Image de référence des objets d'action (le bateau) : abandonnée** par l'auteur le 2026-11-30. Il sait qu'elle sera prise en compte correctement ; ce n'est pas un chantier.
