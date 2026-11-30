@@ -113,3 +113,26 @@ Essai `labo/runs/2026-11-30-15-20-26-decoupage-p2-decoupage`. Commit `d270923`. 
    - le traducteur reçoit le terme anglais de chaque type.
 
 **Suite** : relancer le découpage avec réflexion sur 264-s1 et 264-s2 (texte), vérifier les durées et les mouvements, puis lancer une sonde vidéo sur 264-s2.
+
+### Découpage corrigé, 2026-11-30
+
+Essai `labo/runs/2026-11-30-16-20-39-decoupage-p2-decoupage`, avec réflexion, 264-s1 et 264-s2 × 2 répétitions. 0 renvoi, 0 bloquant. Les durées de scène sont exactes : 15 s et 40 s.
+
+- **Les durées varient** désormais selon le contenu, de 2,8 à 6 s. On n'a plus de 5/5/5.
+- **La caméra bouge avec une intention** :
+  - accompagnement de dos sur les marches ;
+  - travelling avant jusqu'au visage sur l'émerveillement ;
+  - grue montante sur la découverte de la falaise ;
+  - caméra portée sur le saut ;
+  - panoramique ou travelling latéral sur les motifs de la clairière.
+
+  Le plan fixe redevient un choix : la pierre et le pinceau, le plan d'ensemble d'ouverture.
+- **Planification** :
+  - 264-s1 r1 donne 3 clips (9, 4 et 4 s), r2 en donne 2 (10 et 6 s) ;
+  - 264-s2 r1 donne 7 clips d'un plan (des plans de 5 à 6 s ne tiennent pas à deux), r2 en donne 5.
+  - **Retenu pour la vidéo : r2**, parce que ses clips regroupent mieux les plans. Ce choix entre deux répétitions est annoncé ; il n'est pas fait à l'aveugle.
+  - À noter pour la suite : la planification par le code dépend beaucoup des durées. Deux plans de 5,5 s font deux clips. Une marge de tolérance, ou un découpage qui connaît la limite de 10 s, sont des pistes à mesurer, pas encore des règles.
+
+**Traductions** : `labo/runs/2026-11-30-16-27-14-h3-traducteur-p2-traduction-v2`, 13 clips (A et B, deux scènes), conformes du premier coup, sans renvoi.
+
+**Rendus** : 13 clips, les deux bras des deux scènes, re-rendus avec les mêmes seeds par rang. Rendus avec l'accord de l'auteur, donné à l'avance pendant son absence.
