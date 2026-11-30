@@ -81,3 +81,23 @@ Essai `labo/runs/2026-11-30-15-20-26-decoupage-p2-decoupage`. Commit `d270923`. 
 **Réglage retenu : avec réflexion.** C'est le seul qui tient la durée de la scène, ce qui décide du nombre de clips et de la longueur du film. 82 s par scène reste acceptable pour une mission lancée une fois par scène. Les durées uniformes et la caméra fixe sont notées comme défauts candidats, à confirmer en vidéo avant toute règle.
 
 **Sonde vidéo proposée** : 264-s1, découpage `avec` r1, soit 15 s en 2 clips (10 s avec 2 plans, puis 5 s). Bras A : 1379 et 1380, soit 8 s et 7 s. Les seeds sont partagées par rang. 4 rendus, environ 12 min.
+
+### Sonde vidéo, 264-s1, 2026-11-30
+
+**Traductions.** Essai `labo/runs/2026-11-30-15-56-52-h3-traducteur-p2-traduction` : 25 clips, A et B, scènes de 264 et de Cabine 7.
+- Les 18 clips sans dialogue sont conformes.
+- Les **7 clips dialogués** de Cabine 7 ont tous écrit leurs répliques sans la langue (`<d>Vous saviez.</d>`, ou `<d>French …</d>`), et le renvoi ne les a pas corrigés.
+- D'où une correction mécanique dans le traducteur, `langue-des-repliques`. La langue vient de l'entrée, et la réplique est retrouvée par ses mots. Résultat : **24 premières réponses sur 25 conformes**, et la dernière l'est après son renvoi.
+- À surveiller : le locuteur est parfois nommé « Marc (S1) » au lieu de `<Subject N> (S1)`. Ce n'est pas une règle tant que la vidéo ne montre pas de voix mal attribuée.
+
+**Rendus.** `labo/runs/2026-11-30-16-02-49-rendu-p2-sonde-s1`, 4 clips en 10 min. Chaque bras est mis bout à bout en une scène de 15 s.
+
+**Duel à l'aveugle de l'auteur : B (découpage Cadence) gagne, nettement.**
+> « La cohérence générale est meilleure, bien meilleure sur la 2 ! On va dans le bon sens, le bateau est nickel, on va bien vers la forêt, juste du coup le plan 2 est un peu court. C'est ce qui est dommage. Mais sinon c'est top ! »
+
+**Lecture.**
+- **Le gain porte sur la cohérence de la scène entière**, ce que P2 cherchait à mesurer.
+- **Le défaut relevé confirme un défaut candidat de l'étape texte : les durées uniformes.** Le découpage avec réflexion donne 5/5/5 s. Le passage en forêt tient donc en un clip de 5 s, contre 7 s pour Open H3 IR, ce qui est trop court pour l'action qu'il porte : écarter une branche, avancer, accélérer.
+- C'est un défaut prouvé en vidéo. Il donne droit à **une correction de consigne** : la durée d'un plan se déduit de ce qu'il contient, environ 1,5 à 2 s par geste, et le temps d'une réplique, sans être répartie à parts égales. On l'appliquera avant la scène suivante.
+
+**Selon la règle** : encourageant, B gagne sans défaut de format. Prochaine étape, sur accord de l'auteur : 264-s2, avec la correction des durées.
