@@ -5,7 +5,8 @@
  * Checks, by category (the same register as the translator):
  * - `contrat`: known identities, closed vocabulary, every line of the scene spoken once word for word and none added;
  * - `materiel`: no shot longer than a clip;
- * - `pratique` (signals): a shot under the readable minimum, a scene far from its duration. */
+ * - `pratique` (signals): a shot under the readable minimum, a scene far from its duration, a contradiction of the scene named by the
+ *   découpage (source: P2, 264-s1, a bag put down then held, repaired by an added gesture the author saw). */
 
 import { registerMission } from "../mission";
 import type { TranslatorInput } from "./h3-traducteur";
@@ -31,7 +32,7 @@ type Shot = {
   son: string;
   repliques: Line[];
 };
-export type DecoupageOutput = { intention: string; plans: Shot[]; sonGlobal: string };
+export type DecoupageOutput = { intention: string; plans: Shot[]; sonGlobal: string; alertes?: string[] };
 
 /** Lines of a written scene: « NAME : « words » » (the corpus's screenplay form). Pure. */
 export function linesOf(text: string): string[] {
@@ -71,6 +72,7 @@ export function checkDecoupage(output: unknown, input: unknown): { blocking: str
 
   const total = plans.reduce((s, p) => s + (p.dureeSecondes || 0), 0);
   if (Math.abs(total - i.scene.dureeSecondes) > 0.2 * i.scene.dureeSecondes) signals.push(`duree-de-la-scene : ${total} s pour ${i.scene.dureeSecondes} s visées`);
+  for (const a of Array.isArray(o.alertes) ? o.alertes : []) signals.push(`scene-contradictoire : ${a}`);
   return { blocking, signals };
 }
 

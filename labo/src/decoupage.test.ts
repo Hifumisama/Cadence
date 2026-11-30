@@ -119,6 +119,12 @@ test("mise bout à bout d'une scène : chaque clip ramené à la taille du premi
   assert.equal(args.at(-1), "out.mp4");
 });
 
+test("une contradiction de la scène nommée par le découpage est un signal, pas un bloquant", () => {
+  const { blocking, signals } = checkDecoupage({ ...good, alertes: ["« pose le sac » / « le sac toujours en main »"] }, input);
+  assert.deepEqual(blocking, []);
+  assert.deepEqual(signals, ["scene-contradictoire : « pose le sac » / « le sac toujours en main »"]);
+});
+
 test("planification : un nouveau clip quand le suivant déborderait, ou sur une ellipse", () => {
   const long = { ...good, plans: [shot({ raccord: "ellipse", dureeSecondes: 6 }), shot({ dureeSecondes: 5 }), shot({ raccord: "ellipse", dureeSecondes: 4 })] };
   assert.deepEqual(planClips(input, long).map((c) => c.shots), [[0], [1], [2]]);

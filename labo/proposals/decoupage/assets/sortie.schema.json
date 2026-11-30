@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["intention", "plans", "sonGlobal"],
+  "required": ["intention", "plans", "sonGlobal", "alertes"],
   "properties": {
     "intention": { "type": "string" },
     "plans": {
@@ -38,6 +38,7 @@
         }
       }
     },
-    "sonGlobal": { "type": "string" }
+    "sonGlobal": { "type": "string" },
+    "alertes": { "type": "array", "items": { "type": "string" } }
   }
 }
