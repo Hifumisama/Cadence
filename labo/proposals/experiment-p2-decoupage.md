@@ -177,3 +177,14 @@ Plus aucune remarque sur la direction.
   2. **Le découpage invente un geste pour réparer.** Une correction de consigne possible : une contradiction de la scène se **signale** (champ d'alerte), elle ne se répare pas par une action ajoutée. Non appliquée : la règle n'autorise qu'une seule autre forme.
 
 **Bilan selon la règle écrite** : B gagne la falaise (40 s) et perd deux fois la plage (15 s), sur deux défauts différents, prouvés et diagnostiqués. Le critère « gagne ou fait égalité sur les scènes jouées » n'est pas rempli. La décision revient à l'auteur (voir la conversation du 2026-11-30).
+
+## Décision de l'auteur, 2026-11-30
+
+**Le découpage Cadence est retenu pour P3**, par dérogation motivée à la règle écrite. Il gagne la scène longue sur ce qu'il est censé apporter (mise en scène, transitions). Les deux défauts de la plage sont diagnostiqués, et le second vient du texte de départ.
+
+**Suites nommées, sans nouveau duel :**
+1. **Contradiction de la scène** : le découpage la signale au lieu de la réparer par un geste. La cohérence des objets (un objet posé, puis tenu) est portée à P8 et P3.
+2. **Le bateau** : un objet qui joue dans l'action a sa référence (P3, assets).
+3. **Durées 5/5/5** : à surveiller, ce n'est pas un défaut prouvé.
+
+L'auteur ne veut plus de duels à répétition : la suite se juge sur les faits d'abord, et les duels sont réservés aux seules décisions qui en dépendent.
