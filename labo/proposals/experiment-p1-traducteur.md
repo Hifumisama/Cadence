@@ -75,4 +75,21 @@ Ce défaut a une seule bonne réponse. Il devient donc une **correction mécaniq
 
 Le bras A (Open H3 IR) est relevé « trop court » (P2) sur toutes ses fiches, alors que leurs rendus ont plu. Les longueurs sont de 245 à 277 mots pour A, de 206 à 261 pour B sans réflexion, et de 357 à 400 pour B avec réflexion.
 
-**Prochaine étape** : séances vidéo S1 et S2, sur accord de l'auteur, avec les traductions « sans réflexion » corrigées.
+### Sonde vidéo (au lieu de S1 et S2 complètes, à la demande de l'auteur, 2026-11-30)
+
+Une heure de GPU, c'était trop long pour un premier regard. On rend donc **3 clips × 2 bras, sans S1**, soit 6 rendus et environ 18 min. Clips choisis par Claude :
+
+- **1379**, la plage : 3 prises avec 3 mouvements de caméra (accompagnement, fixe, recul) et un geste sur un objet ;
+- **1381**, la falaise : 10 s, de l'ensemble au gros plan, avec une émotion sur le visage ;
+- **1383**, le saut : une action physique rapide et deux prises très inégales (8 s puis 2 s).
+
+1380 est écarté parce qu'il est trop proche de 1379.
+
+**Conditions du rendu**
+- A reprend le prompt du rendu existant de 264. B prend la première réponse de `sans` r1, corrigée ; elle passe tous les bloquants.
+- Même seed, mêmes images. Les deux bras sont **re-rendus**, pour que le pipeline actuel soit le même des deux côtés.
+- Préparation : `labo/runs/p1-sonde/clips.json`, ignoré par git.
+
+**Lecture, sans mesure de variabilité** : seuls comptent un écart net ou un défaut visible de format ou de prise. Un écart serré ne dit rien.
+- **Encourageant** si B n'est pas nettement battu sur au moins 2 clips sur 3 et ne montre aucun défaut de format. On poursuit alors avec S1 et S2 complètes, sur accord.
+- **Sinon**, on part des défauts observés, clip par clip.
