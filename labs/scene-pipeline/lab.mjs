@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {compileBoard,testBoard} from './storyboard.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
 const skills=JSON.parse(fs.readFileSync(path.join(root,'skills.json'),'utf8'));
@@ -98,7 +99,14 @@ async function execute(phase){
       context.direction=JSON.parse(await call('03','director',context));
       run.clips=checkDirector(context.direction,author.duration).map(c=>({...c}));run.context=context;save();
       for(const c of run.clips){
-        const board=JSON.parse(await call('board-'+c.id,'storyboard',{...context,selected_clip:c}));
+        const structured=run.settings.board_mode==='structured';
+        const board=JSON.parse(await call('board-'+c.id,structured?'storyboard_structured':'storyboard',{...context,selected_clip:c}));
+        if(structured){
+          const node={id:'compile-'+c.id,role:'image_compiler',status:'running',messages:[{role:'input',content:dump({board,clip:c,identity:context.direction.visual_identity})}],output:'',reasoning:'',started:Date.now()/1000};
+          run.nodes.push(node);save();
+          try{c.storyboard=compileBoard(board,c,context.direction.visual_identity);node.output=dump(c.storyboard);node.status='done';fs.writeFileSync(path.join(folder(),c.id+'-image.txt'),c.storyboard.image_prompt);save();continue}
+          catch(e){node.status='error';node.error=e.message;save();throw e}
+        }
         if(['panels','image_prompt'].some(k=>typeof board[k]!=='string'||!board[k].trim()))throw Error('Invalid storyboard output for '+c.id);
         c.storyboard=board;save();
       }
@@ -156,6 +164,8 @@ async function handler(req,res){
       if(!Number.isInteger(d.duration)||d.duration<4||d.duration>120)throw Error('Duration must be an integer from 4 to 120');
       if(!['draft','vision'].includes(d.mode)||!Number.isInteger(d.max_tokens)||d.max_tokens<256||d.max_tokens>65536||!Number.isFinite(d.timeout)||d.timeout<10||d.timeout>3600||!Number.isFinite(d.temperature)||d.temperature<0||d.temperature>2||typeof d.thinking!=='boolean')throw Error('Invalid generation settings');
       const settings=Object.fromEntries(['mode','url','model','max_tokens','timeout','temperature','thinking'].map(k=>[k,d[k]]));
+      settings.board_mode=d.board_mode??'structured';
+      if(!['structured','legacy'].includes(settings.board_mode))throw Error('Invalid storyboard mode');
       run={id:new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,6),status:'running',brief:{pitch:d.pitch,intent:d.intent,duration:d.duration,dialogue:d.dialogue,music:d.music,aspect_ratio:'16:9',max_clip_duration:10},settings,nodes:[],clips:[]};
       images=new Map();save();start('plan');return send(res,{id:run.id});
     }
@@ -175,6 +185,7 @@ async function handler(req,res){
   }catch(e){if(!res.headersSent)send(res,{error:e.message},400);else res.end()}
 }
 function selfTest(){
+  testBoard();
   const good={visual_identity:'x',clips:[{id:'C01',duration:10,plan:'x'},{id:'C02',duration:4,plan:'y'}]};
   assert.equal(checkDirector(good,14).length,2);
   assert.throws(()=>checkDirector(good,15));
