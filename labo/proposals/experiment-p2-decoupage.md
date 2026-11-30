@@ -136,3 +136,20 @@ Essai `labo/runs/2026-11-30-16-20-39-decoupage-p2-decoupage`, avec réflexion, 2
 **Traductions** : `labo/runs/2026-11-30-16-27-14-h3-traducteur-p2-traduction-v2`, 13 clips (A et B, deux scènes), conformes du premier coup, sans renvoi.
 
 **Rendus** : 13 clips, les deux bras des deux scènes, re-rendus avec les mêmes seeds par rang. Rendus avec l'accord de l'auteur, donné à l'avance pendant son absence.
+
+**Duel à l'aveugle de l'auteur** (`labo/runs/2026-11-30-16-29-39-rendu-p2-v2/lecture-p2`, scènes jouées d'un bout à l'autre).
+
+| Scène | Gagnant | Ce qu'en dit l'auteur |
+|---|---|---|
+| 264-s1, la plage | **A** (Open H3 IR) | « Les mouvements de caméra sont plus cohérents […] on descend du bateau, on regarde où l'on est tombé, puis on part en direction de la forêt […] pas dans la vidéo 1, avec le personnage qui se dirige vers la mer. » |
+| 264-s2, la falaise | **B** (Cadence) | « J'adore l'idée de ne pas montrer la jeune artiste tout de suite […] montré le décor, puis fait entrer le personnage dedans. » La caresse de la falaise puis le regard au loin font la transition vers le ruisseau ; le travelling dans le ruisseau rend la scène vivante. Le tracé des symboles est peut-être « un tout petit peu mieux géré » en A ; l'orbite du saut est « un poil ridicule, mais amusant ». |
+
+**Selon la règle : pas encore retenu.** B gagne la scène longue, mais perd la plage avec un défaut de découpage visible (enchaînement incohérent). D'où un diagnostic plan par plan.
+
+**Diagnostic de la plage (B, découpage r2).**
+- **Plan 3 : 3 s pour cinq gestes** : le vent, l'inspiration avec la tête qui tourne, poser le sac, le fermer, se redresser et partir vers la forêt. La consigne des durées (1,5 à 2 s par geste) n'a pas été suivie ici. Le plan est en outre « travelling d'accompagnement, **de face** » : la caméra est devant elle, donc la forêt est dans son dos et hors champ. MiniMax n'a que la mer à l'image et l'y fait aller. A filmait ce même moment en plan large avec un léger recul.
+- **Défaut prouvé : caméra contraire à l'intention.** Suivre de face quelqu'un qui va vers un lieu cache ce lieu. **Une correction de consigne** (skill `decoupage`, « A living camera ») : garder la destination dans le cadre, en suivant de dos ou de côté, ou en montrant le lieu d'abord ; ne jamais suivre de face quelqu'un qui marche vers quelque chose.
+- La surcharge du plan relève d'une consigne existante non suivie : pas de nouvelle règle tant qu'elle ne se répète pas.
+- **Hors découpage : le bateau coupé, dans les deux bras.** Aucun des deux bras n'a d'image du bateau : les références sont la jeune femme et la plage. Le moteur l'invente à chaque clip. C'est une lacune des identités, à porter à P3 (assets) : un objet qui joue dans l'action a besoin de sa référence.
+
+**Suite** : refaire le découpage de 264-s1 avec la correction (texte, sans GPU), vérifier le plan de départ vers la forêt, puis re-rendre le seul bras B de la plage (2 clips, environ 5 min, mêmes seeds) et le remettre en duel contre le même A.
