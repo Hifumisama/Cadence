@@ -130,6 +130,10 @@ La qualité narrative est l'une des raisons de la refonte. Cet axe avance **sans
 **Ordre.**
 - Chaîne audiovisuelle : P1, puis P2, puis P3 (comparaison intermédiaire), puis P5. Le verdict global est rendu après P5.
 - Axe narratif : P8 dès le départ, et P4 dès que P1 existe.
+- **Révision du 2026-11-30, décision de l'auteur après P2** (4 duels vidéo dans la journée, « on n'avance pas beaucoup plus ») :
+  - **P3 et P5 sont fusionnés en une seule séance vidéo, en fin de phase 1** : `main` (rendus existants de 264) contre la chaîne Cadence complète, avec sa vision de réalisation. C'est un duel à l'aveugle, une question, et il conditionne le retrait d'Open H3 IR.
+  - **P4 se juge sur les faits, sans vidéo** : contradictions détectées par le code, défauts cités, lecture de Claude.
+  - **Un seul duel par décision** : un défaut diagnostiqué se corrige et se vérifie sur le texte, sans nouveau re-rendu suivi d'un duel.
 - P6 et P7 en continu.
 
 **Hors phase 1** (risque plus faible, testable sans GPU) : conception d'identité et observation d'image (H10), recettes, intégration et péremption.
