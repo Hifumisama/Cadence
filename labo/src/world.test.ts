@@ -50,7 +50,19 @@ test("un objet tenu par un absent, un objet donné à un absent : contradictions
   assert.ok(contradictions[1]!.includes("passe à « Madeleine », absent"));
 });
 
-test("un objet jamais situé prend la place du premier temps où on le voit ; les noms se comparent sans casse ni apostrophe typographique", () => {
+test("un objet jamais posé ni déplacé n'a pas de place : vu dans un lieu puis dans un autre, aucune contradiction", () => {
+  const { contradictions } = consolidate(
+    [],
+    [
+      { lieu: "La plage", participants: ["La jeune femme", "Le sac"], changementsEtat: [] },
+      { lieu: "La forêt", participants: ["La jeune femme", "Le sac"], changementsEtat: [] },
+    ],
+    kinds,
+  );
+  assert.deepEqual(contradictions, []);
+});
+
+test("les noms se comparent sans casse ni apostrophe typographique", () => {
   const { contradictions, state } = consolidate(
     [],
     [

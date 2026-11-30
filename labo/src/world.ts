@@ -41,7 +41,9 @@ export function consolidate(entry: StateChange[], beats: Beat[], kinds: Map<stri
         if (!present.has(sameName(holder))) contradictions.push(`${where(k)} : « ${p} » est vu, mais il est tenu par « ${holder} », absent`);
       } else if (lies && sameName(lies) !== sameName(b.lieu)) {
         contradictions.push(`${where(k)} : « ${p} » est vu à « ${b.lieu} », mais il a été laissé à « ${lies} »`);
-      } else if (!lies) set(p, "lieu", b.lieu);
+      }
+      // An object never put down nor moved has no place: carried from the start, or part of the set, it may be seen anywhere (P4, 2026-11-30:
+      // placing it where it was first seen flagged a bag held all along, a hatch seen from the roof, clocks seen from the street).
     }
     for (const c of b.changementsEtat) {
       if (c.attribut === "tenu_par") {
