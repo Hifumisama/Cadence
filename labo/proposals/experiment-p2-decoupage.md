@@ -52,4 +52,32 @@ Les deux bras passent par **le même traducteur (P1)**, réglé sans réflexion 
 
 ## Résultats
 
-À venir.
+### Étape texte, 2026-11-30
+
+Essai `labo/runs/2026-11-30-15-20-26-decoupage-p2-decoupage`. Commit `d270923`. 16 appels, aucun échec.
+
+| Réglage | Renvois | Bloquants restants | Durée de scène hors cible (> 20 %) | Durée moyenne | Jetons de sortie |
+|---|---|---|---|---|---|
+| sans réflexion | 5 | 0 | **3 sur 8** (264-s1 : 25 et 23 s pour 15 ; 264-s2 : 50 s pour 40) | 22 s | 2 000 |
+| avec réflexion | 2 | 0 | 0 sur 8 | 82 s | 7 100 |
+
+**Les renvois.**
+- **5 sur 7 venaient de mon contrôle, pas du modèle.** Le modèle range parmi les sujets un décor visible au fond, par exemple la falaise vue depuis la source. C'est légitime, et cela donne une image de plus au clip. Contrôle corrigé.
+- **Les 2 autres sont de vrais défauts :**
+  - une identité inventée (`OBJ_cle_commande`, la clé de Marc) : bloquant à juste titre ;
+  - des répliques écrites avec les guillemets du scénario autour (« « Vous saviez. » »). Il n'y a qu'une bonne réponse, d'où une **correction mécanique** `repliques-sans-guillemets`, avec sa source.
+
+  Avec la correction du contrôle et celle-ci, il ne reste qu'un seul renvoi sur 16 premières réponses.
+
+**Lecture des découpages (Claude, faits d'abord).**
+- **Fidélité : bonne dans les deux réglages.** Événements dans l'ordre, rien d'ajouté, répliques de Cabine 7 toutes dites une seule fois, chacune dans un plan qui montre le locuteur.
+  - Sur Cabine 7, sans réflexion, la scène 2 est bien construite : plan large sur l'avalanche, gros plan avec lent rapprochement sur « Vous saviez. », ellipse vers l'intérieur pour la radio.
+- **Défauts de jugement, à surveiller en vidéo :**
+  - **Caméra presque toujours fixe**, dans les deux réglages. Exemple : la descente du bateau en plan d'ensemble fixe (264-s1, avec réflexion), là où Open H3 IR la suivait en travelling.
+  - **Durées uniformes avec réflexion** : 9 plans de 5 s sur Cabine 7 s1, 5/5/5 s sur 264-s1. La durée ne suit pas l'action.
+  - **Plans surchargés** : jusqu'à quatre gestes en 5 s (264-s1, avec réflexion, plan 1).
+- **Planification par le code** : 264-s2 donne **6 à 8 clips** pour 40 s, contre 4 pour Open H3 IR. Le découpage écrit des plans de 5 à 7 s, et deux plans tiennent rarement dans 10 s. Il en résulte moins de coupes à l'intérieur d'un clip et davantage de rendus. Ce n'est pas un défaut prouvé : c'est à juger en vidéo.
+
+**Réglage retenu : avec réflexion.** C'est le seul qui tient la durée de la scène, ce qui décide du nombre de clips et de la longueur du film. 82 s par scène reste acceptable pour une mission lancée une fois par scène. Les durées uniformes et la caméra fixe sont notées comme défauts candidats, à confirmer en vidéo avant toute règle.
+
+**Sonde vidéo proposée** : 264-s1, découpage `avec` r1, soit 15 s en 2 clips (10 s avec 2 plans, puis 5 s). Bras A : 1379 et 1380, soit 8 s et 7 s. Les seeds sont partagées par rang. 4 rendus, environ 12 min.

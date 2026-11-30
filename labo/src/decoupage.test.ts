@@ -64,6 +64,23 @@ test("identités, vocabulaire fermé, plan trop long, répliques changées : blo
   assert.deepEqual([...rules].sort(), ["identites-connues", "plan-dans-un-clip", "repliques-mot-pour-mot", "vocabulaire-ferme"]);
 });
 
+test("un décor visible au fond peut être un sujet ; une identité inventée bloque", () => {
+  const withDecor = { ...good, plans: [{ ...good.plans[0]!, sujets: ["CHAR_lena", "DEC_toit"] }, ...good.plans.slice(1)] };
+  assert.deepEqual(checkDecoupage(withDecor, input).blocking, []);
+  const invented = { ...good, plans: [{ ...good.plans[0]!, sujets: ["OBJ_cle"] }, ...good.plans.slice(1)] };
+  assert.ok(checkDecoupage(invented, input).blocking.some((b) => b.includes("OBJ_cle")));
+});
+
+test("correction mécanique : les guillemets du scénario autour d'une réplique sont retirés, et nommés", async () => {
+  const { repairDecoupage } = await import("./missions/decoupage");
+  const quoted = { ...good, plans: [{ ...good.plans[0]!, repliques: [{ locuteur: "CHAR_lena", texte: "« Pourquoi on s'arrête ? »", langue: "French" }] }, ...good.plans.slice(1)] };
+  assert.ok(checkDecoupage(quoted, input).blocking.length > 0);
+  const { output, repairs } = repairDecoupage(quoted);
+  assert.deepEqual(repairs, ["repliques-sans-guillemets"]);
+  assert.deepEqual(checkDecoupage(output, input).blocking, []);
+  assert.deepEqual(repairDecoupage(good).repairs, []);
+});
+
 test("répliques dans le désordre : bloquant ; plan trop court et durée de scène loin de la cible : signaux", () => {
   const swapped = { ...good, plans: [good.plans[1]!, good.plans[0]!, shot({ dureeSecondes: 1 })] };
   const { blocking, signals } = checkDecoupage(swapped, input);

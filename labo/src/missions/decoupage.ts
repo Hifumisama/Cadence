@@ -52,7 +52,7 @@ export function checkDecoupage(output: unknown, input: unknown): { blocking: str
   plans.forEach((p, k) => {
     const n = `plan ${k + 1}`;
     if (byCode.get(p.lieu)?.type !== "decor") blocking.push(`identites-connues : ${n}, lieu « ${p.lieu} » n'est pas un décor fourni`);
-    for (const s of p.sujets ?? []) if (!byCode.has(s) || byCode.get(s)!.type === "decor") blocking.push(`identites-connues : ${n}, sujet « ${s} » inconnu`);
+    for (const s of p.sujets ?? []) if (!byCode.has(s)) blocking.push(`identites-connues : ${n}, sujet « ${s} » inconnu`);
     for (const r of p.repliques ?? []) if (byCode.get(r.locuteur)?.type !== "personnage") blocking.push(`identites-connues : ${n}, locuteur « ${r.locuteur} » inconnu`);
     if (!VALEURS.includes(p.valeur)) blocking.push(`vocabulaire-ferme : ${n}, valeur « ${p.valeur} »`);
     if (!ANGLES.includes(p.angle)) blocking.push(`vocabulaire-ferme : ${n}, angle « ${p.angle} »`);
@@ -128,4 +128,21 @@ export function planClips(input: DecoupageInput, output: DecoupageOutput): Plann
   });
 }
 
-registerMission({ skill: "decoupage", label: "Découpage de scène (P2)", check: checkDecoupage });
+/** Mechanical correction, one right answer: a line written with the screenplay's quotation marks around it (« « Vous saviez. » ») loses
+ * them. Observed in the P2 run of 2026-11-30 (cabine-7-s2, avec r2): it cost a resend. Pure. */
+export function repairDecoupage(output: unknown): { output: unknown; repairs: string[] } {
+  const o = output as DecoupageOutput;
+  if (!Array.isArray(o?.plans)) return { output, repairs: [] };
+  let changed = false;
+  const plans = o.plans.map((p) => ({
+    ...p,
+    repliques: (p.repliques ?? []).map((r) => {
+      const texte = r.texte.replace(/^\s*[«"“]\s*([\s\S]*?)\s*[»"”]\s*$/u, "$1");
+      if (texte !== r.texte) changed = true;
+      return { ...r, texte };
+    }),
+  }));
+  return changed ? { output: { ...o, plans }, repairs: ["repliques-sans-guillemets"] } : { output, repairs: [] };
+}
+
+registerMission({ skill: "decoupage", label: "Découpage de scène (P2)", check: checkDecoupage, repair: repairDecoupage });
