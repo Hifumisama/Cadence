@@ -30,7 +30,7 @@ export type Mission = {
   check?: (output: unknown, input: unknown) => Findings;
   /** Mechanical corrections of what has only one right answer (a format detail), applied BEFORE the check, so that they never cost a
    * resend. Each one says what it changed; the run keeps the raw answer in its attempts. */
-  repair?: (output: unknown) => { output: unknown; repairs: string[] };
+  repair?: (output: unknown, input: unknown) => { output: unknown; repairs: string[] };
 };
 
 export type Arm = {
@@ -155,7 +155,7 @@ export function planMission(
   return { manifest, mission, cases, calls: cases.length * options.arms.length * options.repetitions };
 }
 
-const repaired = (mission: Mission, json: unknown) => (mission.repair ? mission.repair(json) : { output: json, repairs: [] });
+const repaired = (mission: Mission, json: unknown, input: unknown) => (mission.repair ? mission.repair(json, input) : { output: json, repairs: [] });
 
 async function executeOnce(record: MissionRecord, mission: Mission, arm: MissionManifest["arms"][number], root: string, model: string, provider: FournisseurLlm): Promise<void> {
   try {
@@ -168,9 +168,9 @@ async function executeOnce(record: MissionRecord, mission: Mission, arm: Mission
       ...(arm.temperature !== undefined ? { temperature: arm.temperature } : {}),
       maxRenvois: arm.maxResends ?? 1,
       enregistrer: null,
-      ...(mission.check ? { controler: (json: unknown) => mission.check!(repaired(mission, json).output, record.input).blocking } : {}),
+      ...(mission.check ? { controler: (json: unknown) => mission.check!(repaired(mission, json, record.input).output, record.input).blocking } : {}),
     });
-    const kept = repaired(mission, result.json);
+    const kept = repaired(mission, result.json, record.input);
     record.output = kept.output;
     record.repairs = kept.repairs;
     record.resends = result.renvois;

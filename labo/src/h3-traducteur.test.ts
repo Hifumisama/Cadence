@@ -81,3 +81,15 @@ test("correction mécanique : les étiquettes sans chevrons sont rétablies, san
   assert.deepEqual(checkTranslation(output, input).blocking, []);
   assert.deepEqual(repairTranslation(good).repairs, []);
 });
+
+test("correction mécanique : une réplique écrite sans sa langue la reprend de l'entrée ; une réplique inconnue n'est pas touchée", async () => {
+  const { repairTranslation } = await import("./missions/h3-traducteur");
+  const raw = { ...good, detailed_description: good.detailed_description.replace("<d>[French] Pourquoi on s'arrête ?</d>", "<d>Pourquoi on s'arrête ?</d> <d>Ouvrez !</d>") };
+  const { output, repairs } = repairTranslation(raw, input);
+  assert.deepEqual(repairs, ["langue-des-repliques"]);
+  const d = (output as TranslatorOutput).detailed_description;
+  assert.ok(d.includes("<d>[French] Pourquoi on s'arrête ?</d>") && d.includes("<d>Ouvrez !</d>"));
+  assert.deepEqual(repairTranslation(good, input).repairs, []);
+  const unbracketed = { ...good, detailed_description: good.detailed_description.replace("<d>[French] Pourquoi", "<d>French Pourquoi") };
+  assert.ok((repairTranslation(unbracketed, input).output as TranslatorOutput).detailed_description.includes("<d>[French] Pourquoi on s'arrête ?</d>"));
+});

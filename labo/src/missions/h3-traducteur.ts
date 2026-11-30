@@ -201,7 +201,7 @@ const REPAIRS = [
   },
 ];
 
-export function repairTranslation(output: unknown): { output: unknown; repairs: string[] } {
+export function repairTranslation(output: unknown, input?: unknown): { output: unknown; repairs: string[] } {
   const o = output as Record<string, unknown>;
   const repairs = new Set<string>();
   const fixed = Object.fromEntries(
@@ -215,7 +215,26 @@ export function repairTranslation(output: unknown): { output: unknown; repairs: 
       return [k, after];
     }),
   );
+  const lines = ((input as TranslatorInput | undefined)?.plans ?? []).flatMap((p) => p.repliques);
+  if (typeof fixed.detailed_description === "string" && lines.length > 0) {
+    const after = withLineLanguages(fixed.detailed_description, lines);
+    if (after !== fixed.detailed_description) {
+      fixed.detailed_description = after;
+      repairs.add("langue-des-repliques");
+    }
+  }
   return { output: fixed, repairs: [...repairs] };
+}
+
+/** `langue-des-repliques` (moteur, ref-en.txt §5.4: `<d>[Language] words</d>`): a line written without its language gets the one the input
+ * gives it, found by its words (one right answer). Observed in the P2 run of 2026-11-30 (15-56-52): the 7 clips with dialogue of Cabine 7
+ * wrote `<d>Vous saviez.</d>`, and the resend did not fix it. A line not found in the input is left alone (the contract rule reports it). */
+function withLineLanguages(description: string, lines: Replique[]): string {
+  return description.replace(/<d>(?!\s*\[)([\s\S]*?)<\/d>/g, (whole, words: string) => {
+    // Without its language (`<d>Vous saviez.</d>`), or with it but without the brackets (`<d>French Vous saviez.</d>`).
+    const line = lines.find((l) => bare(l.texte) === bare(words) || bare(`${l.langue} ${l.texte}`) === bare(words));
+    return line ? `<d>[${line.langue}] ${line.texte.trim()}</d>` : whole;
+  });
 }
 
 /** What the code says about a translation. Pure. */
