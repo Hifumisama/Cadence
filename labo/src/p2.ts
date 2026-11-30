@@ -105,10 +105,12 @@ export function buildP2Renders(translationRun: string, plans: PlansDataset, deco
     };
     own.forEach((p, k) => {
       const caseId = `A-${s.id}-c${k + 1}`;
+      // A run may translate arm B only (a re-render of B against clips of A already rendered).
+      if (!records.some((x) => x.caseId === caseId && x.output)) return;
       out.push({ id: `${s.id}-A-c${k + 1}`, prompt: assemble(prompt(caseId)), refs: p.refs.map((r) => ({ slot: r.slot, path: join(mediaRoot, r.file ?? "") })), seed: seeds[k]!, dureeSecondes: reference(s.plans[k]!).entree.dureeSecondes });
     });
     const d = decoupage.find((r) => r.caseId === s.id);
-    if (!d) continue;
+    if (!d || !records.some((x) => x.caseId.startsWith(`B-${s.id}-`))) continue;
     planClips(d.input as DecoupageInput, d.output as DecoupageOutput).forEach((c, k) => {
       out.push({ id: `${s.id}-B-c${k + 1}`, prompt: assemble(prompt(`B-${s.id}-c${k + 1}`)), refs: c.codes.map((code, j) => ({ slot: j + 1, path: fileOf.get(code)! })), seed: seeds[Math.min(k, seeds.length - 1)]!, dureeSecondes: c.input.dureeSecondes });
     });

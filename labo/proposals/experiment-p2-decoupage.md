@@ -153,3 +153,27 @@ Essai `labo/runs/2026-11-30-16-20-39-decoupage-p2-decoupage`, avec réflexion, 2
 - **Hors découpage : le bateau coupé, dans les deux bras.** Aucun des deux bras n'a d'image du bateau : les références sont la jeune femme et la plage. Le moteur l'invente à chaque clip. C'est une lacune des identités, à porter à P3 (assets) : un objet qui joue dans l'action a besoin de sa référence.
 
 **Suite** : refaire le découpage de 264-s1 avec la correction (texte, sans GPU), vérifier le plan de départ vers la forêt, puis re-rendre le seul bras B de la plage (2 clips, environ 5 min, mêmes seeds) et le remettre en duel contre le même A.
+
+### Seconde forme, plage seule, 2026-11-30
+
+**Découpage** : `labo/runs/2026-11-30-19-46-33-decoupage-p2-decoupage`, commit `9cc8f73`, 264-s1 × 2 répétitions, 0 renvoi, 15 s pile.
+- **Direction réglée** : tous les départs sont filmés de dos, la forêt dans le cadre.
+- **Recul** : les durées sont retombées à 5/5/5 s dans les deux répétitions, et la caméra est presque partout un accompagnement de dos.
+- r1 perd le bateau (« hors de l'eau ») et le regard vers la végétation. **r2 retenue**, parce qu'elle garde tout. Ce choix est annoncé.
+
+**Traduction** : `…-19-56-33-h3-traducteur-p2-traduction-v3`, bras B seul. **Rendu** : `…-19-57-56-rendu-rendu-p2-v3-plage`, 2 clips en 5 min, mêmes seeds, contre les mêmes clips A.
+
+**Duel de l'auteur : A gagne encore.**
+> « Pourquoi dans la vidéo 2 elle reprend le sac qu'elle vient de reposer ? »
+
+Plus aucune remarque sur la direction.
+
+**Diagnostic : la contradiction vient du texte de départ.**
+- La prose de l'appli dit « elle pose le sac au sol, le referme, puis se redresse et avance vers la forêt », puis, dans la forêt, « le sac toujours en main ».
+- Le découpage a recollé les deux en **ajoutant un geste** : « le reprend en main ». Ce geste rend la contradiction visible.
+- A l'évite par hasard de découpe : le sac posé à la fin d'un clip, le sac en main au début du suivant.
+- **Défaut prouvé, à deux étages :**
+  1. **En amont, le scénario se contredit.** C'est l'affaire de l'évaluation narrative (P8) ou d'un contrôle de cohérence des objets, et non du découpage.
+  2. **Le découpage invente un geste pour réparer.** Une correction de consigne possible : une contradiction de la scène se **signale** (champ d'alerte), elle ne se répare pas par une action ajoutée. Non appliquée : la règle n'autorise qu'une seule autre forme.
+
+**Bilan selon la règle écrite** : B gagne la falaise (40 s) et perd deux fois la plage (15 s), sur deux défauts différents, prouvés et diagnostiqués. Le critère « gagne ou fait égalité sur les scènes jouées » n'est pas rempli. La décision revient à l'auteur (voir la conversation du 2026-11-30).
