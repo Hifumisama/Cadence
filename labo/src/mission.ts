@@ -10,13 +10,13 @@
  * can prove wrong), SIGNALS are only recorded (judgement, never a resend). */
 
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { creerFournisseur, modelePourSkill } from "../../lib/llm/config";
 import { executerSkill } from "../../lib/llm/execute";
 import { chargerSkill } from "../../lib/llm/skills";
 import { ErreurLlm, type FournisseurLlm } from "../../lib/llm/types";
-import { datasetPath, gitState, LAB_ROOT } from "./files";
+import { copyFolder, datasetPath, gitState, LAB_ROOT } from "./files";
 import { recording } from "./run";
 import type { CallRecord } from "./types";
 
@@ -119,7 +119,7 @@ export function writeMissionDataset(dataset: MissionDataset, path = datasetPath(
 function materializeMission(mission: Mission, arm: Arm, root: string, labRoot = LAB_ROOT): { systemHash: string; systemChars: number } {
   const source = resolve(labRoot, arm.skillDir ?? join("proposals", mission.skill));
   if (!existsSync(join(source, "SKILL.md"))) throw new Error(`Pas de SKILL.md dans ${source}.`);
-  cpSync(source, join(root, "agents", "skills", mission.skill), { recursive: true, errorOnExist: true, force: false });
+  copyFolder(source, join(root, "agents", "skills", mission.skill));
   const skill = chargerSkill(mission.skill, root);
   return { systemHash: createHash("sha256").update(skill.systeme).digest("hex"), systemChars: skill.caracteres };
 }

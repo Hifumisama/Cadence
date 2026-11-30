@@ -1,11 +1,23 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { copyFileSync, constants, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CallRecord, Dataset, RunManifest } from "./types";
 
 export const LAB_ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 export const REPO_ROOT = resolve(LAB_ROOT, "..");
+
+/** Recursive copy that never overwrites a file. Written by hand: on Windows, `fs.cpSync` (Node 24.6) kills the process without a message
+ * when the path holds a non-ASCII character. */
+export function copyFolder(source: string, target: string): void {
+  mkdirSync(target, { recursive: true });
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    const from = join(source, entry.name);
+    const to = join(target, entry.name);
+    if (entry.isDirectory()) copyFolder(from, to);
+    else copyFileSync(from, to, constants.COPYFILE_EXCL);
+  }
+}
 
 export function datasetPath(name: string): string {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error(`Nom de jeu invalide : « ${name} ».`);

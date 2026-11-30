@@ -2,12 +2,12 @@
  * prompt it used and production files are never touched. */
 
 import { createHash } from "node:crypto";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chargerSkill } from "../../lib/llm/skills";
 import { DUREE_GENERATION_MAX } from "../../lib/clips/clip-checks";
 import { LIGHT_EXPERIMENT, REASONING_CAMPAIGN } from "./campaign";
-import { LAB_ROOT, REPO_ROOT } from "./files";
+import { copyFolder, LAB_ROOT, REPO_ROOT } from "./files";
 import { minimumPlans, SHORT_RAW_RATIO } from "./metrics";
 import type { SceneInput, SceneOutput } from "./types";
 
@@ -145,8 +145,8 @@ function schemaStructure(json: string): string {
 /** Copies the production skill under `root/agents/skills/` and applies the variant. Returns what identifies the assembled prompt. */
 export function materialize(variant: Variant, root: string): { systemHash: string; systemChars: number } {
   const folder = join(root, "agents", "skills", SKILL);
-  cpSync(join(REPO_ROOT, "agents", "skills", SKILL), folder, { recursive: true, errorOnExist: true, force: false });
-  if (variant.skillFile) cpSync(join(LAB_ROOT, variant.skillFile), join(folder, "SKILL.md"));
+  copyFolder(join(REPO_ROOT, "agents", "skills", SKILL), folder);
+  if (variant.skillFile) copyFileSync(join(LAB_ROOT, variant.skillFile), join(folder, "SKILL.md"));
   if (variant.schemaFile) {
     const target = join(folder, "assets", "sortie.schema.json");
     const replacement = readFileSync(join(LAB_ROOT, variant.schemaFile), "utf8");
