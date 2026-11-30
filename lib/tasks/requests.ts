@@ -286,7 +286,7 @@ export function decisionFichePlan(prop: PropositionAjout | null): DecisionFicheP
 
 /** How long a sheet request may stay without its agent task before we fail it: the launch inserts the request (compilation step already
  * « en cours ») BEFORE posting the run, so a pilot tick in between must wait, not fail (bug of 2026-11-17: the run came 2 ms later, orphaned). */
-export const DELAI_TACHE_FICHE_MS = 60_000;
+const DELAI_TACHE_FICHE_MS = 60_000;
 
 /** What to do with the compilation step's agent task. `runTrouve`: a run exists (by its uuid in the context, or by `demandeId`). Pure. */
 export function deciderTacheFiche(runTrouve: boolean, creeeLe: Date, maintenant: Date = new Date()): "utiliser" | "attendre" | "echouer" {

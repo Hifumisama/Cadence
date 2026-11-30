@@ -1,5 +1,8 @@
-# Construit les images web et worker de Cadence et les publie sur ghcr.io/<compte>/cadence-web et cadence-worker.
-# Déclenchement : chaque push sur main (hors fichiers markdown et image GPU), ou à la main (onglet Actions → « Images application »).
+# Construit les images web et worker de Cadence et les publie sur ghcr.io/<compte>/cadence-web et cadence-worker,
+# SEULEMENT si la CI (types, tests, code mort) passe : job `verifier` ci-dessous.
+# Déclenchement : chaque push sur main, ou à la main (onglet Actions → « Images application »). Sont ignorés : l'image GPU
+# et les fichiers markdown, SAUF ceux de agents/ (les SKILL.md sont des prompts d'exécution copiés dans l'image du worker :
+# un commit qui ne change qu'un skill doit être publié). L'ordre des motifs compte : le dernier qui s'applique l'emporte.
 # Sur le mini PC, Watchtower voit la nouvelle étiquette « latest » et redémarre web et worker (docker-compose.prod.yml).
 # Aucun jeton à créer : le GITHUB_TOKEN du workflow suffit. Première fois : rendre les deux paquets publics
 # (GitHub → ton profil → Packages → cadence-web / cadence-worker → Package settings → Change visibility).
@@ -9,10 +12,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore:
-      - "deploy/gpu/**"
-      - "**.md"
-      - ".github/workflows/image-gpu.yml"
+    paths:
+      - "**"
+      - "!deploy/gpu/**"
+      - "!.github/workflows/image-gpu.yml"
+      - "!**.md"
+      - "agents/**"
 
 permissions:
   contents: read
@@ -23,7 +28,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  verifier:
+    uses: ./.github/workflows/ci.yml
+
   construire:
+    needs: verifier
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

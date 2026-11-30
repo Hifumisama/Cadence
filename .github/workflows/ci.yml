@@ -1,17 +1,21 @@
 # Vérifications du code : types, tests unitaires, code mort (knip).
-# Déclenchement : chaque push (toutes branches) et chaque pull request.
+# Déclenchement : chaque push (toutes branches), chaque pull request, et appel par « Images application »
+# (workflow_call) : aucune image n'est publiée si ces vérifications échouent.
 # Pas de GPU. Un PostgreSQL jetable (service ci-dessous) sert aux tests qui touchent la base ; sans lui ils sont ignorés.
 name: CI
 
 on:
   push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
+# Le nom du workflow appelant entre dans le groupe : sans lui, la CI lancée par le push et celle appelée par
+# « Images application » partageraient le même groupe et s'annuleraient l'une l'autre.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

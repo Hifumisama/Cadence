@@ -37,7 +37,7 @@ const BREF = mot("un\\s+(?:bref\\s+)?instant|une\\s+(?:fraction\\s+de\\s+)?secon
 const PHRASE_META = /^(?:ce|cette|ces)\s+(?:plan|fin|scène|moment|séquence|instant|explosion|transformation)(?!\p{L})/iu;
 
 /** The narrative sentences of a description: no author instruction, no lines of dialogue, no meta comment. */
-export function phrasesDuRecit(description: string): string[] {
+function phrasesDuRecit(description: string): string[] {
   return recitDe(description)
     .replace(/«[\s\S]*?»/g, " ")
     .split(/(?<=[.!?…])\s+|\n+/)
@@ -96,9 +96,9 @@ export function planVide(description: string, nomsPersonnages: string[] = []): b
 
 /** Minimum shared run, in words, for two plans to tell the same thing. 8 was too low on project 259: the recurring set-up
  * « La Danseuse est au centre de la Scène de Danse » (10 words) linked plans that have nothing else in common. */
-export const NGRAMME_DOUBLON = 12;
+const NGRAMME_DOUBLON = 12;
 /** A whole sentence repeated word for word is a duplicate from this length on (shorter ones are set-ups: « Elle se retourne. »). */
-export const PHRASE_DOUBLON_MOTS = 6;
+const PHRASE_DOUBLON_MOTS = 6;
 const motsDe = (texte: string) => sansAccents(texte).replace(/['’]/g, " ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** Pairs of plans that share a whole sentence (at least `PHRASE_DOUBLON_MOTS` words) or a run of at least `NGRAMME_DOUBLON` identical words

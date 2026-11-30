@@ -8,7 +8,7 @@ export const GABARIT_PERSONNAGE =
   "Neutral standing pose, empty hands, plain light background, character has 4 views : front full-body view, body side view, body back view, detailed single headshot portrait on the right side of the image, in the foreground.";
 
 /** Set sheet: always the same layout, so that every set of every project reads the same way. */
-export function gabaritDecor(repere: string): string {
+function gabaritDecor(repere: string): string {
   return `The place has 3 views in a fixed layout : one wide establishing view at eye level across the whole top half of the image; below it, on the left, a reverse view of the same place from the opposite side; on the right, a close-up detail of ${repere}.`;
 }
 

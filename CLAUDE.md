@@ -20,7 +20,13 @@ uniquement (statuts, validation).
 
 - `npm run dev:setup` (Postgres Docker + migrations), puis `npm run dev:all` (web + worker sur l'hôte).
 - `npm run typecheck`, `npm test`, `npm run knip` (code mort). Pas de linter pour l'instant (`next lint` n'existe plus avec cette version de Next, et le dépôt n'a ni ESLint ni config).
-- `npm run db:generate` / `npm run db:migrate`.
+- `npm run db:migrate`. **`npm run db:generate` ne marche plus** (instantanés drizzle arrêtés à 0012) : les migrations
+  s'écrivent à la main, avec leur entrée dans `db/migrations/meta/_journal.json`. **Datation** : `when` = celui de l'entrée
+  précédente + 86400000, jamais la date du jour (le journal est daté dans le futur ; une entrée antérieure serait sautée en
+  silence sur les bases existantes). `db/migrations.test.ts` vérifie l'ordre, et la dérive base/`schema.ts` quand Postgres répond.
+- Sauvegarde / restauration : `scripts/sauvegarde.sh`, `scripts/restauration.sh` (base + médias du même instant).
+- Prod : un push sur `main` publie les images **si la CI passe** ; Watchtower suit l'étiquette `CADENCE_TAG` du `.env` de prod
+  (`latest` par défaut, une étiquette `sha-…` l'épingle).
 
 ## Règles non négociables
 
@@ -61,8 +67,9 @@ et la fonctionnalité qu'elle apporte. Aucune dépendance ajoutée sans accord.
 
 Cible : commentaires, noms de variables/fonctions et noms de dossiers/fichiers en **anglais** ;
 textes de l'interface en français. Les tables, colonnes et URL **restent en français** (pas de
-migration de renommage : risque élevé, gain faible). Migration du code à faire en dernier, avec la
-réorganisation de `lib/` ; d'ici là, suivre la langue du fichier édité.
+migration de renommage : risque élevé, gain faible). Noms de fichiers et commentaires : déjà passés
+en anglais (2026-11-12). Restent les identifiants : pas de renommage de masse, le nouveau noyau
+(refonte des fondations, `audit/claude/`) naît en anglais ; d'ici là, suivre la langue du fichier édité.
 
 ## Agent skills
 

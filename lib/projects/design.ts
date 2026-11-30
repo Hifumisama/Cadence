@@ -24,8 +24,8 @@ export const PAS_SECONDES_CADRAN = 15;
 export const DUREE_PAR_DEFAUT_SECONDES = 120;
 /** The rhythm is no longer a choice: measured on 25 projects, the requested rhythm did not change the clips' length. Every new project is « variable » (what each moment holds decides). */
 export const RYTHME_PAR_DEFAUT: RythmeBrief = "variable";
-export const TON_PAR_DEFAUT = 50;
-export const GENRES_MAX = 2;
+const TON_PAR_DEFAUT = 50;
+const GENRES_MAX = 2;
 
 /** Proposed genres. `ton` (0 = light, 100 = dark), `teinte` and `poids` are only used for display (the ambient light of the design screens):
  * the tone of the film is no longer a setting, it comes from the story, the style and the staging. */
@@ -49,7 +49,7 @@ export const GENRES: readonly { nom: string; ton: number; /** HSL tint of the am
 ];
 
 /** Duration of a clip according to the rhythm (seconds): the same ranges as the `scenario-episode` and `scenario-scene` skills (hard cap of 10 s). */
-export const PLAGES_RYTHME: Record<RythmeBrief, { min: number; max: number }> = {
+const PLAGES_RYTHME: Record<RythmeBrief, { min: number; max: number }> = {
   lent: { min: 8, max: 10 },
   mesure: { min: 6, max: 9 },
   soutenu: { min: 6, max: 9 },
@@ -239,7 +239,7 @@ export function ficheDepuisConception(c: Conception, style: StyleResolu): Fiche 
 }
 
 /** The brief's `musique` when the user wants none. */
-export const MUSIQUE_AUCUNE = "N/A";
+const MUSIQUE_AUCUNE = "N/A";
 
 /** The sections the interview cannot write for a designed project: the frame, and the music when the user wants none. */
 export function verrousDeConception(c: Conception | null): string[] {
@@ -282,7 +282,7 @@ export function styleDesEditions(projet: { clauseStyle: string } | null | undefi
 
 /** Names of authors, studios or works that a free style should not contain (deliberately short list, to be extended): a
  * warning, never a refusal. */
-export const REFERENCES_NOMMEES = ["pixar", "disney", "ghibli", "miyazaki", "marvel", "dreamworks", "wes anderson", "tim burton", "laika", "akira", "van gogh", "picasso", "tarantino", "kubrick"];
+const REFERENCES_NOMMEES = ["pixar", "disney", "ghibli", "miyazaki", "marvel", "dreamworks", "wes anderson", "tim burton", "laika", "akira", "van gogh", "picasso", "tarantino", "kubrick"];
 
 export function referencesNommees(texte: string): string[] {
   const t = texte.toLowerCase();

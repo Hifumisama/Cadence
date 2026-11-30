@@ -3,11 +3,11 @@
  * (« 1. … 2. … »). The questions travel in their own field of the turn (`questions`), not in the text; the models read them in the history as a
  * numbered list (`questionsPourLlm`). Pure. */
 
-export type QuestionCarte = { question: string; /** 0 to 4 quick answers (short labels). */ reponses: string[] };
+type QuestionCarte = { question: string; /** 0 to 4 quick answers (short labels). */ reponses: string[] };
 export type QuestionsCarte = { /** The subject, as a short title (« La fin »). */ sujet: string; questions: QuestionCarte[] };
 
-export const MAX_QUESTIONS = 3;
-export const MAX_REPONSES_RAPIDES = 4;
+const MAX_QUESTIONS = 3;
+const MAX_REPONSES_RAPIDES = 4;
 const MAX_LIBELLE = 80;
 const MAX_QUESTION = 240;
 

@@ -11,7 +11,6 @@ export type FiltresStyle = {
 };
 
 export type AxeFiltre = keyof FiltresStyle;
-export const AXES_FILTRE: readonly AxeFiltre[] = ["medium", "rendu", "palette", "epoque", "ambiance"];
 
 type Filtrable = { nom: string; categories: string[]; filtres: FiltresStyle };
 

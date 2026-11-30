@@ -20,7 +20,7 @@ export type MomentView = {
   endSeconds: number | null;
 };
 
-export type SequenceGroup = { label: string; moments: MomentView[] };
+type SequenceGroup = { label: string; moments: MomentView[] };
 
 export type SequenceView = {
   moments: MomentView[];

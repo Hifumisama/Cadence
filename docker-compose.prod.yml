@@ -21,7 +21,7 @@ services:
       retries: 10
 
   web:
-    image: ghcr.io/hifumisama/cadence-web:latest
+    image: ghcr.io/hifumisama/cadence-web:${CADENCE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -39,7 +39,7 @@ services:
 
   # Applique aussi les migrations au démarrage (scripts/docker/worker-entrypoint.sh).
   worker:
-    image: ghcr.io/hifumisama/cadence-worker:latest
+    image: ghcr.io/hifumisama/cadence-worker:${CADENCE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres:

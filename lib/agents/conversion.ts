@@ -146,7 +146,7 @@ const norme = (s: string) => s.trim().toLowerCase();
 
 /** The brief's duration is a FLOOR (user decision 2026-11-17: « 2 minutes » means at least 120 s; project 261 gave 94 s): nothing under it,
  * up to +20 % above it. */
-export const ECART_DUREE_PLAFOND = 0.2;
+const ECART_DUREE_PLAFOND = 0.2;
 
 /** The accepted total for a target duration: from the target itself to +20 %. Pure. */
 export const bornesDuree = (cibleSecondes: number): { bas: number; haut: number } => ({

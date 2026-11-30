@@ -104,7 +104,7 @@ export async function reprendreCreation(projectId: number): Promise<Resultat> {
  * prompts, images, Open H3 IR compilation), posed in screenplay order, INDEPENDENT of the creation (2026-11-09, wave 4b). By default the clips
  * without a sheet; `tous`: also those that have one (recompiled, the old prompt stays in the history). A clip whose request is already running is skipped.
  * Refused while a creation runs: worker/images.ts then holds back the project's images, the sheets would wait. */
-export async function lancerFichesApresCreation(projectId: number, options: { tous?: boolean } = {}): Promise<Resultat<{ lancees: number; demandeIds: number[]; erreurs: string[] }>> {
+async function lancerFichesApresCreation(projectId: number, options: { tous?: boolean } = {}): Promise<Resultat<{ lancees: number; demandeIds: number[]; erreurs: string[] }>> {
   const c = await lireCreation(projectId);
   if (c?.statut === "en_cours") return ERR("La préparation est encore en cours : les fiches s'écrivent une fois le scénario relu.");
   const lus = await db.select({ id: plans.id, uuid: plans.uuid, statut: plans.statut }).from(plans).where(eq(plans.projectId, projectId));

@@ -15,7 +15,7 @@ export const CONSIGNE_CONTINUITE_MUSIQUE_PRESENTE =
   "It is already playing at the first frame and still playing at the last frame, with no fade-in, no fade-out and no pause. It is clearly present in the mix, above the ambience, under the dialogue.";
 
 /** A section that says « no music ». */
-export const estSansMusique = (texte: unknown): boolean => typeof texte === "string" && /^\s*(?:n\/?a|none|no music)\.?\s*$/i.test(texte);
+const estSansMusique = (texte: unknown): boolean => typeof texte === "string" && /^\s*(?:n\/?a|none|no music)\.?\s*$/i.test(texte);
 
 /** Phrases about the score starting or stopping, which the brief's description must not carry (the code decides). */
 const DEBUT_OU_FIN = /[^.]*\b(?:enters?|starts?|begins?|drops? out|fades?(?: in| out)?|stops?|ends?|cuts? out|silence|unscored)\b[^.]*\.?/gi;

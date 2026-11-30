@@ -4,7 +4,6 @@
 /** Which card sent the message. */
 export const VIAS = ["sequence", "questions", "choix", "autres", "suite", "arret", "synopsis"] as const;
 export type ViaMessage = (typeof VIAS)[number];
-export const estVia = (v: unknown): v is ViaMessage => (VIAS as readonly unknown[]).includes(v);
 
 /** The discreet line shown instead of the bubble. */
 export function traceMessage(via: ViaMessage, contenu: string): string {

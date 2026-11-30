@@ -8,7 +8,7 @@ import { SECTIONS_BRIEF } from "./types";
  * (`verrousDeConception`), the card's « Prendre le nouveau » does, in the design itself, so the steps ribbon follows. Pure. */
 
 export type ChoixChangement = "garder" | "nouveau" | "melange";
-export const CHOIX_CHANGEMENT: readonly ChoixChangement[] = ["garder", "nouveau", "melange"];
+const CHOIX_CHANGEMENT: readonly ChoixChangement[] = ["garder", "nouveau", "melange"];
 
 export type PointChangement = {
   cle: string;
@@ -35,7 +35,7 @@ export type CarteChangement = {
 };
 
 /** The frame sections the card can change. The style is not one of them: it is changed from the Brief (its long image prompt comes with it). */
-export const CADRE_MODIFIABLE = ["dureeEpisodeSecondes", "langueDialogues"] as const;
+const CADRE_MODIFIABLE = ["dureeEpisodeSecondes", "langueDialogues"] as const;
 
 const LANGUES_EN_FRANCAIS: Record<string, string> = {
   francais: "Français",

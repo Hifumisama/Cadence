@@ -11,7 +11,7 @@ export const SCHEMA_BRIEF = schemaBrief as unknown as Record<string, unknown>;
 /** The sections that carry a choice made in the design (language, duration): changing them would mean redoing the project, so they
  * are no longer edited by hand once the design is done (see `modifierChampBrief`). The genre too, but only for projects that chose it in
  * the form (before 2026-11-18): since then it is decided in the interview, like the rest of the story. */
-export const SECTIONS_FIGEES_PAR_LA_CONCEPTION: readonly string[] = ["langueDialogues", "dureeEpisodeSecondes"];
+const SECTIONS_FIGEES_PAR_LA_CONCEPTION: readonly string[] = ["langueDialogues", "dureeEpisodeSecondes"];
 
 /** The sections frozen by a design: `SECTIONS_FIGEES_PAR_LA_CONCEPTION`, plus the genre when the form chose it. Pure. */
 export function sectionsFigees(conception: { genres: readonly string[] } | null): readonly string[] {

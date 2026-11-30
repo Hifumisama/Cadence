@@ -52,7 +52,7 @@ export function messageValiderSequence(tempsFort: number | null): string {
 }
 
 /** The mark the strong moment carries in the sheet's `moments` (then the brief, the treatment, the scenes: scenario-scene keeps it in ONE fast plan). */
-export const MARQUE_TEMPS_FORT = " (temps fort)";
+const MARQUE_TEMPS_FORT = " (temps fort)";
 const MARQUE_RE = /\s*\(temps fort\)\s*$/i;
 export const sansMarqueTempsFort = (m: string): string => m.replace(MARQUE_RE, "");
 export const estTempsFort = (m: string): boolean => MARQUE_RE.test(m);
