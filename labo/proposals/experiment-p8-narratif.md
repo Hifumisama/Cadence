@@ -36,7 +36,13 @@ Essai `labo/runs/2026-11-30-11-24-54-dramaturgie-p8-dramaturgie`, 24 appels.
 | sans réflexion | 0 | 0 | 0 | 16 s | 1 400 |
 | avec réflexion | 0 | 0 | 0 | 51 s | 4 400 |
 
-Les deux réglages sont conformes du premier coup. Il y a un seul signal, une durée, sans réflexion. La qualité des structures reste à juger, voir la suite.
+Les deux réglages sont conformes du premier coup. Il y a un seul signal, une durée, sans réflexion.
+
+**Qualité (lecture de Claude, à la demande de l'auteur, sans duel) : pas d'écart net entre les deux réglages.**
+- **Fidélité.** Les deux respectent les scénarios fournis : mêmes événements, répliques reprises, peu d'inventions, et chacune déclarée. Avec réflexion, l'outil scinde parfois une scène de l'auteur (La Dernière Livraison) et le dit.
+- **Granularité.** Sans réflexion, l'outil découpe parfois très fin : 264 donne 13 scènes de 10 s, contre 6 de 20 s avec réflexion. C'est utile pour la réalisation, mais ce n'est plus vraiment de la dramaturgie.
+- **Arcs.** Sur le pitch du dragon, la version sans réflexion est plus dramatique (le dragon menaçant se révèle blessé). Avec réflexion, l'arc est plus plat. Sur Le Marché des Ombres, la version avec réflexion est plus complète : 6 révélations, et l'ombre devient un personnage.
+- **Défaut commun aux deux réglages : les « faits à révéler » sont souvent banals.** Exemples : « la petite fille a une gourde », « l'île est colorée », « la fresque va être peinte ». Ce sont des faits du décor, et non des informations retenues au spectateur puis livrées. Le défaut est prouvé dans les deux réglages, il appelle donc une correction de consigne : un fait à révéler est une information que le spectateur ignore et dont la découverte change sa lecture. On corrigera au prochain essai de la dramaturgie, par une seule règle, conformément au protocole.
 
 ### Évaluation narrative
 
@@ -66,7 +72,7 @@ Sans réflexion, le renvoi ne les a pas corrigées. Avec réflexion, les 3 renvo
 
 | Mission | Réglage retenu | Raison |
 |---|---|---|
-| dramaturgie | **à trancher par toi** : sans réflexion par défaut (3 fois plus rapide, conforme) | les contrôles ne disent rien de la qualité ; un duel court sur structures (`mission-duels`) tranchera si tu le souhaites |
+| dramaturgie | **sans réflexion** | aussi conforme et de qualité équivalente à la lecture, 3 fois plus rapide ; duel écarté par l'auteur, qui s'en remet à la lecture de Claude |
 | évaluation narrative | **avec réflexion** | sans réflexion, elle laisse passer 6 scénarios sur 10 sans rien relever ; avec réflexion, toutes les citations finissent exactes |
 
 **Contrat provisoire de l'évaluation narrative :**
@@ -78,5 +84,5 @@ Pour un avis stable, il faudra soit agréger 2 lectures, soit faire relire par l
 
 ## Suite
 
-- Option : un duel des dramaturgies sans ou avec réflexion, en structures courtes d'une dizaine de lignes.
+- Corriger la consigne des faits à révéler, puis relancer la dramaturgie une fois, sans réflexion.
 - P4, l'écriture de scène, réutilisera l'évaluation narrative comme relecteur.
