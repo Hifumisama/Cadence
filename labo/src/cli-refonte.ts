@@ -41,7 +41,10 @@ Refonte (phase 1) :
                                               P2 : jeu du traducteur, bras A (clips de référence) et B (clips planifiés)
   p2-rendus <essai de traduction> --from <essai de découpage> --plans <jeu> [--arm sans] [--rep 1]
                                               P2 : clips à rendre (images, seeds partagées par rang)
-  p2-duels <dossier de rendu> [--port 4751]   P2 : clips de chaque bras mis bout à bout par scène, duel à l'aveugle`;
+  p2-duels <dossier de rendu> [--port 4751]   P2 : clips de chaque bras mis bout à bout par scène, duel à l'aveugle
+  p4-chaine <essai de dramaturgie P8> [--arms sans,avec] [--only 264,cabine-7] [--launch]
+                                              P4 : écriture scène par scène, états consolidés par le code d'une scène à l'autre
+  p4-evaluation <chaine.json>                 P4 : jeu du relecteur narratif, textes A et B à l'aveugle (clé à part)`;
 
 /** The arms a command line can ask for. A mission experiment that needs more writes its own arms in its file. */
 const PRESETS: Record<string, Omit<Arm, "id">> = {
@@ -167,6 +170,28 @@ export async function refonteCommand(command: string, target: string, values: Re
     const clips = buildP2Renders(resolve(target), json<PlansDataset>(datasetPath(plansName)), resolve(from), str("arm") ?? "sans", Number(str("rep") ?? 1), media);
     write(join(resolve(target), "clips.json"), JSON.stringify(clips, null, 1));
     console.log(`${clips.length} clip(s) : ${clips.map((c) => c.id).join(", ")}`);
+  } else if (command === "p4-chaine") {
+    // `target` is the P8 dramaturgy run whose `sans` r1 gives the corpus films.
+    const { filmsP4, runP4Chain } = await import("./p4");
+    const only = str("only")?.split(",");
+    const films = filmsP4(resolve(target)).filter((f) => !only || only.includes(f.id));
+    const arms = (str("arms") ?? "sans,avec").split(",").map((id) => ({ id, ...PRESETS[id]!, temperature: 0.7 }));
+    const calls = films.reduce((n, f) => n + f.scenes.length, 0) * arms.length;
+    console.log(`P4 : ${films.map((f) => `${f.id} (${f.scenes.length} scènes${f.current ? ", bras A existant" : ""})`).join(", ")} ; ${arms.length} bras ; ${calls} appels (hors renvois)`);
+    if (values.launch !== true) {
+      console.log("Rien n'a été appelé. Ajoute --launch pour lancer (consomme le GPU de la machine LLM).");
+      return true;
+    }
+    const chains = await runP4Chain(films, arms, (line) => console.log(line));
+    const out = join(LAB_ROOT, "runs", `p4-chaine-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`);
+    write(out, JSON.stringify({ dramaturgie: resolve(target), films: films.map((f) => f.id), chains }, null, 1));
+  } else if (command === "p4-evaluation") {
+    const { filmsP4, buildP4Evaluation } = await import("./p4");
+    const chain = json<{ dramaturgie: string; films: string[]; chains: Record<string, string[]> }>(target);
+    const films = filmsP4(chain.dramaturgie).filter((f) => chain.films.includes(f.id));
+    const { dataset, key } = buildP4Evaluation(films, chain.chains, gitState().commit);
+    console.log(`Jeu : ${writeMissionDataset(dataset)} (${dataset.cases.length} textes)`);
+    write(resolve(target).replace(/\.json$/, ".cle.json"), JSON.stringify(key, null, 1));
   } else if (command === "p2-duels") {
     // `target` is the render folder of P2: each arm's clips of a scene end to end, then the blind duel served.
     const { writeSceneDuels } = await import("./p2");

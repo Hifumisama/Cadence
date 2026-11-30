@@ -1,0 +1,63 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["temps", "nouveauxObjets", "etatSortie", "resume", "alertes"],
+  "properties": {
+    "temps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titre", "lieu", "participants", "prose", "repliques", "changementsEtat", "revele", "dureeSecondes"],
+        "properties": {
+          "titre": { "type": "string" },
+          "lieu": { "type": "string" },
+          "participants": { "type": "array", "items": { "type": "string" } },
+          "prose": { "type": "string" },
+          "repliques": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["locuteur", "texte", "langue", "mode"],
+              "properties": {
+                "locuteur": { "type": "string" },
+                "texte": { "type": "string" },
+                "langue": { "type": "string" },
+                "mode": { "type": "string", "enum": ["ecran", "voix_off", "interieure"] }
+              }
+            }
+          },
+          "changementsEtat": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entite", "attribut", "valeur"],
+              "properties": {
+                "entite": { "type": "string" },
+                "attribut": { "type": "string", "enum": ["tenu_par", "lieu", "tenue", "blessure", "etat"] },
+                "valeur": { "type": "string" }
+              }
+            }
+          },
+          "revele": { "type": "array", "items": { "type": "string" } },
+          "dureeSecondes": { "type": "number" }
+        }
+      }
+    },
+    "nouveauxObjets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom", "description"],
+        "properties": { "nom": { "type": "string" }, "description": { "type": "string" } }
+      }
+    },
+    "etatSortie": { "type": "string" },
+    "resume": { "type": "string" },
+    "alertes": { "type": "array", "items": { "type": "string" } }
+  }
+}

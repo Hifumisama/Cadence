@@ -4,3 +4,4 @@
 import "./h3-traducteur";
 import "./narratif";
 import "./decoupage";
+import "./ecriture";
