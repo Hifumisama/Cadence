@@ -18,6 +18,14 @@ test("dramaturgie : une révélation doit viser une scène qui existe, les titre
   assert.match(r.signals[0]!, /60 s pour 120 s/);
 });
 
+test("dramaturgie : avec un scénario fourni, une structure très courte a perdu une partie du texte et bloque", () => {
+  const structure = (seconds: number) => ({ sequences: [{ titre: "S", fonction: "f", scenes: [scene("La rencontre", seconds)] }], faitsAReveler: [] });
+  const provided = { cadre: { dureeSecondes: 90, langue: "French" }, vision: { documentsAuteur: ["SCÈNE 1 …"] } };
+  assert.match(checkDramaturgie(structure(35), provided).blocking[0]!, /scenario-couvert/);
+  assert.deepEqual(checkDramaturgie(structure(70), provided).blocking, []);
+  assert.deepEqual(checkDramaturgie(structure(35), { ...provided, vision: { pitch: "p" } }).blocking, [], "sans scénario, la durée reste un signal");
+});
+
 test("évaluation : une citation doit exister mot pour mot (aux espaces et guillemets près)", () => {
   const input = { scenario: [{ scene: "1", texte: "Léna martèle le bouton d'appel.\nMARC : « On attend. Assieds-toi. »" }] };
   assert.deepEqual(checkEvaluation({ constats: [{ citation: "MARC : \"On attend.  Assieds-toi.\"" }], pointsForts: [{ citation: "martèle le bouton d’appel" }] }, input).blocking, []);

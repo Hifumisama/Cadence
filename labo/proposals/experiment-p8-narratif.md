@@ -110,7 +110,18 @@ Les vraies révélations restent. **Lecture de Claude** : la correction fait ce 
 
 L'écart entre les deux consignes ne se distingue pas du hasard à cette taille. Les 4 pertes déclenchent toutes le signal `duree`, qui ne bloque pas. Piste de correction : rendre ce cas bloquant quand l'auteur a fourni un scénario.
 
+## Scène perdue : la règle `scenario-couvert`
+
+**Correction** (code) : quand l'auteur a fourni un scénario et que la structure dure moins de 60 % de la durée demandée, le cas devient bloquant et part en renvoi. Source : les 4 pertes ci-dessus, toutes à 30-35 s pour 90 s.
+
+**Rejeu sans appel** sur les 40 réponses de la nuit : la règle bloque exactement les 4 pertes, et rien d'autre.
+
+**Question avant de lancer** : le renvoi fait-il revenir la scène perdue ? Essai : Le Marché des Ombres, 20 répétitions, sans réflexion, température 0,7.
+
+**Résultat** (`labo/runs/2026-12-01-00-39-10-dramaturgie-p8-dramaturgie`, 20 appels) : 2 premières réponses ont perdu la scène 2, toutes deux bloquées. Le renvoi en récupère **1 sur 2** (35 s → 90 s) ; l'autre reste à 35 s avec son bloquant : **échec visible** au lieu d'une perte silencieuse. Sur les trois essais de la nuit, la première réponse perd la scène 6 fois sur 50.
+
+Un renvoi ne suffit donc pas toujours. La piste de fond reste le découpage du scénario en ancres par le code (ADR 0002).
+
 ## Suite
 
 - P4, l'écriture de scène, réutilisera l'évaluation narrative comme relecteur.
-- Scène perdue : à corriger (voir ci-dessus).

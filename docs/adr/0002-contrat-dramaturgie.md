@@ -28,16 +28,19 @@ Mission prototypée dans P8 (`labo/proposals/dramaturgie/`, `labo/src/missions/n
 | structure non vide | contrat | bloquant | — |
 | un fait à révéler est caché, et sa découverte change la lecture | consigne | — | P8 : faits de décor dans les deux réglages ; corrigé et vérifié le 2026-11-30 |
 | durée totale à ±20 % | pratique | signal | estimation à ce stade |
+| scénario fourni : durée au moins égale à 60 % de la demande | contrat | bloquant | scène du scénario perdue (nuit du 30/11) |
 
 ## À trancher
 
-**La scène perdue.** Avec un scénario fourni, la structure s'arrête parfois après la première scène (4 appels sur 30, ancienne et nouvelle consigne). Options :
+**La scène perdue.** Avec un scénario fourni, la structure s'arrête parfois après la première scène (première réponse : 6 appels sur 50, ancienne et nouvelle consigne). Options :
 
-1. rendre `duree` bloquant quand `documentsAuteur` contient un scénario et que la durée tombe sous 60 % (les 4 cas y sont) ;
+1. rendre `duree` bloquant quand `documentsAuteur` contient un scénario et que la durée tombe sous 60 % ;
 2. un contrôle de couverture : chaque réplique de l'auteur se retrouve dans les événements (certain, mais la mission n'est pas tenue aujourd'hui de les citer) ;
 3. découper le scénario en ancres par le code et exiger que chaque ancre soit couverte (doc 02 §7, scénario 1).
 
-**Recommandation** : 3 dans le noyau, parce qu'elle sert aussi la fidélité et les ancres de position ; 1 en attendant.
+**Appliqué au labo la même nuit** : 1 (`scenario-couvert`). Il bloque les 4 pertes rejouées et rien d'autre ; sur 20 appels neufs, le renvoi récupère 1 perte sur 2, l'autre échoue visiblement.
+
+**Recommandation** : 3 dans le noyau, parce qu'elle sert aussi la fidélité et les ancres de position ; garder 1 en attendant.
 
 ## Pas décidé ici
 

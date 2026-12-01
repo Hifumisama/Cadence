@@ -1,6 +1,7 @@
 /** P8 (refonte des fondations): the narrative axis. Two missions, each with the checks the code can be sure of:
  * - `dramaturgie`: a revelation must name a scene that exists (blocking, contract), scene titles are unique (blocking: a revelation must be
- *   able to point at one), the duration is only a signal (an estimate at this stage);
+ *   able to point at one), the duration is only a signal (an estimate at this stage), except when the author provided a screenplay and the
+ *   structure falls far short of it (blocking: part of the screenplay is lost);
  * - `evaluation-narrative`: every quotation must exist, word for word, in the screenplay it reviews (blocking: a finding that cannot be
  *   quoted is not a finding). Judgement (is the finding right?) is the readers' and the author's, never the code's. */
 
@@ -24,6 +25,10 @@ const norm = (s: string) =>
     .trim()
     .toLowerCase();
 
+/** With a screenplay provided, a structure under this share of the requested duration has lost part of it. Source: Le Marché des Ombres,
+ * night of 2026-11-30: scene 2 dropped in 4 calls out of 30, all 4 at 30 to 35 s for 90 s; the 26 others kept it. */
+const SCREENPLAY_FLOOR = 0.6;
+
 export function checkDramaturgie(output: unknown, input: unknown): { blocking: string[]; signals: string[] } {
   const o = output as DramaturgieOutput;
   const i = input as DramaturgieInput;
@@ -37,6 +42,9 @@ export function checkDramaturgie(output: unknown, input: unknown): { blocking: s
   const total = scenes.reduce((s, x) => s + (Number(x.dureeSecondes) || 0), 0);
   if (Math.abs(total - i.cadre.dureeSecondes) > i.cadre.dureeSecondes * 0.2) signals.push(`duree : ${total} s pour ${i.cadre.dureeSecondes} s demandées`);
   if (scenes.length === 0) blocking.push("structure-vide : aucune scène");
+  const provided = Array.isArray(i.vision.documentsAuteur) && i.vision.documentsAuteur.length > 0;
+  if (provided && total < i.cadre.dureeSecondes * SCREENPLAY_FLOOR)
+    blocking.push(`scenario-couvert : la structure ne dure que ${total} s pour ${i.cadre.dureeSecondes} s ; vérifie que chaque scène et chaque événement du texte de l'auteur y figurent`);
   return { blocking, signals };
 }
 
