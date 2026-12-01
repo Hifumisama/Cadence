@@ -6,11 +6,11 @@ Session autonome, selon la charte de la [passation 11](11-reprise-refonte.md).
 
 ## 1. Résumé
 
-1. **Le duel final est prêt** : 27 clips rendus sans échec, deux pages montées, aucune réponse enregistrée.
-2. **Faits à révéler** : corrigés et vérifiés.
+1. **Le duel final est prêt** : 27 clips rendus sans échec, deux pages montées, aucune réponse enregistrée. **C'est ce qui t'attend.**
+2. **Faits à révéler** : corrigés et vérifiés. Trois autres défauts prouvés corrigés au labo.
 3. **Bilan de phase 1** et **ADR 0002 à 0008** : en brouillon, statut « proposé ».
 4. Les médias de 264, absents de cette machine, ont été retrouvés sur le serveur ComfyUI.
-5. Rien sur `main`, ni prod, ni base, aucun code de la phase 3.
+5. Tout est poussé sur `refonte`. Rien sur `main`, ni prod, ni base, aucun code de la phase 3.
 
 ```
 Phase 0  Sécurité de main      ██████████  fait
@@ -65,6 +65,8 @@ npx tsx labo/src/cli.ts video-duels-score "D:/Projets Vidéos/Cadence/labo/runs/
 
 Je n'ai **pas regardé** les vidéos du duel : contrôle technique seulement (pistes, durées, ni image noire ni silence), et la page servie une fois puis arrêtée. Si le port 4751 est pris, un ancien `node` est à arrêter.
 
+Les vidéos et les pages sont **sur cette machine seulement** (`labo/runs/` et `labo/datasets/` sont ignorés par git) : à copier si tu changes de PC avant de voter.
+
 ---
 
 ## 4. Détail par étape
@@ -103,9 +105,24 @@ Je n'ai **pas regardé** les vidéos du duel : contrôle technique seulement (pi
 - Aucun schéma de données, aucune migration, aucun code de la phase 3.
 - `BACKLOG.md` : ligne « En cours » mise à jour.
 
-### Étape 5 — Corrections prouvées
+### Étape 5 — Corrections prouvées (fait)
 
-En cours.
+Appliquées **après** les rendus : le duel n'en dépend pas.
+
+| Défaut | Correction | Vérification | Résultat |
+|---|---|---|---|
+| écriture : les 3 renvois de la nuit portaient sur un sac | 2 corrections mécaniques et 1 consigne sur `tenu_par` | rejeu sans appel, puis 9 appels | renvois sur un sac 3 → 0 ; faux signaux de continuité 2 → 0 |
+| écriture : un temps de 0 s passait | contrôle bloquant `duree-d-un-temps` | rejeu, puis les mêmes 9 appels | bloqué ; **le renvoi ne l'a pas corrigé**. Consigne renforcée ensuite, **non vérifiée** |
+| dramaturgie : une scène du scénario disparaît | contrôle bloquant `scenario-couvert` | rejeu des 40 réponses, puis 20 appels | bloque les 4 pertes et rien d'autre ; le renvoi récupère **1 sur 2**, l'autre échoue visiblement |
+
+Détail dans les fiches [P4](../proposals/experiment-p4-ecriture.md) et [P8](../proposals/experiment-p8-narratif.md).
+
+**Non corrigés, parce qu'ils demandent un choix de forme** : les trois « à trancher » des ADR 0005 et 0008 et le plafond de références non vérifié par la planification (ADR 0007), vu à la lecture du code et jamais en défaut.
+
+### Ce qui a échoué
+
+- Le premier lancement du labo (copie de dossier) : aucun appel parti, corrigé.
+- Aucun rendu, aucun appel au modèle en échec ensuite. Aucun arrêt pour mémoire basse.
 
 ## 5. Décidé par défaut
 
@@ -115,10 +132,14 @@ En cours.
 - Duel : bras A re-rendu sur le pipeline actuel, en plus des rendus d'origine prévus par la passation (décision 1).
 - Vision de réalisation : forme décrite dans la fiche, un appel avec réflexion.
 - Identités de la scène 3 réécrites en français depuis les fiches de `main` (`labo/datasets/p3p5-identites.json`, ignoré par git).
+- Seuil de la scène perdue : 60 % de la durée demandée (option 1 de l'ADR 0002).
+- Écriture : un objet « tenu par » un objet est ignoré, un personnage « tenu par » un objet est inversé, sans renvoi.
 
 ## 6. Temps GPU et LLM
 
-| Poste | Quantité | Temps |
+| Poste | Quantité | Temps de calcul |
 |---|---|---|
-| LLM, jusqu'à 1 h 37 | 68 appels, 72 réponses | 23 min |
+| LLM | 97 appels, 104 réponses | 30 min |
 | Rendus vidéo | 27 clips | 74 min |
+
+Session de 23 h 38 à environ 1 h 50. La file ComfyUI était vide avant chaque séance, et l'est à la fin ; aucun serveur de duel ne tourne.

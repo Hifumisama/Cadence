@@ -1,0 +1,29 @@
+subject_definitions:
+<Subject 1> The Master: a woman in her fifties with a lean athletic build, sharp cheekbones, calm amber eyes, dark hair streaked with silver in a low bun, olive skin, charcoal close-fitting training wrap and short trousers, thin wrist wraps, and bare feet; source: direction.visual_identity, screenplay, and direction.clips C04.
+<Subject 2> The Student: a woman of twenty-five with a compact athletic build, expressive brown eyes, auburn hair in a loose high ponytail, wheat-tan skin, ochre-red sleeveless training top, dark short trousers, thin wrist wraps, and bare feet; source: direction.visual_identity, screenplay, and direction.clips C04.
+<Subject 3> The Courtyard: a sunlit Greek-Roman interior courtyard with pale limestone paving, Doric columns, stone benches, a central bare stone arena, dust motes, warm late-afternoon sun from the upper left, long stone shadows, and a rich sand gold, terracotta, umber, charcoal, and crimson palette; source: direction.visual_identity, screenplay, and direction.clips C04.
+<Picture 1> Planned storyboard anchor only: a 3-by-1 horizontal storyboard sheet intended for this production clip; panel 1 maps to [Shot 1] 0.0-4.0 seconds, panel 2 maps to [Shot 2] 4.0-7.0 seconds, and panel 3 maps to [Shot 3] 7.0-10.0 seconds; it is a composition anchor, not a first frame, and no actual image is asserted as seen.
+
+summary:
+[reference generation] C04 is the 10-second turning-point beat in the bare-handed lesson duel: the student, off balance in the open sun after the previous correction, freezes mid-step, lets panic leave her body, lowers her hips and shoulders, and resets into a controlled low stance; the master steps back with open hands and a settled stance, not in defeat but as an invitation, shifting the rhythm from panic to control. The clip preserves the screenplay’s emotional climax as a choice rather than a strike, uses the planned storyboard anchor for composition only, and contains no dialogue.
+
+retention_analysis:
+<Subject 1> fully_preserved as the calm master anchor in the final two-shot, maintaining stance, costume, and non-retaliating invitation.
+<Subject 2> fully_preserved as the student anchor, carrying over the off-balance state from the previous beat and completing her reset.
+<Subject 3> fully_preserved as the continuous sunlit courtyard environment, preserving the stone arena, columns, dust, and warm light.
+<Picture 1> weak_reference as a planned shot-planning anchor only; its panels guide composition and continuity without supplying a first frame.
+
+detailed_description:
+High-end Arcane-inspired animated cinematic style: stylized semi-realistic characters with painted textures, expressive silhouettes, rich warm palette, strong late-afternoon sun from the upper left, long stone shadows, dust motes, and chiaroscuro contrast in a 16:9 frame.
+
+[Shot 1] At 00:00.000, a medium shot frames <Subject 2> in the central bare stone arena, inherited off balance from the previous beat, one foot advanced on pale limestone paving, knees bent, hips beginning to lower, arms half raised, thin wrist-wrapped hands trembling for one beat before starting to drop. Her auburn loose high ponytail, ochre-red sleeveless training top, dark short trousers, bare feet, wheat-tan skin, and expressive brown eyes remain readable, with wide suspended breath and unresolved panic in her face. Doric columns, stone benches, dust motes, warm upper-left sun, and long shadows frame the shot; the camera begins a gentle push toward her. <Picture 1> panel 1 serves only as the composition anchor for this freeze. Synchronized sound is near-silence after the prior impact: a single clear inhalation, faint warm courtyard ambience, and a soft low pulse.
+
+[Shot 2] At 00:04.000, the cut tightens into a close medium shot on <Subject 2> as she lowers her hips, slows her shoulders, and resets into a controlled low stance, hands lowering and opening. Panic visibly leaves her face, her breathing steadies, and her compact athletic body becomes disciplined rather than rushed; her auburn ponytail, ochre-red top, dark short trousers, thin wrist wraps, and bare feet stay consistent. The warm sunlit stone arena and dust motes continue to frame her, while the camera settles with minimal movement, preserving the emotional climax as a choice. Sound remains sparse: soft stone settling under her feet, a subtle heartbeat-like low pulse, and the quiet warm air of the courtyard.
+
+[Shot 3] At 00:07.000, the shot pulls back into a two-shot in the central bare stone arena, restoring the spatial relationship between the women. <Subject 1> stands in the warm sunlight with open hands and a settled stance, stepping back as an invitation rather than defeat; her lean athletic build, sharp cheekbones, calm amber eyes, silver-streaked dark low bun, olive skin, charcoal close-fitting training wrap and short trousers, thin wrist wraps, and bare feet are clear. <Subject 2> remains in a controlled low stance, hips lowered, shoulders slowed, hands open, panic cleared. The camera eases back, maintaining columns, stone benches, dust, and long shadows in the background, ending with the rhythm shifted from panic to control. The music tapers to near silence, leaving slow breath, faint stone ambience, and a final subtle low pulse as the beat closes.
+
+overall_soundscape:
+Quiet warm courtyard ambience, faint air movement, minimal dust and stone contact, slow breath, one clear inhalation, soft foot settling on limestone, and no shouts, impacts, or dialogue.
+
+non_diegetic_music:
+Sparse low strings with a slow heartbeat-like pulse, near-silence dynamics, tapering through the reset and ending in clean quiet after the final stance.

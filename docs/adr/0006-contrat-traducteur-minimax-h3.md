@@ -2,7 +2,7 @@
 
 Statut : **proposé** (2026-11-30, brouillon de la nuit autonome).
 
-**Contredirait l'[ADR 0001](0001-open-h3-ir-garde-style-retire.md)** (« Open H3 IR reste le compilateur ») s'il est accepté avec le retrait d'Open H3 IR. Cette partie **dépend du duel final** ; l'ADR 0001 reste en vigueur tant que tu n'as pas tranché.
+**Contredirait l'[ADR 0001](0001-open-h3-ir-garde-style-retire.md)** (« Open H3 IR reste le compilateur ») s'il est accepté avec le retrait d'Open H3 IR. Cette partie dépendait du duel final : le 2026-12-01, la chaîne Cadence **n'a pas atteint la parité** ([fiche](../../labo/proposals/experiment-p3p5-final.md)). **L'ADR 0001 reste en vigueur.**
 
 Pourquoi le rouvrir : le banc de 0001 opposait Open H3 IR à un LLM seul qui décidait aussi la mise en scène, sans règle ni contrôle. Ici, la réalisation est décidée en amont et le traducteur est tenu par des contrôles.
 

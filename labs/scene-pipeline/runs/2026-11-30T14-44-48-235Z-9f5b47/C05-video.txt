@@ -1,0 +1,24 @@
+subject_definitions:
+<Subject 1>: YOUNG WOMAN, 25, athletic compact build, warm olive skin, dark chestnut hair in a short braided crop, sharp bright eyes, light indigo short tunic, sand-colored fitted leggings, leather bracers, soft-soled training shoes; source: direction visual_identity and selected_clip C05 storyboard.
+<Subject 2>: OLDER WOMAN, early 50s, tall lean weathered build, bronze-tanned skin, silver-streaked dark hair pulled back in a low practical knot, calm lined face, steady eyes, ochre sleeveless training tunic, white wrap, bronze bracers, simple shoes; source: direction visual_identity and selected_clip C05 storyboard.
+<Picture 1>: planned storyboard composition anchor, 3 rows by 1 column, not the first frame; panel 1 maps to [Shot 1], panel 2 maps to [Shot 2], panel 3 maps to [Shot 3].
+
+summary:
+[reference generation] Production clip C05 is a 10-second animated sequence in which discipline replaces force: <Subject 1> lowers her stance and shortens her attacks, <Subject 2> rewards the change with a parry, a controlled step, and a redirection into an upright stopped position, and the clip ends on focused calm. <Picture 1> is a planned storyboard anchor only and supplies the panel-to-shot mapping; no dialogue occurs in this clip.
+
+retention_analysis:
+<Subject 1>: fully_preserved; character design, lowered balanced stance, reduced aggression, and left-hand drop are preserved from C05 plan.
+<Subject 2>: fully_preserved; character design, controlled centered presence, and elbow-guiding redirection are preserved from C05 plan.
+<Picture 1>: weak_reference; planned storyboard anchor used for composition and shot mapping, not the first frame.
+
+detailed_description:
+High-end Arcane-inspired painted animation, semi-realistic expressive figures, warm late-afternoon sunlight, pale limestone courtyard, long shadows, shallow focus, and clean readable silhouettes.
+[Shot 1] At 00:00.000, a medium eye-level two-shot frames <Subject 1> on screen left and <Subject 2> center-right, upper bodies visible against pale limestone paving, fluted columns, and a white-ochre wall. <Subject 1> is in a lowered, balanced stance with feet planted, left hand dropped low, right forearm raised lightly near her chest, expression calm and focused, gaze directed toward <Subject 2>. <Subject 2> stands centered with weight balanced, hands low and relaxed, steady gaze on <Subject 1>. The camera holds stable, with only a subtle grounded settle, while warm low-angle sun from screen left casts long shadows and faint dust motes drift in the light. Synchronized sound includes soft heat ambience, faint stone taps as <Subject 1> settles, light fabric movement, calm breath, and a sparse clean low pulse. <Picture 1> panel 1 anchors this composition and pose.
+[Shot 2] At 00:04.000, an elegant side shot frames both fighters from mid-thigh up, <Subject 1> on screen left and <Subject 2> on screen right. <Subject 1> begins with shorter, calmer footwork that mirrors <Subject 2>'s economy; her attacks are brief and non-aggressive. <Subject 2> rewards the change with a precise parry, a controlled step, and a redirection; her left braced hand lightly contacts <Subject 1>'s left elbow, guiding her into an upright, balanced stopped position. <Subject 1> stands centered with left arm lowered, right hand neutral, feet stable, gaze softening toward <Subject 2>. <Subject 2> remains poised, weight grounded, expression controlled. The camera moves on a graceful lateral arc, keeping shallow focus on the contact and the settling body language. Synchronized sound includes a controlled tap, soft fabric shift, calm breath, minimal percussion, and a warm string pad, with no throw and no injury. <Picture 1> panel 2 anchors this medium side composition and the elbow-guiding pose.
+[Shot 3] At 00:08.000, a close-up centers <Subject 1>'s face and shoulders with shallow focus, <Subject 2> off-screen. <Subject 1> is upright and balanced, chin slightly lowered, breath visible, lips closed, fierce heat cooled into focused attention, gaze directed forward and slightly down. The background is blurred warm sunlit limestone paving and wall, with soft golden light and faint dust motes. The camera uses a gentle focus close, reinforcing the cooled discipline. Synchronized sound is a soft breath, ambient heat, light fabric, and a final clean pulse. <Picture 1> panel 3 anchors this close reaction and the resolved calm state.
+
+overall_soundscape:
+Steady late-afternoon courtyard ambience: warm air, faint stone footfalls and settling taps, light fabric rustle, controlled training movements, calm breathing, and subtle dust-particle quiet; no heavy impacts, no blood, no injury.
+
+non_diegetic_music:
+A simplified audience score built from a sparse low percussion pulse and a warm sustained string pad; slow to moderate pulse, soft dynamics, clean resolved accent as the stance settles, supporting the shift from force to discipline without dialogue.

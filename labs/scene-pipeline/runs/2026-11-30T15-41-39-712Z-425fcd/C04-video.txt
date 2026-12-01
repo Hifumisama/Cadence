@@ -1,0 +1,29 @@
+subject_definitions:
+<Subject 1> = Lila, 25, compact athletic, fair skin, black hair bound in a high knot, bright green eyes, fitted crimson cropped top, wrapped ochre training skirt, tan belt, barefoot; source: selected directing plan C04, visual_identity, and local <Picture 1> row 2 column 1; stable vocal label (S1) in this clip.
+<Subject 2> = Eleni, 50, tall lean athletic, olive-tanned skin, grey-streaked dark hair in a tight low bun, calm brown eyes, relaxed shoulders, cropped charcoal-gray sleeveless top, high-cut umber training wrap, narrow black belt, barefoot; source: selected directing plan C04, visual_identity, and local <Picture 1> row 2 column 1.
+<Picture 1> = planned storyboard sheet B02, 2x1 square panels, composition anchor only, not the first frame; local panel row 2 column 1 at 38 maps to [Shot 3] and [Shot 4], showing Eleni bowed from the waist on screen right with one open hand raised and Lila upright on screen left; row 1 column 1 at 26.5 maps to no C04 shot and is used only for identity, style, and continuity context.
+
+summary:
+[reference generation] This 10-second C04 prompt resolves the final point of the courtyard lesson, using the planned local <Picture 1> row 2 column 1 panel as the composition anchor for the final bow and concluding two-shot. The other B02 panel supplies appearance and context only, and no events from C03 are imported.
+
+retention_analysis:
+<Subject 1> (Lila): fully_preserved; upright, breathless, alert final appearance and French line are preserved from the C04 plan and local panel.
+<Subject 2> (Eleni): fully_preserved; conceding open hand, respectful waist bow, calm composed appearance, and final screen-right position are preserved from the C04 plan and local panel.
+<Picture 1>: partially_preserved; the local row 2 column 1 panel anchors the final bow composition, while row 1 column 1 remains contextual only.
+
+detailed_description:
+Painted Arcane-inspired semi-realistic animation with rich warm gold, umber, ochre, and crimson tones, expressive silhouettes, hard chiaroscuro sunlight, and painted textures.
+
+[Shot 1] A medium shot frames <Subject 2> (Eleni) on screen right of center, facing <Subject 1> (Lila) on screen left; warm limestone paving, diagonal column shadows, and fine dust motes settle under hard sunlight from the upper right. The 180-degree axis is preserved, with both fighters separated after the prior acknowledged strike. Eleni’s shoulders stay relaxed, her charcoal top, umber wrap, and black belt unchanged; she raises one open hand toward Lila, conceding a controlled point, while her bare feet remain planted. Lila’s crimson top and ochre skirt are visible at the left edge, her stance composed. A low restrained string tone enters with faint distant courtyard air, a small percussive tick, and Eleni’s controlled breath.
+
+[Shot 2] At 00:03.000, a low-angle two-shot captures Lila moving from screen left toward Eleni on screen right. The low angle emphasizes the clean paved ground and the small shift of Lila’s bare feet as her crimson top and ochre skirt swing minimally. Her posture is controlled, and she delivers one precise strike toward Eleni’s guard. Eleni’s stance stays stable, her expression calm, and her forearm angled with minimal preparation. The strike lands with a controlled impact and a stone tap under a brief low percussive pulse and light fabric movement.
+
+[Shot 3] At 00:06.500, a tracking shot follows Eleni as she redirects the final attack with a small parry, steps back toward the right edge, and bows respectfully from the waist. The tracking camera maintains the 180-degree axis, keeping Eleni on screen right and Lila on screen left, with a small respectful gap between them. This shot uses the local <Picture 1> row 2 column 1 composition anchor: Eleni bows on screen right with one open hand raised in concession, while Lila remains upright on screen left. The planned panel anchors only this final bow composition; it does not add events. Dust settles, shadows lengthen slightly, and the strings thin to a restrained tail.
+
+[Shot 4] At 00:08.500, a medium close shot centers on Lila on screen left, upright, chest open, breathless, and bright-eyed. Eleni remains bowed in the background right. Lila’s high knot, bright green eyes, crimson top, ochre skirt, and tan belt stay intact, with no blood or injury. The courtyard heat haze softens at the frame edges. At 00:09.200, <Subject 1> (S1) says, <d>[French] Encore.</d> The final string phrase resolves softly over settling dust, heat ambience, a faint percussive fade, and a last faint stone tap.
+
+overall_soundscape:
+Warm Greco-Roman courtyard heat, distant stone ambience, settling dust, light fabric movement, controlled impact, stone tap, and Lila’s breath.
+
+non_diegetic_music:
+Restrained low strings with a sparse percussive pulse tailing, slow steady pulse, low dynamics, resolving softly beneath the final line.

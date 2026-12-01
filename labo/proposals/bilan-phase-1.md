@@ -1,6 +1,8 @@
-# Bilan de la phase 1 — brouillon, en attente du duel final
+# Bilan de la phase 1 — brouillon, duel final joué
 
-Refonte des fondations, point d'étape 1. Rédigé la nuit du 2026-11-30, pendant la session autonome. **Rien n'est décidé ici** : continuer, réorienter ou arrêter une approche est ta décision, après le duel final.
+Refonte des fondations, point d'étape 1. Rédigé la nuit du 2026-11-30, mis à jour le 2026-12-01 après le vote. **Rien n'est décidé ici** : continuer, réorienter ou arrêter une approche est ta décision.
+
+**Duel final : la chaîne Cadence ne vaut pas encore `main`** (0 victoire, 1 égalité, 2 défaites sur 3 scènes). [Diagnostic](experiment-p3p5-final.md#diagnostic).
 
 ## En une page
 
@@ -11,8 +13,8 @@ Refonte des fondations, point d'étape 1. Rédigé la nuit du 2026-11-30, pendan
 | Évaluation narrative | P8 | retenue comme avis, pas comme barrière | avec réflexion |
 | Découpage | P2 | **retenu par ta dérogation** | avec réflexion |
 | Écriture à enveloppe | P4 | **enveloppe retenue** (jugée sur les faits) | sans réflexion |
-| Vision de réalisation | P5 | **en attente du vote** | avec réflexion |
-| Chaîne complète contre `main` | P3 | **en attente du vote** | — |
+| Vision de réalisation | P5 | **non confirmée** (jugée seulement dans la chaîne entière) | avec réflexion |
+| Chaîne complète contre `main` | P3 | **pas à parité** | — |
 
 ## Ce qui est retenu, avec les preuves
 
@@ -39,14 +41,17 @@ Refonte des fondations, point d'étape 1. Rédigé la nuit du 2026-11-30, pendan
 
 | Sujet | État | Proposition |
 |---|---|---|
-| Duel final P3+P5 | pages à jouer, voir le [rapport de nuit](../handoff/12-rapport-nuit.md) | le jouer, puis trancher Open H3 IR |
+| Parité avec `main` (duel final) | non atteinte ; Open H3 IR reste | corriger les défauts diagnostiqués, puis décider d'une vérification |
+| Plans longs et uniques | 7,8 s par plan contre 3,2 s ; cause non isolée | règle de rythme au découpage et à la vision, à juger en vidéo |
+| Écriture qui ajoute une action contraire à l'événement | vue sur la scène 1 ; aucun contrôle | relier chaque temps à son événement (ADR 0004) ne suffit pas seul : consigne à préciser |
 | **Cabine 7 jouée dans l'appli** | aucune trace dans le dépôt, à confirmer par toi ; les identités du labo sont écrites par Claude | à faire avant la tranche (phase 3), qui s'appuie sur Cabine 7 |
 | Répliques en vidéo | jamais rendues avec la chaîne Cadence | à juger au premier rendu de la tranche |
 | Fidélité aux événements | aucun contrôle : les événements sont du texte libre | contrat à décider (ADR 0004) |
-| Scène du scénario fourni perdue (dramaturgie) | 4 appels sur 30 sur Le Marché des Ombres, tous signalés par `duree` | rendre le cas bloquant (ADR 0002) |
+| Scène du scénario fourni perdue (dramaturgie) | maintenant bloquante ; première réponse : 6 appels sur 50 sur Le Marché des Ombres ; le renvoi en récupère 1 sur 2 | ancres de position dans le noyau (ADR 0002) |
 | Titre du film à l'écran | les mots ne passent pas de l'écriture au découpage | porter le titre comme donnée du plan (ADR 0005 et 0006) |
 | État d'un décor (mur effacé ou peint) | le découpage choisit parfois l'image du mauvais état | variantes d'état des identités (doc 02 §2.3), à traiter en phase 3 |
-| Consolidation du monde | cette nuit sur de vraies sorties : 2 signaux, 2 faux (objet rangé dans un sac) | garder en signal ; un contenant n'est pas modélisé |
+| Consolidation du monde | 2 faux signaux (objet rangé dans un sac), disparus après correction de la consigne (0 sur 9 appels) | garder en signal ; un contenant n'est toujours pas modélisé |
+| Temps d'écriture à 0 s | maintenant bloquant ; le renvoi ne l'a pas corrigé une fois ; consigne renforcée, non vérifiée | à vérifier à la prochaine écriture |
 | Ambiance par scène | une scène à plusieurs lieux répète toute sa progression dans chaque clip | ambiance par plan ou par lieu (ADR 0008) |
 
 ### P6, la réflexion
@@ -67,7 +72,7 @@ Tout tient très loin sous le budget de 44 000 jetons. **Pas mesuré sur un long
 
 ## Ce que tu auras à décider
 
-1. Le duel final, puis le sort d'Open H3 IR (l'[ADR 0001](../../docs/adr/0001-open-h3-ir-garde-style-retire.md) dit aujourd'hui qu'il est gardé).
+1. La suite du duel final : corriger et revérifier, déroger, ou réorienter. En attendant, Open H3 IR reste ([ADR 0001](../../docs/adr/0001-open-h3-ir-garde-style-retire.md)).
 2. Les arbitrages encore ouverts du doc 02 §12 : A (seuil et issue), B (budgets), E (liste de parité), F (délégations), G (voix off).
 3. Les [ADR proposés](../../docs/adr/) de la phase 2.
 4. Continuer vers la phase 2, réorienter, ou arrêter une approche.

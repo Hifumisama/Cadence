@@ -117,4 +117,29 @@ Essai `labo/runs/2026-11-30-23-19-30-rendu-p3p5` : **27 clips sur 27**, 1 h 14 d
 
 ### Duel
 
-Deux pages montées (`meme-pipeline/` et `originaux/` dans l'essai), servies une fois pour contrôle puis arrêtées, **aucune réponse enregistrée**. **En attente de ton vote.**
+Joué par l'auteur le 2026-12-01 sur la page **« même pipeline »**, la règle telle que proposée ci-dessus.
+
+| Scène | Choix | Ce que l'auteur en dit (résumé) |
+|---|---|---|
+| 1 | **A** | A est cohérente ; dans B, la peintre sort de l'eau puis ne fait plus rien |
+| 2 | égalité | les deux se gardent : A a plus de liant, B montre mieux le décor |
+| 3 | **A** | de peu ; les plans et les transitions de B n'ont pas de logique entre eux |
+
+**Verdict : la chaîne Cadence ne vaut pas encore `main`** (0 victoire, 1 égalité, 2 défaites). Open H3 IR reste (ADR 0001).
+
+### Diagnostic
+
+Fait après le vote, sur les textes et quelques images extraites des clips. Sans GPU ni LLM.
+
+| Constat | Scène | Étage | Preuve | Solidité |
+|---|---|---|---|---|
+| le mur à fresques surgit en fin de clip, hors de son lieu | 3 | **planification par le code** : l'ambiance de toute la scène, qui nomme les trois lieux, part dans chaque clip | les 3 premiers clips de B finissent sur ce mur, et leur prompt le nomme | forte. `main` fait de même sur son premier clip (plan 1385), dont le prompt nomme aussi le mur |
+| la peintre émerge de l'eau | 1 | **écriture** : elle ajoute une sortie de l'eau que l'événement (mettre pied à terre) ne dit pas | texte écrit, découpage, prompt et image concordent | forte ; aucun contrôle ne le voit (événements en texte libre, ADR 0004) |
+| des plans longs et uniques : elle « ne fait rien après » ; peu de liant | 1, et probablement 3 | **découpage** (ou la vision) | B : 15 clips, **15 plans**, 7,8 s par plan ; A : 12 clips, 35 plans, 3,2 s par plan. Scène 1 : les gestes sont faits vers 3 s, puis image tenue | le fait est certain ; **la cause n'est pas isolée** (la vision demande des plans larges, lents et contemplatifs) |
+| des lettres inventées en guise de titre | 3 | écriture puis découpage : les mots du titre ne passent pas | dernier clip de B | forte ; défaut de format, prévu avant rendu. L'auteur ne le cite pas |
+
+Les défauts 1 et 4 figuraient dans la liste établie avant rendu. Les défauts 2 et 3 n'y étaient pas.
+
+**Ce que le duel ne dit pas** : l'apport de la vision seule ; la valeur de la chaîne une fois ces défauts corrigés.
+
+**Aucune correction ni re-rendu sans l'auteur** (règle de décision).

@@ -1,0 +1,24 @@
+subject_definitions:
+<Subject 1>: Young Woman, 25, athletic compact build, warm olive skin, dark chestnut hair in a short braided crop, sharp bright eyes, confident fierce face; light indigo short tunic, sand-colored fitted leggings, leather bracers, soft-soled training shoes; source: selected_clip planned storyboard and direction visual_identity; first vocal.
+<Subject 2>: Older Woman, early 50s, tall lean weathered build, bronze-tanned skin, silver-streaked dark hair pulled back in a low practical knot, calm lined face, steady eyes; ochre sleeveless training tunic, white wrap, bronze bracers, simple shoes; source: selected_clip planned storyboard and direction visual_identity; second vocal.
+<Picture 1>: planned 3-row by 2-column storyboard contact sheet intended as a shot-planning anchor, not the first frame and not an on-screen grid; panel-to-shot mapping: Row 1 column 1 = Shot 1 at 0.8 seconds, Row 1 column 2 = Shot 1 at 2.4 seconds, Row 2 column 1 = Shot 2 at 3.7 seconds, Row 2 column 2 = Shot 2 at 4.6 seconds, Row 3 column 1 = Shot 3 at 6.2 seconds, Row 3 column 2 = Shot 3 at 9.0 seconds; source: selected_clip storyboard.
+
+summary:
+[reference generation] A 10-second opening clip in a sun-drenched Greco-Roman courtyard, where <Subject 1> challenges <Subject 2> and the first strike is redirected into a controlled lesson. <Picture 1> is a planned storyboard anchor mapping six panels to Shots 1-3; the video uses full-screen shots, not the storyboard grid.
+
+retention_analysis:
+<Subject 1>: fully_preserved; role: young challenger and first vocal.
+<Subject 2>: fully_preserved; role: older teacher and second vocal.
+<Picture 1>: weak_reference; role: planned panel-to-shot composition anchor for Shots 1-3.
+
+detailed_description:
+The visual style is a high-end Arcane-inspired painted animation, semi-realistic characters with expressive silhouettes, thick painterly textures, warm late-afternoon sun from the left, golden amber and ochre palette, deep umber shadows, cool green shade, dust motes, and clear readable staging.
+[Shot 1] At 00:00.000, a slow dolly-in moves from a ten-foot wide two-shot of the sunlit Greco-Roman courtyard. <Subject 1> occupies the left foreground, balanced on the balls of her feet, knees soft, hands low near her hips, bright eyes fixed on <Subject 2>. <Subject 2> stands center-right in a relaxed, evenly weighted stance, forearms low, calm gaze steady. Pale limestone square paving fills the foreground, with a white-ochre wall, fluted column, arched openings, olive-green shade pools, long shadows, and dust motes drifting in the low sun. The camera advances slowly, bringing a warm flare over the column edge while preserving both silhouettes. Planned <Picture 1> Row 1 panels anchor this opening two-shot composition. Ambient heat, soft footfalls, light fabric rustle, and a sparse low percussion pulse enter.
+[Shot 2] At 00:03.000, the cut lands on an eye-level medium two-shot with shallow focus. Focus shifts first to <Subject 1> on the left, her mouth open in speech, eyes bright, hands low, then to <Subject 2> center-right, composed and attentive. <Subject 1> (S1) says, <d>[French] Alors, montrez que vous avez encore du feu.</d> <Subject 2> (S2) says, <d>[French] Pas de feu. De la patience.</d> The background remains the same paving stones, column, and arch, with warm sun from the left and dust motes in the beam. Planned <Picture 1> Row 2 panels anchor this dialogue two-shot. Voices are clear over ambient heat and a low percussion pulse.
+[Shot 3] At 00:05.000, a low-angle lateral tracking shot follows the first physical exchange. <Subject 1> bursts forward from the left with a fast right strike, right arm extended, body leaning past center, left foot toe catching on the stone. <Subject 2> slides half a step aside, keeps her stance calm, and parries lightly with her bronze bracer against <Subject 1>'s forearm. The bracer tap is soft and controlled; <Subject 2> guides <Subject 1>'s momentum past her center, so the strike turns into a stumble. <Subject 1> slides forward on the paving, arms slightly out for balance, eyes wide and off-balance near center, while <Subject 2> remains centered, composed, and unbroken. No injury occurs. Planned <Picture 1> Row 3 panels anchor this lateral contact and closing position. Synchronized sound includes the air whoosh of the strike, the soft bracer tap, a stone slide, quick breath, and the sparse low percussion pulse continuing.
+
+overall_soundscape:
+Heat ambient in a hot open courtyard, stone footfalls, fabric rustle, breath, air whoosh of the strike, soft bracer tap, and stone slide; no audience-only music in this section.
+
+non_diegetic_music:
+Sparse low percussion pulse; slow, steady tempo; low dynamics; minimal texture supporting dialogue and movement; no prominent melodic line.

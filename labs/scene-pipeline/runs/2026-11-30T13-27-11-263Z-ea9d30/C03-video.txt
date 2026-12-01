@@ -1,0 +1,27 @@
+subject_definitions:
+<Subject 1> (S1): The Master, a woman in her fifties with a lean athletic build, sharp cheekbones, calm amber eyes, dark hair streaked with silver in a low bun, olive skin, charcoal close-fitting training wrap and short trousers, thin wrist wraps, and bare feet; source is selected_clip C03, planned storyboard panels 1-3, and screenplay Scene 3.
+<Subject 2> (S2): The Student, a woman of twenty-five with a compact athletic build, expressive brown eyes, auburn hair in a loose high ponytail, wheat-tan skin, ochre-red sleeveless training top, dark short trousers, thin wrist wraps, and bare feet; source is selected_clip C03, planned storyboard panels 1-3, and screenplay Scene 3.
+<Picture 1>: Planned storyboard composition anchor only, not an in-video element and not inspected as an image; maps Panel 1 to [Shot 1] at 00:00.000, Panel 2 to [Shot 2] at 00:03.500, and Panel 3 to [Shot 3] at 00:07.000.
+
+summary:
+[reference generation] C03 is a 10-second bare-handed correction sequence in a sunlit Greek-Roman courtyard, continuing from C02 with <Subject 2> (S2) down on hands at the edge of <Subject 1> (S1)'s guard. The planned <Picture 1> storyboard supplies the intended composition: <Subject 2> (S2) rises into a high strike, <Subject 1> (S1) pivots with a light shoulder redirection, and <Subject 2> (S2) spins wide off balance in open sunlight. No dialogue occurs in this clip.
+
+retention_analysis:
+<Subject 1> Master: fully_preserved as the calm, centered master anchor across all three shots, with charcoal training wrap, low silver-streaked bun, olive skin, bare feet, and low steady arms.
+<Subject 2> Student: fully_preserved as the frustrated, off-balance student across all three shots, with ochre-red sleeveless top, dark short trousers, auburn ponytail, wheat-tan skin, and open angry hands.
+<Picture 1>: weak_reference as a planned-only composition anchor; no image is inspected, and its three panels guide Shot 1, Shot 2, and Shot 3 framing only.
+
+detailed_description:
+The visual style is a high-end Arcane-inspired 16:9 animated cinematic look, with stylized semi-realistic characters, painted textures, expressive readable silhouettes, a warm sand-gold, terracotta, umber, charcoal and crimson palette, and strong late-afternoon chiaroscuro light in a Greek-Roman courtyard.
+
+[Shot 1] At 00:00.000, a medium shot from <Subject 2> (S2)'s side opens with <Subject 2> (S2) low at the edge of <Subject 1> (S1)'s guard, palms near the pale limestone paving. She rises harder, one foot driving into the stone, committing to a high strike with her center exposed, hands open and angry, shoulders tense, and auburn ponytail lifted. <Subject 1> (S1) remains partially visible at the frame edge, arms low and steady, calm amber eyes fixed, charcoal training wrap and low silver-streaked bun preserving continuity. The sunlit courtyard frames them with Doric columns, stone benches, dust motes, long shadows, and warm upper-left light. The camera holds a controlled medium composition with a slight pivot arc around the two bodies. Synchronized sound includes a foot scrape, faint courtyard ambience, controlled breathing, and a sparse low percussive accent. This shot fulfills <Picture 1> Panel 1's planned framing.
+
+[Shot 2] At 00:03.500, a tracking two-shot follows the correction as <Subject 1> (S1) pivots with economy and balance, making a light shoulder contact against <Subject 2> (S2)'s shoulder or upper arm. The contact is clean, technical, and readable, with no heavy blow and no lethal impact. <Subject 2> (S2) is redirected outward into the open sunlight, foot lifting, torso angled outward, auburn hair loose, ochre-red sleeveless top and dark short trousers catching the rim light. The camera tracks the pivot around the two bodies while preserving the limestone arena, columns, dust, and deep shadow. Synchronized sound adds a soft shoulder thud, the beginning of a spin whoosh, and muted percussive accents under controlled breathing. This shot follows <Picture 1> Panel 2's intended two-shot composition.
+
+[Shot 3] At 00:07.000, a wider shot follows <Subject 2> (S2) spinning wide in the open sun, catching her breath, rhythm broken, arms open and off balance, with panic leaving her expression and control returning. <Subject 1> (S1) stands settled and centered near the bare stone arena, arms low and steady, posture patient and precise, her charcoal wrap and low bun remaining visually stable. The camera widens with minimal movement, restoring the spatial relationship between the student and master while keeping the sunlit courtyard, dust, and stone shadows unchanged. Synchronized sound resolves into a settling spin whoosh, slow controlled breathing, faint stone ambience, and sparse percussive accents. This shot completes <Picture 1> Panel 3 and closes with <Subject 2> (S2) off balance in open sunlight and <Subject 1> (S1) calm, grounded, and centered.
+
+overall_soundscape:
+Warm courtyard ambience with faint wind, dust, and limestone; foot scrape, soft shoulder thud, spin whoosh, controlled breathing, and low percussive stone accents. No dialogue.
+
+non_diegetic_music:
+Sparse low string pulse and muted percussive accents support the motion, rising subtly in dynamics during the redirection, then thinning as the spin settles; no melody, no lyrics, no audible score at the final frame.

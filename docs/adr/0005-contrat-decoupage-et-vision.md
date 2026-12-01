@@ -1,6 +1,6 @@
 # 0005 — Contrat du découpage de scène, et la vision de réalisation
 
-Statut : **proposé** (2026-11-30, brouillon de la nuit autonome). La partie « vision de réalisation » **attend le duel final**.
+Statut : **proposé** (2026-11-30, brouillon de la nuit autonome). La partie « vision de réalisation » **n'est pas confirmée** : au duel final du 2026-12-01, la chaîne entière n'a pas atteint la parité, avec des plans longs et uniques (cause non isolée).
 
 ## Contexte
 

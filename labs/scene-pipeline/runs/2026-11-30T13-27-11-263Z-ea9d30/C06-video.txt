@@ -1,0 +1,25 @@
+subject_definitions:
+<Subject 1> (S1): The Master, a woman in her fifties with a lean athletic build, sharp cheekbones, calm amber eyes, dark hair streaked with silver in a low bun, olive skin, charcoal close-fitting training wrap and short trousers, thin wrist wraps, and bare feet; source: selected_clip.plan, screenplay, direction.visual_identity.
+<Subject 2> (S2): The Student, a woman of twenty-five with a compact athletic build, expressive brown eyes, auburn hair in a loose high ponytail, wheat-tan skin, ochre-red sleeveless training top, dark short trousers, thin wrist wraps, and bare feet; source: selected_clip.plan, screenplay, direction.visual_identity.
+<Picture 1>: Planned storyboard sheet serving only as the shot-planning composition anchor, not as a visible first frame in the rendered video; Panel 1 maps to Shot 1, Panel 2 maps to Shot 2, and Panel 3 maps to Shot 3; source: selected_clip.storyboard.panels and selected_clip.storyboard.image_prompt as intended future reference.
+
+summary:
+[reference generation] Planned storyboard-only reference for C06, used as a composition anchor with Panel 1 to Shot 1, Panel 2 to Shot 2, and Panel 3 to Shot 3. The clip resolves the duel in the sunlit Greek-Roman courtyard: both women stop after the clean tap, the student stands taller with earned discipline, the master gives a small nod, and the single French line “Bien vu.” closes the scene.
+
+retention_analysis:
+<Subject 1>: Preserves the master’s identity, costume, calm centered position, low steady arms, slow breathing, and acknowledging nod; fully_preserved.
+<Subject 2>: Preserves the student’s identity, costume, controlled low stance, sweat, measured breath, and taller clear posture; fully_preserved.
+<Picture 1>: Preserves the intended three-panel composition anchor and panel-to-shot mapping only, without claiming visual verification; weak_reference.
+
+detailed_description:
+The clip uses a high-end Arcane-inspired animated cinematic style with semi-realistic painted figures, warm sun-washed palette, strong rim light, and expressive silhouettes.
+
+[Shot 1] At 00:00.000, a wide two-shot frames the sunlit Greek-Roman courtyard after the resolved tap; pale limestone paving, Doric columns, stone benches, dust motes, and long shadows remain unchanged, with <Subject 1> near the center and <Subject 2> near the edge of the sunlit zone. The camera settles slowly into a stable widescreen composition with minimal movement, matching <Picture 1> Panel 1. The palette stays in sand gold, terracotta, umber, charcoal, and crimson accent, with chiaroscuro contrast shaping readable silhouettes. <Subject 1> stands calm, arms low and steady, breathing slowly, her charcoal training wrap and low silver-streaked bun readable, while <Subject 2> holds a controlled low stance, shoulders settled, hands relaxed but ready, her ochre-red top, auburn ponytail, and wheat-tan skin catching the warm light. Both show sweat on their temples. Synchronized sound is only slow breathing and faint stone ambience, with sparse warm strings fading quietly.
+[Shot 2] At 00:04.000, the frame tightens to a medium shot centered on <Subject 2>, who stands taller with clear discipline, not arrogant triumph; her hips are lowered, her expression focused and calm, and her breath remains measured. Her bare feet and thin wrist wraps remain visible on the stone. <Subject 1> is softly out of focus in the background near the center, confirming the spatial relationship. Warm late-afternoon sun from the upper left keeps rim light on both figures, dust motes drift, and the courtyard stays quiet. The camera remains stable, with a gentle settle that preserves the resolved posture from <Picture 1> Panel 2. Synchronized sound is near-silent breathing, subtle stone ambience, and a very faint string fade.
+[Shot 3] At 00:08.000, the camera pulls to a final wide two-shot as <Subject 1> gives a small nod, her head turned slightly, acknowledging the clean tap. <Subject 2> remains still, standing taller with earned confidence, while stone and sun stay unchanged. At 00:08.800, <Subject 1> (S1) says, <d>[French] Bien vu.</d> The voice is clear and soft, then the scene falls into silence. This final composition matches <Picture 1> Panel 3 and completes the 60-second arc with respect and mastery settled.
+
+overall_soundscape:
+Quiet sunlit courtyard ambience, slow visible breathing, faint low air movement, subtle stone settling, and no footfalls, impacts, or fighting sounds.
+
+non_diegetic_music:
+Sparse warm strings at a slow rubato pace, pianissimo dynamics, fading to a clean stop, followed by silence; no percussion.

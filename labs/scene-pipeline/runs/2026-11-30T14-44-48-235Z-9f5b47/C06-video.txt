@@ -1,0 +1,24 @@
+subject_definitions:
+<Subject 1> YOUNG WOMAN (S1): 25, athletic compact build, warm olive skin, dark chestnut hair in a short braided crop, sharp bright eyes, confident fierce face; light indigo short tunic, sand-colored fitted leggings, leather bracers, soft-soled training shoes. Source: visual_identity and selected_clip storyboard panels.
+<Subject 2> OLDER WOMAN (S2): early 50s, tall lean weathered build, bronze-tanned skin, silver-streaked dark hair in a low practical knot, calm lined face, steady eyes; ochre sleeveless training tunic, white wrap, bronze bracers, simple shoes. Source: visual_identity and selected_clip storyboard panels.
+<Picture 1>: planned 3-row, 1-column storyboard composition anchor, not the first frame; Row 1, column 1 maps to [Shot 1] at 00:02.5, Row 2, column 1 maps to [Shot 2] at 00:05.0, Row 3, column 1 maps to [Shot 3] at 00:08.5.
+
+summary:
+[reference generation] This 10-second final clip resolves the duel: <Subject 2> corrects <Subject 1>, they exchange two short French lines, and the scene closes in a composed wide tableau. <Picture 1> is a planned storyboard composition anchor mapping its three panels to the three full-screen shots.
+
+retention_analysis:
+<Subject 1>: primary younger subject; fully_preserved visual identity, costume, and continuity from the source description.
+<Subject 2>: primary older subject; fully_preserved visual identity, costume, and continuity from the source description.
+<Picture 1>: planned storyboard composition anchor; fully_preserved panel-to-shot mapping from Row 1 to [Shot 1], Row 2 to [Shot 2], Row 3 to [Shot 3].
+
+detailed_description:
+High-end Arcane-inspired animation with painted semi-realistic characters, expressive stylized silhouettes, thick painterly textures, warm late-afternoon sunlight, and strong rim contrast in a Greco-Roman courtyard.
+[Shot 1] At 00:00.000, a stable eye-level medium shot frames <Subject 1> left of frame and <Subject 2> right of frame in waist-up composition, anchored by <Picture 1> Row 1, column 1. <Subject 2> completes a small step forward onto the pale square limestone paving and places her right hand flat on <Subject 1>’s left shoulder, stopping the remaining motion with calm authority. <Subject 1> is upright, shoulders slightly raised, gaze lowered with a composed accepting expression; <Subject 2> remains steady and direct. The environment shows a fluted column, arched courtyard wall, warm sun from the left, long shadows, and fine dust motes; light is a warm key with cool green shadow fill. Synchronized sound is ambient heat, one soft footfall, faint fabric, and quiet breath.
+[Shot 2] At 00:04.000, the cut shifts to a shallow-focus close two-shot, matching <Picture 1> Row 2, column 1, with <Subject 1> prominent at left and <Subject 2> slightly behind at right, head-and-upper-chest crop. <Subject 1> gives a small clear nod, chin drawn down, eyes soft and focused; <Subject 2>’s hand remains on her shoulder, expression calm and attentive, gaze meeting her. <Subject 1> (S1) says, <scenetrans><d>[French] Encore.</d></scenetrans> <Subject 2> (S2) says, <scenetrans><d>[French] La prochaine fois, tu me toucheras.</d></scenetrans> The background is blurred warm stone and column base with sunlit dust motes. Sound includes soft breath, light fabric, and the dialogue carried over a quiet resolved musical note.
+[Shot 3] At 00:06.000, a slow pull-back opens into the final wide tableau, matching <Picture 1> Row 3, column 1, with both figures full-body and centered in the open paved courtyard in a stable horizontal composition. <Subject 1> stands left, composed and breathing with a respectful expression; <Subject 2> stands right, poised and unbroken, her right hand still resting on <Subject 1>’s shoulder, their gazes level with quiet mutual respect. The full Greco-Roman courtyard is visible: pale square paving, white-ochre walls, broken frieze, arched openings, olive-green shade pools, settled dust motes, and warm late-afternoon sun from the left. The scene ends on the duel becoming a lesson, with no violence, no injury, and the court unchanged.
+
+overall_soundscape:
+Quiet late-afternoon courtyard ambience, low heat shimmer, faint fabric shift, soft breathing, one brief soft footfall on limestone at the opening, and subtle settled dust; no impacts, strikes, blood, or harsh physical effects.
+
+non_diegetic_music:
+Sparse low percussion thins to a single clean resolved note, supported by soft warm strings; slow tempo, quiet dynamics, and a non-intrusive ending that resolves under the final tableau.

@@ -1,0 +1,26 @@
+subject_definitions:
+<Subject 1> Claire — source: screenplay and visual_identity; a disciplined woman in her early fifties, tall and lean with strong shoulders, a sharp calm face, dark hair in a low bun with silver strands, an ivory fitted training top, taupe cropped training pants, and bare feet.
+<Subject 2> Léa — source: screenplay and visual_identity; a talented intense woman in her mid-twenties, compact athletic physique, bright fierce face, dark hair pulled back, a charcoal fitted training kit with cropped shorts, and bare feet.
+<Subject 3> Greco-Roman inner courtyard — source: screenplay and visual_identity; a wide paved stone center, tall columns around the edges, stone walls, open arches, warm late-morning daylight from the upper left, honey-gold stone, ivory sky, and soft ochre shadows.
+<Picture 1> — source: planned storyboard for clip C02; the intended shot-planning anchor, not the first frame; panel-to-shot mapping: Panel 1 maps to Shot 1, Panel 2 maps to Shot 2, Panel 3 maps to Shot 3.
+
+summary:
+[reference generation] Clip C02 is a 10-second second beat in a sunlit Greco-Roman inner courtyard where Léa’s forward lunge is corrected by Claire’s minimal-force step, followed by Claire’s composed line and Léa’s sharp reset. The planned <Picture 1> anchors the three full-screen compositions: a low-angle medium tracking lunge, a medium close-up of Claire, and a close-up of Léa steadying and nodding.
+
+retention_analysis:
+<Subject 1> role: character continuity and costume/identity anchor; fully_preserved.
+<Subject 2> role: character continuity and costume/identity anchor; fully_preserved.
+<Subject 3> role: environment continuity and warm daylight anchor; fully_preserved.
+<Picture 1> role: shot-planning composition anchor; partially_preserved.
+
+detailed_description:
+Cinematic 16:9 daytime training duel rendered with 35mm texture, shallow focus, steady tracking and small push-ins, warm late-morning daylight from the upper left, honey-gold stone, ivory sky, soft ochre shadows, and an elegant athletic tone.
+[Shot 1] At 00:00.000, a medium low-angle tracking shot covers the sunlit Greco-Roman courtyard, with the paved stone center occupying the frame and tall columns providing depth at the edges. <Subject 2> continues her forward entry from the previous clip, lunging right-to-left with one foot ahead, torso leaning into the attack, and one heel slipping on the stone. <Subject 1> takes a light balanced step toward her, her hands precise and relaxed, and brushes <Subject 2>'s center with minimal force. <Subject 2>'s momentum breaks; she stumbles, her weight shifting off the slipping heel, and the low angle emphasizes the balance change. Quick barefoot footfalls, a fabric swish, a soft stone scrape, and controlled breathing sync with the movement as the score sharpens. <Picture 1> Panel 1 anchors this low-angle medium composition, the lunge geometry, and the stumble position. <scenetrans>
+[Shot 2] At 00:03.000, a medium close-up holds <Subject 1> centered against softly blurred Greco-Roman columns and warm stone. She remains composed and controlled, shoulders steady, mouth open in mid-speech, her expression calm and authoritative. <Subject 1> (S1) says, <d>[French] Tu attaques ton envie, pas mon appui.</d> Her ivory training top and taupe cropped pants stay unchanged, warm daylight rims her face, and the camera makes only a subtle push-in. Controlled breathing and quiet courtyard ambience carry the line, while the restrained score becomes more precise. <Picture 1> Panel 2 anchors her close-up framing, facial register, and costume continuity. <scenetrans>
+[Shot 3] At 00:06.000, a close-up isolates <Subject 2> as she steadies after the stumble, jaw tight and eyes locked forward. Her head captures a sharp nod mid-way, and her body resets into range with a balanced athletic stance, charcoal training kit, cropped shorts, bare feet, and dark hair pulled back. <Subject 2> (S2) says, <d>[French] Regarde.</d> The sunlit stone and columns remain softly blurred behind her, preserving the same distance, outfit, stance, and warm light established in the opening shot. A final settling footfall, controlled breath, and fabric movement sync with her reset as the score sharpens into a restrained, confident tension. <Picture 1> Panel 3 anchors this close-up, her intense expression, and the reset position.
+
+overall_soundscape:
+Quiet warm-courtyard ambience, soft stone-floor resonance, quick barefoot footfalls, fabric swish, light body contact, a soft stone scrape, controlled breathing, and a final settling footfall.
+
+non_diegetic_music:
+A low percussive pulse with restrained strings, no lyrics. It starts restrained under the movement, sharpens as Léa lunges and stumbles, becomes precise during Claire’s line, and tightens further on Léa’s reset, maintaining restrained dynamics with a confident, controlled pulse.

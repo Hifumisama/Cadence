@@ -1,0 +1,24 @@
+subject_definitions:
+<Subject 1> (S1) YOUNG WOMAN, 25: source is the screenplay Beat 4, direction visual_identity, and planned storyboard Row 1 and Row 3; stable athletic compact build, warm olive skin, dark chestnut hair in a short braided crop, sharp bright eyes, confident fierce face, light indigo short tunic, sand-colored fitted leggings, leather bracers, soft-soled training shoes.
+<Subject 2> (S2) OLDER WOMAN, early 50s: source is the screenplay Beat 4, direction visual_identity, and planned storyboard Row 2; stable tall lean weathered build, bronze-tanned skin, silver-streaked dark hair pulled back in a low practical knot, calm lined face, steady eyes, ochre sleeveless training tunic, white wrap, bronze bracers, simple shoes.
+<Picture 1> C04 planned storyboard contact sheet: source is the selected_clip storyboard; a 3 rows by 1 column, 2:3 planned contact sheet used as the shot-planning anchor, not the first frame; panel-to-shot mapping: Row 1, column 1 anchors [Shot 1] at 1.5s; Row 2, column 1 anchors [Shot 2] at 5.5s; Row 3, column 1 anchors [Shot 3] at 8.5s.
+
+summary:
+[reference generation] Generate the 10-second C04 clip from the planned storyboard and screenplay, preserving the Arcane-inspired painted visual style, the two tracked subjects, the escalation-to-awareness beat, the controlled non-lethal correction, and the final frozen awareness state. <Picture 1> is treated only as a planned composition anchor; no attached image is asserted as seen.
+
+retention_analysis:
+<Subject 1> fully_preserved as the young woman’s stable appearance, heat-driven intensity, suspended step, and shift from aggression to focus in Shots 1 and 3.
+<Subject 2> fully_preserved as the older woman’s centered calm, foot check, pivot, hovering bracer hand, and non-contact control in Shot 2.
+<Picture 1> fully_preserved as the planned 3x1 storyboard contact sheet providing panel-to-shot anchors for [Shot 1], [Shot 2], and [Shot 3].
+
+detailed_description:
+The scene uses high-end Arcane-inspired painted animation with semi-realistic characters, expressive silhouettes, warm late-afternoon sunlight, strong rim light, and a clear sunlit Greco-Roman courtyard.
+[Shot 1] At 00:00.000, the low-angle close-medium frames <Subject 1> (S1) rising off her knee in the left foreground, cropped from the waist up, both fists high, torso tensed, chin lifted, heat pulling at her braided chestnut crop. The camera holds a grounded low angle with shallow focus, matching <Picture 1> Row 1, column 1 as the composition anchor. Behind her, pale limestone paving, a white-ochre wall edge, and a fluted column receive strong left-side sun, long warm shadows, olive-green shade pools, and dust motes in the beam. She presses forward with sharper attacks, body tense, breath visible. Sound begins with sparse low percussion, tense warm strings, fabric strain, quick breath, and crisp air strikes as her fists snap.
+[Shot 2] At 00:03.000, the cut moves to an eye-level medium two-shot, <Subject 1> (S1) at screen left and <Subject 2> (S2) center-right, matching <Picture 1> Row 2, column 1. <Subject 2> remains centered and calm, allowing one of <Subject 1>'s strikes to arrive, then uses a foot check and smooth pivot inside the line. Her right bracer hand extends, fingers stopping an inch from <Subject 1>'s left shoulder without contact. <Subject 1>'s left foot hovers mid-step, arms half-extended, chest heaving, eyes wide and locked on the hovering hand. The camera makes a controlled lateral move while keeping shallow focus on the suspended step and near-miss. Sound layers a sharper foot check, stone scrape, abrupt percussive stop, and a deep inhale as the attack freezes.
+[Shot 3] At 00:07.000, the close shot isolates <Subject 1> (S1) from the chest up, with <Subject 2> (S2) outside the frame to the right, matching <Picture 1> Row 3, column 1. <Subject 1> is frozen mid-step, left heel hovering, chest rising, fists lowered slightly, shoulders easing from tension, eyes wide and attentive, gaze directed toward the upper right where <Subject 2> is implied. The camera settles into a shallow-focus close, dust motes softening in the warm sunlit stone texture. Her heat cools into focus as she stops not from defeat but from awareness. Sound thins to a restrained pulse, a deep breath, faint fabric, and the hot quiet of the courtyard.
+
+overall_soundscape:
+Hot, quiet Greco-Roman courtyard ambience; stone footfalls, a foot check, subtle stone scrape, fabric strain, quick and deep breaths, crisp air strikes, faint bracer movement, settling dust, and consistent sunlit stone texture; no blood, bruising, or injury sounds.
+
+non_diegetic_music:
+Audience-only score: sparse low percussion pulse and tense warm strings swell with the young woman’s sharper attacks; at the abrupt stop, the percussion cuts to a restrained single beat and the strings thin, leaving space for breath and the hot courtyard ambience.

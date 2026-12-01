@@ -1,0 +1,29 @@
+subject_definitions:
+<Subject 1> Eleni (S1): 50, tall lean athletic, olive-tanned skin, grey-streaked dark hair in a tight low bun, calm brown eyes, relaxed shoulders, cropped charcoal-gray sleeveless top, high-cut umber training wrap, narrow black belt, barefoot; source: screenplay and direction.visual_identity; tracked as the screen-left older fighter.
+<Subject 2> Lila (S2): 25, compact athletic, fair skin, black hair bound in a high knot, bright green eyes, taut posture, fitted crimson cropped top, wrapped ochre training skirt, tan belt, barefoot; source: screenplay and direction.visual_identity; tracked as the screen-right younger fighter.
+<Picture 1>: planned storyboard B01 local panel, row 3 column 1, C02 anchor at scene time 16.5; intended future reference showing Lila lying on the paving stones with one arm pinned under Eleni’s controlled grip, torso low and breath visible, while Eleni stands balanced on screen left; maps to [Shot 3] 00:07.000-00:09.500 and informs [Shot 4] 00:09.500-00:10.000; other B01 panels establish identity, style, and context only.
+
+summary:
+[reference generation] C02 is a 10-second continuation of the courtyard lesson, preserving Eleni screen left and Lila screen right from C01. The planned <Picture 1> local panel anchors the grounded pinned composition in [Shot 3] and informs the release in [Shot 4]. No dialogue occurs in this clip; choreography, positions, outfits, sunlight, dust, shadows, and physical sound continuity are maintained.
+
+retention_analysis:
+<Subject 1> fully_preserved: Eleni’s appearance, screen-left position, low balanced stance, controlled grip, and upright release remain continuous.
+<Subject 2> fully_preserved: Lila’s appearance, screen-right position, off-balance rush, grounded pinned state, intact hair and outfit, and ragged breath remain continuous.
+<Picture 1> fully_preserved: the planned local panel is used as the composition anchor for the pinned grounded state and the balanced left/right spatial relationship.
+
+detailed_description:
+A 16:9 Arcane-inspired painted semi-realistic animation style carries the clip: rich gold, umber, ochre and crimson tones, expressive silhouettes, painted textures, and hard warm afternoon sunlight from upper right casting sharp diagonal shadows, drifting dust motes, and heat haze across the Greco-Roman paving.
+
+[Shot 1] The opening state continues from C01 with <Subject 1> Eleni balanced on screen left in a low relaxed ready stance and <Subject 2> Lila off-balance on screen right. A low-angle tracking shot follows Lila as she rushes forward with fast jabs and an aggressive step, her compact body leaning into the attack while Eleni keeps calm low balance. The camera moves with Lila’s pressure across warm limestone tiles, preserving the 180-degree combat axis. Synchronized sound includes sharp foot slaps, a fabric snap from her crimson cropped top, and a sparse percussive pulse rising under the rush.
+
+[Shot 2] At 00:03.500, a medium two-shot frames both fighters as Eleni pivots left and redirects Lila’s force with economical footwork. Eleni’s narrow belt and umber training wrap stay sharp against the stone highlights, while Lila’s ochre wrapped skirt and tan belt shift with her overcommitted strike. Eleni traps one of Lila’s wrists with a controlled grip, turning speed into containment without injury. The camera settles on the connected wrists, showing Lila’s bright green eyes tightening and her body caught between impulse and Eleni’s discipline. Synchronized sound adds a cloth catch from the wrist trap, small stone taps, and restrained low strings entering subtly beneath the percussive tension.
+
+[Shot 3] At 00:07.000, a low-angle close shot anchors the planned <Picture 1> composition: Lila’s leg is swept as Eleni drives her down onto the paving stones, one arm pinned under Eleni’s controlled grip. Lila’s torso stays low, breath visible, hair bound high and outfit intact, while Eleni remains balanced on screen left with one foot planted and shoulders settled. The diagonal stone shadow separates their bodies, and heat haze softens the background columns. The shot holds the grounded pinned state from the local storyboard panel. Synchronized sound includes an ankle-sweep thud, a dull stone impact, ragged breath, and a brief percussive accent.
+
+[Shot 4] At 00:09.500, a medium wide shot widens the frame as Eleni releases the grip and rises, staying balanced on screen left. Lila remains grounded on the warm paving, off-balance but not injured, her crimson top and ochre skirt unchanged. Eleni’s charcoal-gray cropped top and high-cut wrap read clearly against the sunlit stone, and the camera settles on the resolved distance between them. The final interval preserves the closing state: Lila grounded, Eleni upright, shadows and dust consistent. Synchronized sound closes with a soft fabric movement, light stone friction, and the sparse score dimming into restrained percussion.
+
+overall_soundscape:
+Distant sunlit Greco-Roman courtyard ambience, heat haze, soft dust drift, stone friction, foot slaps, fabric snap, wrist-trap cloth catch, ankle-sweep thud, dull stone impact, ragged breath, controlled breathing, and small foot taps; no diegetic music.
+
+non_diegetic_music:
+A minimal audience-only score continues from the opening: sparse low percussive pulse at moderate tempo, restrained low strings entering subtly, low-to-medium dynamics, rhythmic tension under the exchange, brief percussive accent at the ankle sweep, and a slight dimming toward the resolved closing state.

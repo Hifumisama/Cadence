@@ -1,0 +1,24 @@
+subject_definitions:
+<Subject 1> (Master): a woman in her fifties with a lean athletic build, sharp cheekbones, calm amber eyes, dark hair streaked with silver in a low bun, olive skin, charcoal close-fitting training wrap and short trousers, thin wrist wraps, bare feet; positioned near the center of the sunlit courtyard with arms low and steady. Source: screenplay SCENE 1, direction visual_identity, selected_clip C01.
+<Subject 2> (Student): a woman twenty-five with a compact athletic build, expressive brown eyes, auburn hair in a loose high ponytail, wheat-tan skin, ochre-red sleeveless training top, dark short trousers, thin wrist wraps, bare feet; positioned at the edge of the sunlight in a coiled, ready stance. Source: screenplay SCENE 1, direction visual_identity, selected_clip C01.
+<Picture 1>: planned three-panel storyboard composition anchor for C01 only, not the first frame and not an observed image; its panel descriptions are the intended future reference. Panel-to-shot mapping: Panel 1 anchors Shot 1, Panel 2 anchors Shot 2, Panel 3 anchors Shot 3. Source: selected_clip storyboard panels and image_prompt.
+
+summary:
+[reference generation] This prompt targets C01, the 10-second opening courtyard clip. <Picture 1> is a planned storyboard composition anchor only, not the first frame; its three panel descriptions are used as intended future references, mapping Panel 1 to Shot 1, Panel 2 to Shot 2, and Panel 3 to Shot 3. The clip preserves the screenplay’s opening state, the single French line "Viens", the master’s calm centered presence, the student’s coiled edge position, and the student’s one forward step that prepares the duel.
+
+retention_analysis:
+<Subject 1>: master role, calm centered composition, low arms, slow breathing, and opening vocal line; fully_preserved.
+<Subject 2>: student role, coiled edge of sunlight, raised fists, urgency, and one forward step; fully_preserved.
+<Picture 1>: planned three-panel composition anchor for shot placement, spatial relationship, and visual continuity; fully_preserved.
+
+detailed_description:
+High-end Arcane-inspired 16:9 animated cinematic style with stylized semi-realistic painted characters, rich warm palette, hard late-afternoon sun, deep shadow, and chiaroscuro contrast. The sunlit Greek-Roman courtyard uses pale limestone paving, Doric columns, stone benches, dust motes, and a central bare stone arena.
+[Shot 1] At 00:00.000, an extreme wide establishing shot shows the sunlit Greek-Roman courtyard with warm late-afternoon sun from upper left, strong rim light, long stone shadows, suspended dust, and a bare limestone arena. <Subject 1> stands near the center in charcoal close-fitting training wrap and short trousers, bare feet, arms low and steady, calm amber eyes, silver-streaked dark hair in a low bun. <Subject 2> is at the edge of the sunlight in an ochre-red sleeveless training top, dark short trousers, auburn high ponytail, compact coiled stance, fists slightly raised. The camera executes a slow controlled push toward the arena with a slight arc and no shake, preserving the planned composition from <Picture 1> Panel 1. Columns frame depth, and the central arena remains bare, readable, and uncluttered. The composition reads calm center versus coiled edge. Warm courtyard ambience, faint wind, and sparse low strings begin.
+[Shot 2] At 00:03.500, the cut settles into a medium shot on <Subject 1>, centered in the sunlit arena, with soft-focused stone and columns behind her. Her arms remain low, breathing slow, expression calm and precise; her mouth moves briefly for the line, then settles, and her gaze remains steady without flaring. At 00:04.500, <Subject 1> (S1) says, <scenetrans><d>[French] Viens.</d></scenetrans>. The camera stays stable with a subtle arc, matching <Picture 1> Panel 2, while the clear French voice, soft stone ambience, faint wind, and sparse low strings remain synchronized.
+[Shot 3] At 00:06.500, the cut moves to a medium shot on <Subject 2> at the edge of the sunlight, her fists now raised and her shoulders tense with urgency. She takes one pace forward into the duel, bare feet pressing the limestone, eyes fixed and hot with ambition. Her ponytail and shoulders carry the urgency, while the background sunlit paving and columns stay soft. The camera continues the controlled push/slight arc without shake, using <Picture 1> Panel 3 as the composition anchor. A soft footstep, warm ambience, faint wind, and sparse low strings close the opening state, leaving both women ready for the next clip.
+
+overall_soundscape:
+warm limestone courtyard ambience, faint wind, suspended dust, slow controlled breathing, soft bare-footstep on pale stone, and the clear French vocal line from the master.
+
+non_diegetic_music:
+sparse low string pads, slow restrained pace, quiet dynamics, low intensity, and minimal melodic movement, supporting the opening tension without explaining the action.
