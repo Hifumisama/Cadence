@@ -55,6 +55,40 @@ Pire, cet état faux a été transmis à la scène suivante : 264-s2, avec réfl
 
 Une seule scène a été lue : c'est un indice, pas une preuve. **La perte d'événement est un défaut de fidélité** que le contrat ne voit pas, car les événements sont du texte libre.
 
+## Corrections de la nuit du 2026-11-30 (après les rendus du duel)
+
+Le duel final a utilisé la version **d'avant** ces corrections.
+
+**Défauts constatés** sur les 6 appels de 264 :
+- les **3 renvois** portent sur un sac : « la jeune femme tenue par le sac » (inversion) ou « le pinceau tenu par le sac » ;
+- la consolidation signale 2 fois, à tort, un pinceau rangé dans le sac et déclaré posé ;
+- un **temps de 0 s** (le titre) passe sans contrôle.
+
+**Corrections**
+| Correction | Nature |
+|---|---|
+| un personnage « tenu par » un objet : les deux noms sont échangés (`tenu-par-inverse`) | mécanique |
+| un objet « tenu par » un objet : aucun changement (`objet-range`) | mécanique |
+| consigne `tenu_par` : l'entité est l'objet, la valeur un personnage ; un objet rangé dans un sac ne change rien | consigne |
+| un temps sans durée bloque (`duree-d-un-temps`) | contrat |
+
+**Rejeu sans appel** sur les 6 premières réponses : les 3 renvois disparaissent par le code, le temps de 0 s est bloqué.
+
+**Question avant de lancer** : avec la consigne, le modèle écrit-il encore ces `tenu_par` ou pose-t-il encore le pinceau rangé ? Le renvoi donne-t-il une durée au temps vide ? Essai : 264, 3 chaînes, sans réflexion.
+
+**Résultat** (`labo/runs/p3p5-chaines-2026-12-01-00-46-06.json`, 9 appels) :
+
+| Mesure (premières réponses) | Avant (6 appels) | Après (9 appels) |
+|---|---|---|
+| `tenu_par` vers un objet | 3 | **0** |
+| renvois sur un sac | 3 | **0** |
+| faux signaux de continuité | 2 | **0** |
+| temps à 0 s | 1 | 1 ; **le renvoi ne l'a pas corrigé** (bloquant restant, échec visible) |
+
+Les 2 « personne » restants sont justes : le sac est posé au pied du mur.
+
+**Seconde correction du temps à 0 s** (consigne, **non vérifiée**) : « chaque temps a sa durée à l'écran, un titre ou une image tenue compris ; jamais 0, prendre ce temps sur les autres ».
+
 ## Bilan
 
 - **Retenu : l'enveloppe.** Elle est conforme du premier coup, et elle tient les répliques, les révélations et les durées. Elle apporte ce que l'écriture actuelle n'a pas : un monde lisible par le code d'une scène à l'autre.

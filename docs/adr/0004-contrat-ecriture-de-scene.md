@@ -24,7 +24,9 @@ P4 (`labo/proposals/ecriture-scene/`, `labo/src/missions/ecriture.ts`, `labo/src
 | répliques de l'auteur mot pour mot, une fois, dans l'ordre | contrat | bloquant |
 | chaque fait à révéler révélé, aucun fait à cacher dévoilé | contrat | bloquant |
 | changement d'état sur un nom connu, valeur valide | contrat | bloquant |
+| chaque temps a une durée | contrat | bloquant |
 | guillemets autour d'une réplique retirés | correction mécanique | — |
+| « un personnage tenu par un objet » échangé ; « un objet tenu par un objet » ignoré | correction mécanique | — |
 | durée à ±20 % ; contradictions du monde ; alertes | pratique | signal |
 
 **États** : le code les rejoue d'une scène à l'autre (`world.ts`) ; l'état narratif est la prose `etatSortie` de la scène précédente.
@@ -32,5 +34,5 @@ P4 (`labo/proposals/ecriture-scene/`, `labo/src/missions/ecriture.ts`, `labo/src
 ## À trancher
 
 1. **Événement perdu** : le contrat ne le voit pas, les événements sont du texte libre (une chaîne sur deux perd un événement sur 264, la nuit du 30/11). Option : donner un identifiant à chaque événement et exiger que chaque temps cite ceux qu'il montre. **Recommandé** : cela colle aux identifiants stables (doc 02 §2.2).
-2. **Temps de 0 s** observé : le rendre bloquant (certain, sans coût).
-3. **Consolidation** : signal seulement. Ses 2 signaux de la nuit sur de vraies sorties étaient faux (un objet rangé dans un sac compte comme posé au sol).
+2. **Temps de 0 s** : bloquant depuis la nuit du 30/11, mais le renvoi ne l'a pas corrigé la seule fois où il a servi. Consigne renforcée, non vérifiée.
+3. **Consolidation** : signal seulement. Ses 2 signaux faux (objet rangé dans un sac) ont disparu avec la consigne sur `tenu_par` (0 sur 9 appels) ; les contenants ne sont toujours pas modélisés.

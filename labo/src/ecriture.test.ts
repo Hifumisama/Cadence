@@ -83,6 +83,25 @@ test("correction mécanique : les guillemets autour d'une réplique sont retiré
   assert.deepEqual(checkEcriture(output, input).blocking, []);
 });
 
+test("correction mécanique : « un personnage tenu par un sac » est inversé, un objet rangé dans un sac n'est pas un changement", () => {
+  const bags = { ...good, nouveauxObjets: [...good.nouveauxObjets, { nom: "Le sac", description: "toile" }] };
+  const written = {
+    ...bags,
+    temps: [
+      { ...good.temps[0]!, changementsEtat: [{ entite: "Antoine", attribut: "tenu_par", valeur: "Le sac" }, { entite: "Le colis", attribut: "tenu_par", valeur: "Le sac" }] },
+      good.temps[1]!,
+    ],
+  };
+  const { output, repairs } = repairEcriture(written, input);
+  assert.deepEqual(repairs, ["tenu-par-inverse", "objet-range"]);
+  assert.deepEqual((output as EcritureOutput).temps[0]!.changementsEtat, [{ entite: "Le sac", attribut: "tenu_par", valeur: "Antoine" }]);
+});
+
+test("un temps sans durée bloque", () => {
+  const empty = { ...good, temps: [good.temps[0]!, { ...good.temps[1]!, dureeSecondes: 0 }] };
+  assert.ok(checkEcriture(empty, input).blocking.some((b) => b.startsWith("duree-d-un-temps")));
+});
+
 test("chaîne : la scène suivante reçoit l'état calculé par le code, l'état narratif, le résumé et les objets déclarés", async () => {
   const { inputOfScene } = await import("./p4");
   const film = {

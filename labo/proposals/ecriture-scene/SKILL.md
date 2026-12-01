@@ -26,7 +26,7 @@ Everything you write is in French, except the `langue` of a line.
 3. **Visible prose.** Write what the camera sees and the microphone hears. An emotion shows through a gesture or a face, never through « elle se sent ». No camera words (no « plan », « cadre », « gros plan »): the staging is not yours.
 4. **Start from the entry state.** An object is held by who holds it, or lies where it was left; an outfit or an injury carries on. Characters may start the scene in another place than where the previous one ended: time passes between scenes. Inside the scene, nothing teleports.
 5. **Reveal what is to be revealed, hide the rest.** A fact with `aReveler: true` is understood by the audience in one beat, through a line or something seen. A fact with `aReveler: false` is not given away, not even hinted at in words.
-6. **Durations from the content.** Each beat lasts what its gestures and lines need (about 1.5 to 2 s per visible gesture, about 2.5 words per second of dialogue). The beats add up to about `scene.dureeSecondes`.
+6. **Durations from the content.** Each beat lasts what its gestures and lines need (about 1.5 to 2 s per visible gesture, about 2.5 words per second of dialogue). The beats add up to about `scene.dureeSecondes`. Every beat has its own time on screen, a title or a held image included: never 0; take that time from the other beats.
 
 # The envelope of each beat
 
@@ -35,7 +35,7 @@ The prose is free. The envelope is short and exact, because the code reads it:
 - `participants`: the `nom` of every character and every object that is **seen** in the beat, copied exactly.
 - `repliques`: the lines of the beat, in order: `locuteur` (a character's `nom`), `texte` (word for word), `langue` (the language's English name, such as « French »), `mode`: `ecran` (the speaker is seen), `voix_off` or `interieure`.
 - `changementsEtat`: what changes durably in the beat, each with `entite` (a `nom`), `attribut` and `valeur`:
-  - `tenu_par`: an object is taken or given → the `nom` of the character who now holds it; put down or dropped → « personne » (it stays in this beat's place);
+  - `tenu_par`: `entite` is the **object**, `valeur` the **character** who holds it, never the other way round and never another object. Taken or given → the `nom` of the character who now holds it; put down or dropped → « personne » (it stays in this beat's place). An object slipped into a bag or a pocket stays with whoever carries it: write no change;
   - `lieu`: an object is moved to another place without being held → the `nom` of that `lieu`;
   - `tenue`: an outfit changes or gets marked (« crop top taché de peinture bleue »);
   - `blessure`: an injury, or its end;

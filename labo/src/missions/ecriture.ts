@@ -47,6 +47,7 @@ export function checkEcriture(output: unknown, input: unknown): { blocking: stri
 
   temps.forEach((t, k) => {
     const n = `temps ${k + 1}`;
+    if (!(Number(t.dureeSecondes) > 0)) blocking.push(`duree-d-un-temps : ${n} dure ${t.dureeSecondes} s : chaque temps a une durée à l'écran`);
     if (!is(t.lieu, "lieu")) blocking.push(`noms-connus : ${n}, lieu « ${t.lieu} » inconnu`);
     for (const p of t.participants) if (!is(p, "personnage") && !is(p, "objet")) blocking.push(`noms-connus : ${n}, participant « ${p} » inconnu (un objet nouveau se déclare dans nouveauxObjets)`);
     for (const r of t.repliques) {
@@ -86,21 +87,37 @@ export function checkEcriture(output: unknown, input: unknown): { blocking: stri
   return { blocking, signals };
 }
 
-/** Mechanical correction, one right answer: a line written with the quotation marks of the screenplay around it loses them (the same defect
- * as in the découpage, P2). Pure. */
-export function repairEcriture(output: unknown): { output: unknown; repairs: string[] } {
+/** Mechanical corrections, each with a single right answer:
+ * - `repliques-sans-guillemets`: a line written with the quotation marks of the screenplay around it loses them (the same defect as in the
+ *   découpage, P2);
+ * - `tenu-par-inverse`: « a character is held by an object » means that the character holds the object: the two names are swapped;
+ * - `objet-range`: « an object is held by an object » (a brush slipped into a bag) is no change: it stays with whoever carries it.
+ * Source of the last two: the three resends of the writing of 264, night of 2026-11-30, all of them on a bag. Pure. */
+export function repairEcriture(output: unknown, input?: unknown): { output: unknown; repairs: string[] } {
   const o = output as EcritureOutput;
   if (!Array.isArray(o?.temps)) return { output, repairs: [] };
-  let changed = false;
+  const repairs = new Set<string>();
+  const kinds = input ? kindsOf(input as EcritureInput, o) : new Map<string, Kind>();
+  const kind = (name: string) => kinds.get(sameName(name));
   const temps = o.temps.map((t) => ({
     ...t,
     repliques: (t.repliques ?? []).map((r) => {
       const texte = r.texte.replace(/^\s*[«"“]\s*([\s\S]*?)\s*[»"”]\s*$/u, "$1");
-      if (texte !== r.texte) changed = true;
+      if (texte !== r.texte) repairs.add("repliques-sans-guillemets");
       return { ...r, texte };
     }),
+    changementsEtat: (t.changementsEtat ?? []).flatMap((c) => {
+      if (c.attribut !== "tenu_par" || kind(c.valeur) !== "objet") return [c];
+      if (kind(c.entite) === "personnage") {
+        repairs.add("tenu-par-inverse");
+        return [{ entite: c.valeur, attribut: c.attribut, valeur: c.entite }];
+      }
+      if (kind(c.entite) !== "objet") return [c];
+      repairs.add("objet-range");
+      return [];
+    }),
   }));
-  return changed ? { output: { ...o, temps }, repairs: ["repliques-sans-guillemets"] } : { output, repairs: [] };
+  return repairs.size ? { output: { ...o, temps }, repairs: [...repairs] } : { output, repairs: [] };
 }
 
 registerMission({ skill: "ecriture-scene", label: "Écriture de scène à enveloppe (P4)", check: checkEcriture, repair: repairEcriture });
