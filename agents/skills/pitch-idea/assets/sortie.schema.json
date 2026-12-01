@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One film idea",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["idea"],
+  "properties": {
+    "idea": { "type": "string", "minLength": 10, "maxLength": 300, "description": "(French) One sentence, 15 to 30 words: a character, a situation, a problem, no ending." }
+  }
+}

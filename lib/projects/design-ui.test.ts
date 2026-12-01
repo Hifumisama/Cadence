@@ -27,7 +27,6 @@ test("état de départ : film, français, 2 min, rythme variable, musique discr�
 });
 
 test("étapes : le cadre seulement (plus de genre), il faut un style complet ; etapeMax s'arrête à la première étape incomplète", () => {
-  assert.deepEqual([...ETAPES_ASSISTANT], ["Accueil", "Durée", "Langue", "Style", "Musique"]);
   let e = etatInitial();
   assert.equal(etapeMax(e, tout), ETAPE.style, "le style manque : on atteint l'étape du style");
   assert.equal(etapeValide(ETAPE.style, e, tout), false);
@@ -85,14 +84,29 @@ test("sauvegarde en session : aller-retour, et toute valeur inattendue retombe s
 
 // --- The steps of the design (the « Mise en scène » step was removed: ADR 0001) ------------------------------------------
 
-test("étapes : cinq choix (accueil, durée, langue, style, musique), la musique est la dernière et se franchit sans rien toucher", () => {
-  assert.deepEqual([...ETAPES_ASSISTANT], ["Accueil", "Durée", "Langue", "Style", "Musique"]);
-  assert.equal(DERNIERE_ETAPE, ETAPE.musique);
-  assert.equal(ETAPES_CONCEPTION.length, 8);
+test("étapes : le cadre puis le pitch ; la musique se franchit sans rien toucher, le pitch demande un texte écrit", () => {
+  assert.deepEqual([...ETAPES_ASSISTANT], ["Accueil", "Durée", "Langue", "Style", "Musique", "Pitch"]);
+  assert.equal(DERNIERE_ETAPE, ETAPE.pitch);
+  assert.equal(ETAPES_CONCEPTION.length, 9);
   const e = etatInitial();
   assert.equal(etapeValide(ETAPE.musique, e, tout), true, "musique présélectionnée");
   const pret: EtatAssistant = { ...etatInitial(), style: { source: "bibliotheque", styleId: "x" } };
   assert.equal(etapeMax(pret, tout), DERNIERE_ETAPE);
+  assert.equal(etapeValide(ETAPE.pitch, pret, tout), false);
+  const ecrit: EtatAssistant = { ...pret, pitch: { ...pret.pitch, genreTon: " épique ", versions: [{ pitch: " Une magicienne défie un moine au sommet. ", additions: [] }] } };
+  assert.equal(etapeValide(ETAPE.pitch, ecrit, tout), true);
+  assert.equal(resumeEtape(ETAPE.pitch, ecrit, () => null), "Écrit");
+  assert.equal(etapeValide(ETAPE.pitch, { ...ecrit, pitch: { ...ecrit.pitch, tache: { runUuid: "u", depuis: 1, sorte: "retouche" } } }, tout), false, "pas pendant une écriture");
+  const r = validerConception(versCharge(ecrit), [{ id: "x" }]);
+  assert.ok(r.ok);
+  assert.deepEqual(r.valeur.pitch, { texte: "Une magicienne défie un moine au sommet.", genreTon: "épique" });
+});
+
+test("session : le pitch, ses versions et l'écriture en cours reviennent ; une valeur abîmée retombe au départ", () => {
+  const etat: EtatAssistant = { ...etatInitial(), pitch: { idee: "Un duel", idees: ["Un duel"], genreTon: "", reflexion: false, versions: [{ pitch: "Texte", additions: [{ ingredient: "Fin", added: "le partage" }], byHand: true }], tache: { runUuid: "u", depuis: 5, sorte: "idee" } } };
+  assert.deepEqual(lireEtatSauvegarde(JSON.stringify(etat))!.pitch, etat.pitch);
+  assert.deepEqual(lireEtatSauvegarde(JSON.stringify({ pitch: { versions: [1, { pitch: 2 }], tache: { runUuid: 3 } } }))!.pitch, etatInitial().pitch);
+  assert.deepEqual(lireEtatSauvegarde(JSON.stringify({ duree: 300 }))!.pitch, etatInitial().pitch);
 });
 
 test("la charge utile ne porte plus de réglage de mise en scène ; une session d'avant en porte encore sans conséquence", () => {

@@ -49,6 +49,15 @@ export const MARQUE_PROJET_CONCU = "[Projet conçu par l'utilisateur]";
 
 const dureeEnTexte = (s: number): string => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${String(s % 60).padStart(2, "0")}` : ""}`);
 
+/** The screenwriter's first message when the design form carries a pitch (2026-12-01): the story is already there, so it is written in
+ * code, without an LLM call, and opens on the first point still to settle (the tone, or the hero when the tone was typed). Pure. */
+export function ouverturePitch(c: Pick<Conception, "pitch">): string {
+  const question = c.pitch?.genreTon
+    ? "Pour commencer, parle-moi de ton héros : son âge, son allure. Je peux aussi te les proposer."
+    : "Pour commencer, quel ton tu lui donnes : épique, léger, sombre, autre chose ? Je peux aussi te le proposer.";
+  return `Salut ! J’ai ton pitch : il est noté dans la fiche du film et sert de base à l’histoire, fin comprise.\n\n${question}`;
+}
+
 /** The skill input: a single message listing the choices already made (the frame: duration, language, style, music; the genre only for a
  * project designed before 2026-11-18, when the form still asked it). Pure. */
 export function entreeAccroche(c: Conception, style: { nom: string; clause: string }): { role: "user"; content: string }[] {

@@ -140,7 +140,7 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   }
   await creerRun(tx, {
     skill: "conversation-agent",
-    entree: entreeTour(messages, fiche, { manques: manquesEssentiels(fiche), details: detailsAPreciser(fiche).map((d) => d.libelle), complete }, conception ? informationsFormat(conception) : undefined, pourLaNote),
+    entree: entreeTour(messages, fiche, { manques: manquesEssentiels(fiche), details: detailsAPreciser(fiche).map((d) => d.libelle), complete, synopsisAcquis: Boolean(conception?.pitch) }, conception ? informationsFormat(conception) : undefined, pourLaNote),
     but: "tour",
     ...(carte ? { options: { changement: carte } } : {}),
     projectId: conv.projectId,

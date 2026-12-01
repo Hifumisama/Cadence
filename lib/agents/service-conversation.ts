@@ -76,7 +76,7 @@ const messagesInitiaux = (p: Profondeur): MessageConversation[] => (p === "compl
 async function ouverture(projectId: number, portee: Portee, p: Profondeur): Promise<{ messages: MessageConversation[]; fiche: Fiche | null; entreeAccroche: object | null }> {
   if (portee === "projet" && p === "complete") {
     const o = await ouvertureConcue(db, projectId);
-    if (o) return { messages: [], fiche: o.fiche, entreeAccroche: o.entreeAccroche };
+    if (o) return { messages: o.message ? [{ role: "assistant", content: o.message, at: new Date().toISOString() }] : [], fiche: o.fiche, entreeAccroche: o.entreeAccroche };
   }
   return { messages: messagesInitiaux(p), fiche: null, entreeAccroche: null };
 }
@@ -164,7 +164,7 @@ export async function relancerAccroche(conversationUuid: string): Promise<Result
   if (((conv.messages as MessageConversation[]) ?? []).length > 0) return ERR("L'entretien a déjà commencé : l'accroche ne change plus.");
   { const refus = await refusSiTacheActive(conv.id, "L'accroche est déjà en cours d'écriture.", ["tour"]); if (refus) return refus; }
   const o = await ouvertureConcue(db, conv.projectId);
-  if (!o) return ERR("Ce projet n'a pas de conception : pas d'accroche à écrire.");
+  if (!o?.entreeAccroche) return ERR("Ce projet n'a pas d'accroche à écrire.");
   await lancerAccroche(conv.id, conv.projectId, o.entreeAccroche);
   return { ok: true };
 }

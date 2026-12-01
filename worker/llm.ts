@@ -99,7 +99,8 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
   };
 
   let traceId: number | null = null;
-  const options = (run.options ?? {}) as { modele?: string; variante?: string; sansReflexion?: boolean };
+  // `corps` / `maxTokens`: a task that sets its own reasoning (the design form's pitch); otherwise the skill's configuration.
+  const options = (run.options ?? {}) as { modele?: string; variante?: string; sansReflexion?: boolean; corps?: Record<string, unknown>; maxTokens?: number };
   const debut = Date.now();
 
   try {
@@ -131,7 +132,8 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
       temperature: run.skill === "notes-entretien" ? 0.1 : run.skill === SKILL_REFERENCES_PLAN ? TEMPERATURE_REFERENCES_PLAN : undefined,
       variante: options.variante,
       // A brief update starts again from a draft: the reasoning only served the first version.
-      corps: options.sansReflexion ? CORPS_SANS_REFLEXION : undefined,
+      corps: options.sansReflexion ? CORPS_SANS_REFLEXION : options.corps,
+      maxTokens: options.maxTokens,
       controler: controleurPourSkill(run.skill, prep.controle),
       signal: abandon.signal,
       surProgres: (jetons) => {

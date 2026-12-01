@@ -17,6 +17,7 @@ import {
   SANS_DIALOGUE,
 } from "./design";
 import type { RythmeBrief } from "../agents/types";
+import { PITCH_MAX_LENGTH, PITCH_MIN_LENGTH, type PitchVersion } from "../pitch/pitch";
 
 /** The state of the design assistant (`/nouveau` page) on the browser side: starting values, moving from one step to the next, summary of
  * each step, session save, and payload sent to the server (which re-validates it: lib/projects/design.ts). Pure and without React,
@@ -36,14 +37,35 @@ export type EtatAssistant = {
   /** The music intention (preselected « discrète ») and its optional reference (« un peu comme… »). */
   musique: IntentionMusique;
   referenceMusique: string;
+  pitch: EtatPitch;
 };
 
-/** The form holds the FRAME only (2026-11-18): the genre and the story are decided in the interview. */
-export const ETAPES_ASSISTANT = ["Accueil", "Durée", "Langue", "Style", "Musique"] as const;
+/** What a task of the pitch step writes: an idea for whoever has none, the pitch, or a change to it. */
+const SORTES_TACHE = ["idee", "pitch", "retouche"] as const;
+export type SorteTache = (typeof SORTES_TACHE)[number];
+/** The ideas remembered, so that the next one differs. */
+export const IDEES_RETENUES = 8;
+
+/** The pitch step. `tache`: the writing under way in the worker's queue, kept here so that leaving the step does not lose it.
+ * `idees`: those the model proposed (while the field holds one of them, another may replace it). */
+export type EtatPitch = {
+  idee: string;
+  idees: string[];
+  genreTon: string;
+  reflexion: boolean;
+  versions: PitchVersion[];
+  tache: { runUuid: string; depuis: number; sorte: SorteTache } | null;
+};
+
+/** The pitch on screen (empty while there is none). */
+export const pitchCourant = (etat: Pick<EtatAssistant, "pitch">): string => etat.pitch.versions.at(-1)?.pitch ?? "";
+
+/** The form holds the FRAME (2026-11-18), then the pitch (2026-12-01); the rest of the story is dug in the interview. */
+export const ETAPES_ASSISTANT = ["Accueil", "Durée", "Langue", "Style", "Musique", "Pitch"] as const;
 /** Index of each step, so that screens never hard-code a number. */
-export const ETAPE = { accueil: 0, duree: 1, langue: 2, style: 3, musique: 4 } as const;
+export const ETAPE = { accueil: 0, duree: 1, langue: 2, style: 3, musique: 4, pitch: 5 } as const;
 export const DERNIERE_ETAPE = ETAPES_ASSISTANT.length - 1;
-/** The whole film strip, visible from the start page: the five choices, then what follows the project's creation. */
+/** The whole film strip, visible from the start page: the form's steps, then what follows the project's creation. */
 export const ETAPES_CONCEPTION = [...ETAPES_ASSISTANT, "Scénario", "Clap", "Avancée"] as const;
 export const CLE_SESSION = "cadence.conception.v1";
 
@@ -57,6 +79,7 @@ export function etatInitial(): EtatAssistant {
     style: null,
     musique: INTENTION_MUSIQUE_PAR_DEFAUT,
     referenceMusique: "",
+    pitch: { idee: "", idees: [], genreTon: "", reflexion: true, versions: [], tache: null },
   };
 }
 
@@ -70,6 +93,10 @@ export function styleComplet(style: StyleChoisi | null, styleUtilisable: (id: st
 /** We can leave step `i` for the next one. */
 export function etapeValide(i: number, etat: EtatAssistant, styleUtilisable: (id: string) => boolean): boolean {
   if (i === ETAPE.style) return styleComplet(etat.style, styleUtilisable);
+  if (i === ETAPE.pitch) {
+    const longueur = pitchCourant(etat).trim().length;
+    return !etat.pitch.tache && longueur >= PITCH_MIN_LENGTH && longueur <= PITCH_MAX_LENGTH;
+  }
   return true;
 }
 
@@ -100,6 +127,8 @@ export function resumeEtape(i: number, etat: EtatAssistant, nomStyle: (id: strin
       return etat.style.source === "libre" ? etat.style.nom.trim() || "Style libre" : (nomStyle(etat.style.styleId) ?? "");
     case ETAPE.musique:
       return LIBELLES_INTENTION_MUSIQUE[etat.musique];
+    case ETAPE.pitch:
+      return etat.pitch.tache ? "en cours" : pitchCourant(etat).trim() ? "Écrit" : "";
     default:
       return "";
   }
@@ -120,13 +149,16 @@ export function ambianceDuGenre(genre: string): { "--cn-hue": number; "--cn-lum"
 /** The ribbon's summaries of a CREATED project, one per `ETAPES_ASSISTANT` step (the choices are made: shown, not replayed). A project designed
  * before the music step shows « — » there. */
 export function resumesCadre(c: Conception, nomStyle: string): string[] {
-  return ["Film", minutesSecondes(c.dureeSecondes), c.langue, nomStyle, c.musique ? LIBELLES_INTENTION_MUSIQUE[c.musique.intention] : "—"];
+  return ["Film", minutesSecondes(c.dureeSecondes), c.langue, nomStyle, c.musique ? LIBELLES_INTENTION_MUSIQUE[c.musique.intention] : "—", c.pitch ? "Écrit" : "—"];
 }
 
 /** The payload sent to `creerProjetConcu` (the server re-validates it entirely). */
 export function versCharge(etat: EtatAssistant): Record<string, unknown> {
   const reference = etat.referenceMusique.trim();
+  const pitch = pitchCourant(etat).trim();
+  const genreTon = etat.pitch.genreTon.trim();
   return {
+    ...(pitch ? { pitch: { texte: pitch, ...(genreTon ? { genreTon } : {}) } } : {}),
     genres: [],
     dureeSecondes: etat.duree,
     rythme: etat.rythme,
@@ -139,6 +171,27 @@ export function versCharge(etat: EtatAssistant): Record<string, unknown> {
 }
 
 const entier = (v: unknown, min: number, max: number, defaut: number): number => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : defaut);
+
+const chaine = (v: unknown): string => (typeof v === "string" ? v : "");
+const enObjet = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+
+function lireEtatPitch(brut: unknown): EtatPitch {
+  const o = enObjet(brut);
+  const versions = (Array.isArray(o.versions) ? o.versions : []).map(enObjet).flatMap((v): PitchVersion[] => {
+    if (typeof v.pitch !== "string") return [];
+    const additions = (Array.isArray(v.additions) ? v.additions : []).map(enObjet).map((a) => ({ ingredient: chaine(a.ingredient), added: chaine(a.added) })).filter((a) => a.ingredient && a.added);
+    return [{ pitch: v.pitch, additions, ...(v.byHand === true ? { byHand: true } : {}) }];
+  });
+  const t = enObjet(o.tache);
+  return {
+    idee: chaine(o.idee),
+    idees: (Array.isArray(o.idees) ? o.idees : []).map(chaine).filter(Boolean).slice(-IDEES_RETENUES),
+    genreTon: chaine(o.genreTon),
+    reflexion: o.reflexion !== false,
+    versions,
+    tache: typeof t.runUuid === "string" && typeof t.depuis === "number" && (SORTES_TACHE as readonly unknown[]).includes(t.sorte) ? { runUuid: t.runUuid, depuis: t.depuis, sorte: t.sorte as SorteTache } : null,
+  };
+}
 
 /** Reads the state saved in session. An unexpected value falls back to its starting value (never an error: the session may come from
  * an older version of the page). */
@@ -176,5 +229,6 @@ export function lireEtatSauvegarde(brut: string | null): EtatAssistant | null {
     style,
     musique: (INTENTIONS_MUSIQUE as readonly unknown[]).includes(o.musique) ? (o.musique as IntentionMusique) : depart.musique,
     referenceMusique: typeof o.referenceMusique === "string" ? o.referenceMusique.slice(0, REFERENCE_MUSIQUE_MAX) : "",
+    pitch: lireEtatPitch(o.pitch),
   };
 }

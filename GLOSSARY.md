@@ -16,13 +16,17 @@ _À éviter_ : look, rendu, style tout court
 L'image unique qui présente un style graphique, avec un sujet pensé pour mettre ce style en valeur. Elle doit donner envie, elle ne sert pas à comparer les styles entre eux.
 _À éviter_ : vignette, image de test, sujet
 
+**Pitch** :
+La micro-histoire écrite à la dernière étape du formulaire de conception, en 2 à 5 phrases : qui, ce qu'il veut, ce qui l'en empêche, où et quand, ce qu'il risque, et la fin. L'utilisateur le fait proposer ou l'écrit lui-même, puis le retouche. C'est la base de l'entretien : il y tient lieu de synopsis.
+_À éviter_ : résumé, cœur
+
 **Entretien** :
-La conversation entre l'utilisateur et le scénariste qui fixe l'histoire avant le scénario. Elle se termine quand l'utilisateur le décide, ou quand l'application juge la fiche complète.
+La conversation entre l'utilisateur et le scénariste qui creuse l'histoire avant le scénario. Elle se termine quand l'utilisateur le décide, ou quand l'application juge la fiche complète.
 _À éviter_ : chat, interview, questionnaire
 
 **Synopsis** :
-L'histoire en 3 à 5 phrases : où l'on est, qui est le héros, ce qu'il veut, ce qui l'en empêche. Il ne contient pas la fin. C'est le premier point fixé dans l'entretien, et il est validé par l'utilisateur.
-_À éviter_ : pitch, résumé, cœur
+Pour les projets conçus sans pitch (avant le 2026-12-01) : l'histoire en 3 à 5 phrases, sans la fin, premier point fixé et validé dans l'entretien.
+_À éviter_ : résumé, cœur
 
 **Fiche du film** :
 Ce que l'entretien a fixé, lu comme une fiche : synopsis, cadre, séquence, personnages, lieux et ce qui reste à définir.

@@ -105,7 +105,7 @@ export type MessageConversation = {
 export type EtatTache = {
   runUuid: string;
   /** The task's `but`: what it produces. */
-  but: "tour" | "brief" | "proposition" | "affiche" | "essai";
+  but: "tour" | "brief" | "proposition" | "affiche" | "essai" | "pitch";
   statut: "en_attente" | "en_cours" | "termine" | "echoue" | "annulee";
   /** Output tokens received (the maximum is unknown: a counter, not a bar). */
   progressionJetons: number | null;

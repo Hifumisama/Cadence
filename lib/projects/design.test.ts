@@ -5,7 +5,7 @@ import { compilerSchema } from "../llm/validation";
 import { entreeNotes, manquesFiche, ficheComplete } from "../agents/sheet";
 import { SCHEMA_BRIEF, briefVide } from "../agents/brief";
 
-import { entreeAccroche, MARQUE_PROJET_CONCU } from "../agents/hook";
+import { entreeAccroche, MARQUE_PROJET_CONCU, ouverturePitch } from "../agents/hook";
 import {
   DUREE_MAX_SECONDES,
   DUREE_MIN_SECONDES,
@@ -145,6 +145,28 @@ test("conception sans genre (2026-11-18) : le genre se décide dans l'entretien,
   const sans = ficheDepuisConception({ ...c, musique: { intention: "aucune" } }, r.style);
   assert.equal(sans.contenu.musique, "N/A");
   assert.equal(sans.statuts.musique, "fourni");
+});
+
+test("pitch validé : il devient le synopsis et la fin de la fiche, et l'entretien ne le redemande pas", () => {
+  const c = valide({ genres: [], pitch: { texte: "  Une gardienne de phare éteint la lampe pour sauver un bateau.  " } });
+  assert.deepEqual(c.pitch, { texte: "Une gardienne de phare éteint la lampe pour sauver un bateau." });
+  assert.ok(!validerConception({ ...base, pitch: { texte: "trop court" } }, BIBLIO).ok);
+  const r = resoudreStyle(c, BIBLIO);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  const fiche = ficheDepuisConception(c, r.style);
+  assert.equal(fiche.contenu.arc, c.pitch!.texte);
+  assert.deepEqual([fiche.statuts.arc, fiche.statuts.fin], ["fourni", "fourni"]);
+  assert.deepEqual(entreeNotes([], fiche).aTrancher, ["genreTon", "personnages", "moments"]);
+  const typed = ficheDepuisConception({ ...c, pitch: { ...c.pitch!, genreTon: "conte sombre" } }, r.style);
+  assert.deepEqual([typed.contenu.genreTon, typed.statuts.genreTon], ["conte sombre", "fourni"]);
+
+  assert.match(informationsFormat(c), /tient lieu de synopsis/);
+  const conv = [{ role: "assistant" as const, content: ouverturePitch(c) }, { role: "user" as const, content: "Un ton sombre" }];
+  const tour = entreeTour(conv, fiche, { manques: ["le ton et le genre"], complete: false, synopsisAcquis: true }, informationsFormat(c)).at(-1)!.content;
+  assert.doesNotMatch(tour, /première étape, le synopsis/);
+  assert.match(ouverturePitch(c), /quel ton/);
+  assert.match(ouverturePitch({ pitch: { texte: "x", genreTon: "conte" } }), /ton héros/);
 });
 
 test("verrousDeConception : le cadre (et la musique quand il n'y en a pas) ; rien pour un projet sans conception", () => {

@@ -4,7 +4,7 @@ import type { Db } from "../agents/appliers/common";
 import { briefVide } from "../agents/brief";
 import { synchroniserClauseStyle } from "../agents/brief-db";
 import type { BriefContenu } from "../agents/types";
-import { entreeAccroche } from "../agents/hook";
+import { entreeAccroche, ouverturePitch } from "../agents/hook";
 import type { Fiche } from "../agents/sheet";
 import { ficheDepuisConception, validerConception, type Conception, type StyleResolu } from "./design";
 
@@ -63,11 +63,11 @@ export async function poserStyleDuProjet(db: Db, projectId: number, style: Style
   return { ok: true };
 }
 
-/** Opening a DESIGNED project: the interview sheet pre-filled and the input of the skill that writes the screenwriter's hook (the model
- * writes it: see `hook.ts`). The style comes from the project's brief (name and clause set at creation) and not from the library: a
+/** Opening a DESIGNED project: the interview sheet pre-filled, then the screenwriter's first message. With a pitch it is written in
+ * code (`message`); without (projects designed before), the model writes it from `entreeAccroche` (see `hook.ts`). The style comes from the project's brief (name and clause set at creation) and not from the library: a
  * style removed from the library since does not break an existing project. Null for a project without design (the interview then opens as
  * before, with the three-track hook). */
-export async function ouvertureConcue(db: Db, projectId: number): Promise<{ fiche: Fiche; entreeAccroche: ReturnType<typeof entreeAccroche> } | null> {
+export async function ouvertureConcue(db: Db, projectId: number): Promise<{ fiche: Fiche; message: string | null; entreeAccroche: ReturnType<typeof entreeAccroche> | null } | null> {
   const conception = await lireConception(db, projectId);
   if (!conception) return null;
   const [b] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
@@ -75,6 +75,7 @@ export async function ouvertureConcue(db: Db, projectId: number): Promise<{ fich
   if (!style?.clause?.trim()) return null;
   return {
     fiche: ficheDepuisConception(conception, { nom: style.nom, clause: style.clause, promptImage: "" }),
-    entreeAccroche: entreeAccroche(conception, { nom: style.nom, clause: style.clause }),
+    message: conception.pitch ? ouverturePitch(conception) : null,
+    entreeAccroche: conception.pitch ? null : entreeAccroche(conception, { nom: style.nom, clause: style.clause }),
   };
 }

@@ -22,12 +22,13 @@ import { luminositeAmbiance } from "@/lib/projects/design";
 import { SceneAccueil, SceneDuree, SceneLangue, SceneMusique } from "./Scenes";
 import { Glissiere } from "./Slider";
 import { SceneStyle } from "./SceneStyle";
+import { ScenePitch } from "./PitchScene";
 import type { MajEtat, StyleVue } from "./types";
 
 /** What is missing to move forward, per step (shown in the action bar while « Continuer » is greyed out). */
-const INVITES: Record<number, string> = { [ETAPE.style]: "Choisis un style, ou écris le tien." };
+const INVITES: Record<number, string> = { [ETAPE.style]: "Choisis un style, ou écris le tien.", [ETAPE.pitch]: "Fais proposer un pitch, ou écris le tien." };
 
-/** A project's design page: five scenes (welcome, duration, language, style, music: the FRAME only, the genre is decided in the interview), a filmstrip ribbon of the eight steps for navigation,
+/** A project's design page: six scenes (welcome, duration, language, style, music: the FRAME; then the pitch), a filmstrip ribbon of the nine steps for navigation,
  * an ambient light that follows the choices. The state lives here and in the browser session (nothing is created until the screenwriter has been met:
  * abandoning leaves no project). At the last step, the project is created server-side (app/nouveau/actions.ts) with its pre-filled interview
  * sheet, then the interview opens. Plan: docs/PLAN_CONCEPTION_PROJET.md. */
@@ -158,6 +159,7 @@ export function ConceptionAssistant({ styles }: { styles: StyleVue[] }) {
         {etape === ETAPE.langue ? <SceneLangue etat={etat} maj={maj} /> : null}
         {etape === ETAPE.style ? <SceneStyle etat={etat} maj={maj} styles={styles} /> : null}
         {etape === ETAPE.musique ? <SceneMusique etat={etat} maj={maj} /> : null}
+        {etape === ETAPE.pitch ? <ScenePitch etat={etat} maj={maj} /> : null}
       </div>
 
       <div className="cn-barre" role="group" aria-label="Avancer dans la conception">
@@ -179,7 +181,7 @@ export function ConceptionAssistant({ styles }: { styles: StyleVue[] }) {
         <div className="cn-lightbox" role="dialog" aria-modal="true" aria-label="Avant de rencontrer le scénariste" onClick={() => setConfirmer(false)} onKeyDown={(e) => e.key === "Escape" && setConfirmer(false)}>
           <div className="cn-confirmation" onClick={(e) => e.stopPropagation()}>
             <b>Avant de rencontrer le scénariste</b>
-            <p>Une fois l’entretien commencé, <b className="cn-fige">ce cadre est posé</b> : durée, langue, style et musique ne changent plus que si tu le demandes au scénariste, qui te le fera confirmer.</p>
+            <p>Une fois l’entretien commencé, <b className="cn-fige">ce cadre est posé</b> : durée, langue, style et musique ne changent plus que si tu le demandes au scénariste, qui te le fera confirmer. Ton pitch sert de base à l’histoire : tu pourras la faire évoluer avec lui.</p>
             <div className="cn-confirmation-actions">
               <button type="button" className="btn" autoFocus onClick={() => setConfirmer(false)}>Revenir aux choix</button>
               <button type="button" className="btn btn-gold" onClick={() => void rencontrer()}>Rencontrer le scénariste</button>

@@ -103,6 +103,9 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "conversation-agent": 3000,
   // ≤ 300 expected tokens (6 references, 2 missing): beyond 800, the small skill loops.
   "references-plan": 800,
+  // One paragraph and the list of additions: ~400 expected tokens.
+  pitch: 1000,
+  "pitch-idea": 300,
 };
 
 /** Output token limit of a skill: `LLM_MAX_TOKENS_<SKILL>` otherwise `LLM_MAX_TOKENS`, otherwise the skill's default

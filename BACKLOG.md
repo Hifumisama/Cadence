@@ -7,7 +7,10 @@ Risque : **faible** / **moyen** (creuser le besoin avant de coder) / **haut** (a
 ## En cours (1 au plus)
 Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · budget (soirées) · étape 1 testable en vrai.
 
-- *(à choisir au prochain tri)*
+- **La matière première, à commencer par le pitch** (moyen). Branche `essai-pitch-a-trous` : le pitch est la dernière étape de `/nouveau` (proposé ou écrit à la main, retouché dans le texte ou sur demande), puis sert de base à l'entretien ; skill `pitch`, modèle `qwen3.8-27b-swift1.5-mtp-thinking-m`, écrit par le worker.
+  - Décidé le 2026-12-01 : les deux modes de création sont gardés, avec réflexion (40 à 75 s, suit mieux les consignes) et sans (2 à 4 s). Les retouches se font sans réflexion. Le pitch tient lieu de synopsis et dit la fin.
+  - Écartés après essai : texte à trous, six lignes à valider.
+  - Reste : un parcours complet en vrai (pitch, entretien, clap) ; juger les histoires (encore inégales, surtout comédie et film long).
 
 ## Prochain (3 au plus)
 1. **Leçons du film 264 pour le scénariste et le scénario** (moyen). Le film le plus abouti ; plans 1 à 5 sans retouche. À traduire en règles :

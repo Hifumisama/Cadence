@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Film pitch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pitch", "additions"],
+  "properties": {
+    "pitch": { "type": "string", "minLength": 1, "maxLength": 1200, "description": "(French) The pitch text: 2 to 5 short sentences." },
+    "additions": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "(French) One item per ingredient you added.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ingredient", "added"],
+        "properties": {
+          "ingredient": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "added": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    }
+  }
+}

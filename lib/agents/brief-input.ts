@@ -21,7 +21,7 @@ const brouillonEnTexte = (o: unknown): string => JSON.stringify(o);
 
 /** What the code tells the agent after applying the last message to the sheet: the essentials still to ask (`manques`), the
  * details to specify next (`details`, in order: costumes, sets, effects and props, continuity), or "it's complete". */
-export type RappelFiche = { manques: string[]; details?: string[]; complete: boolean };
+export type RappelFiche = { manques: string[]; details?: string[]; complete: boolean; /** The synopsis step is already done: the pitch of the design form stands for it. */ synopsisAcquis?: boolean };
 
 /** Messages of one `conversation-agent` turn: the conversation, with the code's notes attached to the LAST user message (the sheet
  * as it stands after this message, what is still to ask). The stored conversation is never modified:
@@ -58,7 +58,7 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
     ? ` Les moments sont l'étape en cours (${notes} noté${notes > 1 ? "s" : ""}${vises ? ` ; la durée en appelle au moins ${vises}, un moment distinct toutes les dix secondes environ` : ""}). Avant de les proposer, assure-toi de savoir ce qui fait basculer l'histoire ; puis propose toi-même la suite complète dans le champ « sequence » (jamais en liste dans ta réponse), une phrase par moment (qui fait quoi, où, avec une action visible ; jamais une pose : une transformation arrive PENDANT que le personnage agit), en gardant à leur place ceux qu'il a déjà dits, et demande-lui de la valider ou de la changer. Jamais « statique », « immobile » ou « figé » comme qualité d'un personnage.`
     : "";
   // The synopsis comes first (test feedback 2026-11-23): nothing else is dug before the user has validated one.
-  const synopsisAFaire = !rappel.complete && !synopsisDejaValide(utilisateur);
+  const synopsisAFaire = !rappel.complete && !rappel.synopsisAcquis && !synopsisDejaValide(utilisateur);
   if (synopsisAFaire) {
     contenu += `
 

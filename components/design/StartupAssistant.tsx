@@ -123,7 +123,7 @@ export function DemarrageAssistant({
           {etape === CLAP ? (
             <>Relis la planche, donne un titre, puis <b>lance la préparation</b> en bas de page.</>
           ) : !parle ? (
-            <>Raconte ton histoire au scénariste : <b>le clap s’ouvrira ensuite</b>.</>
+            <>Réponds au scénariste : <b>le clap s’ouvrira ensuite</b>.</>
           ) : actif ? (
             <>Le scénariste écrit… <b>le clap t’attend juste après</b>.</>
           ) : conv.briefPret ? (

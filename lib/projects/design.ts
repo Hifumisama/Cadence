@@ -1,4 +1,5 @@
 import { SECTIONS_CADRE, type Fiche } from "../agents/sheet";
+import { PITCH_MAX_LENGTH, PITCH_MIN_LENGTH } from "../pitch/pitch";
 import { RYTHMES_BRIEF, type RythmeBrief } from "../agents/types";
 import type { StyleBibliotheque } from "../styles/library";
 
@@ -85,7 +86,12 @@ export type Conception = {
   style: StyleConception;
   /** Absent for projects designed before 2026-11-18 (their music follows the creativity, as before). */
   musique?: MusiqueConception;
+  /** The pitch validated at the last step of the form (2026-12-01), with the genre and tone the user typed there, if any. Absent
+   * for projects designed before: their story starts in the interview. */
+  pitch?: { texte: string; genreTon?: string };
 };
+
+const GENRE_TON_MAX = 120;
 
 /** The style as the project uses it: the name and the short clause (video, brief), the long prompt (images). */
 export type StyleResolu = { nom: string; clause: string; promptImage: string; image?: string };
@@ -190,6 +196,16 @@ export function validerConception(brut: unknown, bibliotheque: readonly Pick<Sty
     if (promptImage && clause && nom.length <= 120) style = { source: "libre", nom, promptImage, clause, ...(image ? { image } : {}) };
   } else erreurs.push("Style : choisis un style de la bibliothèque ou un style libre.");
 
+  let pitch: Conception["pitch"];
+  if (o.pitch !== undefined) {
+    const p = objet(o.pitch);
+    const t = texte(p.texte);
+    const genreTon = texte(p.genreTon);
+    if (t.length < PITCH_MIN_LENGTH || t.length > PITCH_MAX_LENGTH) erreurs.push(`Pitch : de ${PITCH_MIN_LENGTH} à ${PITCH_MAX_LENGTH} caractères.`);
+    else if (genreTon.length > GENRE_TON_MAX) erreurs.push(`Genre et ton : au plus ${GENRE_TON_MAX} caractères.`);
+    else pitch = { texte: t, ...(genreTon ? { genreTon } : {}) };
+  }
+
   if (erreurs.length || !style) return { ok: false, erreurs };
   return {
     ok: true,
@@ -202,6 +218,7 @@ export function validerConception(brut: unknown, bibliotheque: readonly Pick<Sty
       langueChoisie: o.langueChoisie === true,
       style,
       ...(musique ? { musique } : {}),
+      ...(pitch ? { pitch } : {}),
     },
   };
 }
@@ -221,7 +238,8 @@ export function resoudreStyle(c: Pick<Conception, "style">, bibliotheque: readon
 }
 
 /** The interview sheet pre-filled by the design: everything is « fourni » (the user chose it, or validated the default value by
- * going through the screen). Result: `aTrancher` is reduced to the arc, the ending and the hero, without touching the interview logic.
+ * going through the screen). The pitch becomes the story (`arc`) and settles the ending, which it tells. Result: what is left to
+ * settle is the tone (unless typed with the pitch), the hero and the moments, without touching the interview logic.
  * The sheet contains ONLY the style's name and clause: the long prompt and the image stay out of the model's view. */
 export function ficheDepuisConception(c: Conception, style: StyleResolu): Fiche {
   const contenu: Record<string, unknown> = {
@@ -233,8 +251,9 @@ export function ficheDepuisConception(c: Conception, style: StyleResolu): Fiche 
     langueDialogues: c.langue,
     dureeEpisodeSecondes: c.dureeSecondes,
     rythme: c.rythme,
+    ...(c.pitch ? { arc: c.pitch.texte, ...(c.pitch.genreTon ? { genreTon: c.pitch.genreTon } : {}) } : {}),
   };
-  const statuts = Object.fromEntries(Object.keys(contenu).map((k) => [k, "fourni" as const]));
+  const statuts = Object.fromEntries([...Object.keys(contenu), ...(c.pitch ? ["fin"] : [])].map((k) => [k, "fourni" as const]));
   return { contenu, statuts };
 }
 
@@ -253,10 +272,11 @@ export function valeursParDefaut(c: Conception): { duree: boolean; langue: boole
 }
 
 /** What the conversation agent knows in addition to the brief: a project is a film (not a section of the brief). */
-export function informationsFormat(c?: Pick<Conception, "musique"> | null): string {
+export function informationsFormat(c?: Pick<Conception, "musique" | "pitch"> | null): string {
   const lignes = ["Format : un film (un seul bloc, une seule histoire)."];
   const m = c?.musique;
   if (m) lignes.push(`Musique voulue : ${intentionMusiqueTexte(m)}.`);
+  if (c?.pitch) lignes.push("Le pitch que l'utilisateur a validé dans le formulaire est noté dans « arc » : il tient lieu de synopsis et dit déjà la fin. Ne propose pas de synopsis, ne redemande ni l'histoire ni la fin.");
   return lignes.join("\n");
 }
 
