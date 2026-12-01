@@ -4,6 +4,8 @@ Refonte des fondations, fin de phase 1 : `audit/claude/03-feuille-de-route.md`, 
 
 **Écrite avant tout appel et tout rendu**, pendant la nuit autonome du 2026-11-30. Les choix marqués « défaut » sont réversibles et repris dans le [rapport de nuit](../handoff/12-rapport-nuit.md).
 
+> **Avant de voter, ne lis pas la section « Résultats » plus bas** : elle dit ce que contient chaque bras.
+
 ## Question
 
 La chaîne Cadence complète vaut-elle `main` (Open H3 IR) sur le film 264 ? Le verdict conditionne le retrait d'Open H3 IR.
@@ -101,6 +103,18 @@ Nuit du 2026-11-30, modèle `qwen3.8-27b-swift1.5-mtp-thinking-m`, commit `719f6
 | la consolidation signale deux fois un pinceau « laissé » dans la clairière, alors qu'il est rangé dans le sac | consolidation (`world.ts`) | faux positifs |
 | descriptions du traducteur de 106 à 215 mots (guide : 350 à 500) | traducteur (signal) | non prouvé |
 
-### Rendus et duel
+### Rendus
 
-À compléter.
+Essai `labo/runs/2026-11-30-23-19-30-rendu-p3p5` : **27 clips sur 27**, 1 h 14 de GPU, aucune panne ni relance. Contrôle technique : pistes vidéo et son présentes, aucune image noire ni silence prolongé. Claude n'a pas regardé les vidéos du duel.
+
+| Scène | A (re-rendu) | B |
+|---|---|---|
+| 1 | 15,3 s, 2 clips | 15,3 s, 2 clips |
+| 2 | 38,7 s, 4 clips dont 2 « suite » | 41,6 s, 6 clips |
+| 3 | 57,5 s, 6 clips dont 2 « suite » | 59,5 s, 7 clips |
+
+**Déterminisme confirmé sur le pipeline actuel** : le plan 1379 re-rendu cette nuit est identique au pixel près au re-rendu du 30/11 en journée (PSNR infini), contre 20 dB face au rendu d'origine du 18/11.
+
+### Duel
+
+Deux pages montées (`meme-pipeline/` et `originaux/` dans l'essai), servies une fois pour contrôle puis arrêtées, **aucune réponse enregistrée**. **En attente de ton vote.**

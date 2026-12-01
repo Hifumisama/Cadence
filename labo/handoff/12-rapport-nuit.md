@@ -1,12 +1,16 @@
 # Rapport de la nuit du 2026-11-30
 
-Session autonome, selon la charte de la [passation 11](11-reprise-refonte.md). **Rapport en cours** : les rendus du duel tournent.
+Session autonome, selon la charte de la [passation 11](11-reprise-refonte.md).
+
+> **Avant de voter, lis seulement les sections 1 à 3.** La section 4, la fiche du duel, le bilan et les ADR disent ce que contient chaque bras.
 
 ## 1. Résumé
 
-- **Faits à révéler** : corrigés et vérifiés.
-- **Duel final P3+P5** : texte prêt, 27 clips en cours de rendu. Les médias de 264 ont été retrouvés sur le serveur ComfyUI.
-- **Bilan de phase 1** et **ADR 0002 à 0008** : en brouillon, statut « proposé ».
+1. **Le duel final est prêt** : 27 clips rendus sans échec, deux pages montées, aucune réponse enregistrée.
+2. **Faits à révéler** : corrigés et vérifiés.
+3. **Bilan de phase 1** et **ADR 0002 à 0008** : en brouillon, statut « proposé ».
+4. Les médias de 264, absents de cette machine, ont été retrouvés sur le serveur ComfyUI.
+5. Rien sur `main`, ni prod, ni base, aucun code de la phase 3.
 
 ```
 Phase 0  Sécurité de main      ██████████  fait
@@ -15,20 +19,57 @@ Phase 1  Prototypes au labo    █████████░  il manque ton vot
          P8  narratif          ██████████  faits à révéler corrigés cette nuit
          P2  découpage         ██████████  retenu (dérogation)
          P4  écriture          ██████████  enveloppe retenue
-         P3+P5 duel final      ███████░░░  rendus en cours
+         P3+P5 duel final      █████████░  à jouer
 Phase 2  Contrats (ADR)        ██░░░░░░░░  brouillons, pas commencée
 Phases 3 à 6                   ░░░░░░░░░░
 ```
 
 ## 2. Décisions gardées pour toi
 
-À compléter après les rendus.
+### Avant de jouer
 
-## 3. Ce qui t'attend
+| # | Décision | Options | Ma recommandation |
+|---|---|---|---|
+| 1 | **Quelle page jouer ?** (une seule) | a. « même pipeline » : les prompts de `main` re-rendus cette nuit · b. « originaux » : les rendus de `main` du 18/11, prévus par la passation | **a.** Le pipeline de rendu a changé depuis le 18/11 (même prompt, même seed, vidéo différente) ; a compare les textes à matériel égal |
+| 2 | **La règle de décision** | a. Cadence vaut `main` s'il gagne ou fait égalité sur **chacune des 3 scènes**, sans défaut de format visible · b. une autre, fixée avant de voter | **a**, l'arbitrage A du doc 02 étendu à 3 scènes |
 
-À compléter après les rendus.
+### Après le vote
+
+| # | Décision | Ce qu'elle débloque |
+|---|---|---|
+| 3 | Open H3 IR : retrait, adaptateur temporaire avec date, ou maintien (l'ADR 0001 le garde aujourd'hui) | ADR 0006, doc 02 §10 |
+| 4 | Point d'étape de la phase 1 : continuer, réorienter, arrêter une approche | la phase 2 |
+| 5 | La tranche sans continuation entre clips, alors que `main` sait enchaîner | ADR 0007 |
+| 6 | Cabine 7 jouée dans l'appli : où en es-tu ? | la tranche (phase 3) |
+| 7 | Les « à trancher » de chaque ADR, avec ma recommandation dans chacun | la phase 2 |
+
+## 3. Ce qui t'attend : le duel
+
+**Lancer la page**, dans PowerShell, depuis le dossier du dépôt :
+
+```powershell
+npx tsx labo/src/cli.ts video-duels "D:/Projets Vidéos/Cadence/labo/runs/2026-11-30-23-19-30-rendu-p3p5/meme-pipeline/duels.json"
+```
+
+Puis ouvrir l'adresse affichée (`http://127.0.0.1:4751/`). La commande s'arrête seule une fois tes réponses enregistrées. Pour la page « originaux », remplace `meme-pipeline` par `originaux`.
+
+- **3 duels**, un par scène, joués d'un bout à l'autre : environ 4 minutes de vidéo en tout.
+- **Une question** : « Laquelle gardes-tu ? » (ou « égalité », « aucune », « je passe »).
+- **À regarder** : l'enchaînement des actions ; les défauts de format (sujets confondus, texte parasite, prise manquante) ; le ton aventureux que tu demandais pour la scène 2.
+
+**Le verdict**, après le vote :
+
+```powershell
+npx tsx labo/src/cli.ts video-duels-score "D:/Projets Vidéos/Cadence/labo/runs/2026-11-30-23-19-30-rendu-p3p5/meme-pipeline/lecture" --pair "A,B"
+```
+
+Je n'ai **pas regardé** les vidéos du duel : contrôle technique seulement (pistes, durées, ni image noire ni silence), et la page servie une fois puis arrêtée. Si le port 4751 est pris, un ancien `node` est à arrêter.
+
+---
 
 ## 4. Détail par étape
+
+> Cette section dit ce que contient chaque bras.
 
 ### Mise en route sur la nouvelle machine
 
@@ -47,12 +88,13 @@ Phases 3 à 6                   ░░░░░░░░░░
 - **Défaut antérieur découvert** : une scène du scénario fourni disparaît parfois (ancienne consigne 1/14, nouvelle 3/16, même cas).
 - Essais : `labo/runs/2026-11-30-22-42-29…22-50-50-dramaturgie-p8-dramaturgie`. 40 appels, 0 échec.
 
-### Étape 2 — Duel final P3+P5
+### Étape 2 — Duel final P3+P5 (prêt)
 
-- Fiche écrite et commitée **avant** tout appel (`719f6d1`) : [experiment-p3p5-final.md](../proposals/experiment-p3p5-final.md).
-- Texte du bras B : écriture r1, vision, découpage r1, 15 traductions conformes. Détail et défauts vus sur le texte dans la fiche.
-- **Médias de 264** : absents de cette machine, mais le serveur ComfyUI avait les 11 images de référence et les 12 rendus de `main`. Copiés (lecture seule) dans `labo/runs/p3p5-media/`, ignoré par git. Les 6 images envoyées aussi par le labo aujourd'hui sont identiques à l'octet.
-- Rendus : 27 clips (12 pour A re-rendu, 15 pour B), en cours.
+- Fiche écrite et commitée **avant** tout appel (`719f6d1`) : [experiment-p3p5-final.md](../proposals/experiment-p3p5-final.md). Elle donne les essais, les chiffres, les choix entre répétitions et **les défauts du bras B vus sur le texte avant rendu**, non corrigés exprès.
+- Médias de 264 : le serveur ComfyUI avait les 11 images de référence et les 12 rendus de `main`. Copiés (lecture seule) dans `labo/runs/p3p5-media/`, ignoré par git, avec leur provenance. Les 6 images envoyées aussi par le labo le 30/11 sont identiques à l'octet.
+- Outillage ajouté : mission « vision de réalisation », rendus « suite » au labo, commandes `p3p5-*`.
+- Rendus : 27/27, 74 min, aucune panne.
+- Déterminisme confirmé à pipeline constant (PSNR infini sur 1379).
 
 ### Étapes 3 et 4 — Bilan et ADR (brouillons)
 
@@ -61,15 +103,22 @@ Phases 3 à 6                   ░░░░░░░░░░
 - Aucun schéma de données, aucune migration, aucun code de la phase 3.
 - `BACKLOG.md` : ligne « En cours » mise à jour.
 
+### Étape 5 — Corrections prouvées
+
+En cours.
+
 ## 5. Décidé par défaut
 
 - Modèle LLM : celui des essais de la phase 1.
 - Étape 1 : 36 appels de plus que les 4 prévus, pour vérifier que la règle ne supprime pas de vraies révélations et qu'elle n'est pas la cause de la scène perdue.
-- Duel : récit = traitement existant de 264 (pas de nouvelle dramaturgie) ; durées de scène = celles de l'app (15, 40, 58 s, alors que le traitement vise 47 s pour la scène 2) ; style et musique = ceux des clips de référence de P1.
-- Duel : bras A re-rendu sur le pipeline actuel, en plus des rendus d'origine prévus par la passation.
+- Duel : récit = traitement existant de 264 (pas de nouvelle dramaturgie) ; durées de scène visées = celles de l'app (15, 40, 58 s, alors que le traitement vise 47 s pour la scène 2) ; style et musique = ceux des clips de référence de P1.
+- Duel : bras A re-rendu sur le pipeline actuel, en plus des rendus d'origine prévus par la passation (décision 1).
 - Vision de réalisation : forme décrite dans la fiche, un appel avec réflexion.
 - Identités de la scène 3 réécrites en français depuis les fiches de `main` (`labo/datasets/p3p5-identites.json`, ignoré par git).
 
 ## 6. Temps GPU et LLM
 
-À compléter.
+| Poste | Quantité | Temps |
+|---|---|---|
+| LLM, jusqu'à 1 h 37 | 68 appels, 72 réponses | 23 min |
+| Rendus vidéo | 27 clips | 74 min |

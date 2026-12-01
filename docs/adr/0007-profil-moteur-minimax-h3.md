@@ -20,7 +20,7 @@ Doc 02 §0 et §4 : les capacités du moteur sont des données ; les missions cr
 
 ## Deux constats de la nuit du 30/11
 
-1. **Le déterminisme est lié à la version du pipeline.** Entre le 18/11 et le 30/11, le même prompt et la même seed ont cessé de donner la même vidéo (1379, PSNR 20 dB). Cause probable, non isolée : le changement d'encodeur de texte (`3ab8691`). Proposition : la prise enregistre la version du profil (modèles et graphe), et la règle de `CLAUDE.md` sur le déterminisme le dit.
+1. **Le déterminisme est lié à la version du pipeline.** Entre le 18/11 et le 30/11, le même prompt et la même seed ont cessé de donner la même vidéo (1379, PSNR 20 dB). Cause probable, non isolée : le changement d'encodeur de texte (`3ab8691`). À l'inverse, à pipeline constant, deux séances à quelques heures d'écart donnent une vidéo identique au pixel près. Proposition : la prise enregistre la version du profil (modèles et graphe), et la règle de `CLAUDE.md` sur le déterminisme le dit.
 2. **La continuation par latent existe dans `main`** (« suite », `VID_Generation_suite.json`) et 4 des 12 plans de 264 l'utilisent. Le profil de la tranche ne la déclare pas : un plan de plus de 10 s remonte à la réalisation. C'est une **régression assumée** par rapport à `main`, à confirmer en la sachant : le chantier latents reste gelé.
 
 ## À trancher
