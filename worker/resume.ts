@@ -1,7 +1,7 @@
 import { unlink } from "node:fs/promises";
 import { balayerEssaisSansTache } from "../lib/agents/asset-attempt";
 import { join } from "node:path";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "../db";
 import { agentRuns, assetGenerations, jobs } from "../db/schema";
 import { finirAnnulationImage, finirAnnulationLlm, finirAnnulationVideo } from "../lib/tasks/cancellation-db";
@@ -28,7 +28,8 @@ import type { ComfyUIClient } from "./comfyui/types";
 //   cut HTTP connection has already stopped the generation on the llama.cpp side.
 //
 // The operation is idempotent (only touches what is « en cours »). Stop the
-// known ComfyUI prompts before settling the database rows and taking new work.
+// known ComfyUI prompts before settling their rows; while ComfyUI cannot confirm, only
+// its own lane waits (the rest of the worker runs).
 //
 // TRAP: we assume ONE SINGLE worker on the database. If a second worker runs
 // (e.g. a forgotten container), its tasks in progress would be resumed wrongly.
@@ -44,17 +45,26 @@ export function fichiersOrphelins(g: { assetId: number; apercuFichier: string | 
   return g.apercuFichier ? [cheminGenerationMedia(g.assetId, g.apercuFichier)] : [];
 }
 
-export async function reprendreOrphelines(
+/** The rows whose ComfyUI prompt is confirmed out of the queue (or never had one). */
+async function settled<T extends { comfyuiPromptId: string | null }>(client: ComfyUIClient, rows: T[]): Promise<T[]> {
+  const out: T[] = [];
+  for (const row of rows) {
+    if (!row.comfyuiPromptId || await annulerCoteComfyUI(client, row.comfyuiPromptId) !== "sans_effet") out.push(row);
+  }
+  return out;
+}
+
+/** Images and videos. A row ComfyUI cannot confirm stays « en cours » and is counted in `pending`: call again until it is 0,
+ * and take no ComfyUI task before (this function would resume it). */
+export async function reprendreRendus(
   client: ComfyUIClient,
   mediaRoot: string,
-): Promise<{ images: number; videos: number; llm: number; annulees: number }> {
-  const images = await db.select().from(assetGenerations).where(eq(assetGenerations.statut, "en_cours"));
-  const videoJobs = await db.select().from(jobs).where(eq(jobs.statut, "en_cours"));
-  for (const { comfyuiPromptId } of [...images, ...videoJobs]) {
-    if (comfyuiPromptId && await annulerCoteComfyUI(client, comfyuiPromptId) === "sans_effet") {
-      throw new Error(`La sortie de la file ComfyUI n’a pas pu être confirmée pour ${comfyuiPromptId}.`);
-    }
-  }
+): Promise<{ images: number; videos: number; annulees: number; pending: number }> {
+  const runningImages = await db.select().from(assetGenerations).where(eq(assetGenerations.statut, "en_cours"));
+  const runningVideos = await db.select().from(jobs).where(eq(jobs.statut, "en_cours"));
+  const images = await settled(client, runningImages);
+  const confirmedVideos = await settled(client, runningVideos);
+  const pending = runningImages.length - images.length + runningVideos.length - confirmedVideos.length;
   let annuleesImages = 0;
   let annuleesVideos = 0;
   for (const g of images) {
@@ -85,7 +95,8 @@ export async function reprendreOrphelines(
     }
   }
 
-  for (const j of await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.statut, "en_cours"), isNotNull(jobs.annulationDemandeeAt)))) {
+  const ids = confirmedVideos.map((j) => j.id);
+  for (const j of await db.select({ id: jobs.id }).from(jobs).where(and(inArray(jobs.id, ids), eq(jobs.statut, "en_cours"), isNotNull(jobs.annulationDemandeeAt)))) {
     await finirAnnulationVideo(j.id);
     annuleesVideos++;
   }
@@ -93,8 +104,14 @@ export async function reprendreOrphelines(
   const videos = await db
     .update(jobs)
     .set({ statut: "en_attente", startedAt: null })
-    .where(eq(jobs.statut, "en_cours"))
+    .where(and(inArray(jobs.id, ids), eq(jobs.statut, "en_cours")))
     .returning({ id: jobs.id });
+
+  return { images: images.length - annuleesImages, videos: videos.length, annulees: annuleesImages + annuleesVideos, pending };
+}
+
+/** LLM calls: no ComfyUI needed. Only at startup, before any call is taken. */
+export async function reprendreAppels(): Promise<{ llm: number; annulees: number }> {
 
   // LLM calls: a cancellation flag already set takes precedence over « interrompue ».
   let annuleesLlm = 0;
@@ -115,10 +132,5 @@ export async function reprendreOrphelines(
   // An asset attempt whose translation was interrupted would stay « en traduction » forever: it is marked cancelled (it can be relaunched).
   if (llm > 0) await balayerEssaisSansTache(db);
 
-  return {
-    images: images.length - annuleesImages,
-    videos: videos.length,
-    llm,
-    annulees: annuleesImages + annuleesVideos + annuleesLlm,
-  };
+  return { llm, annulees: annuleesLlm };
 }

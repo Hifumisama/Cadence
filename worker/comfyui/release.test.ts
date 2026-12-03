@@ -44,3 +44,17 @@ test("ComfyUI release rejects incomplete and aborted confirmations", async () =>
   };
   assert.equal(await confirmMemoryRelease("http://comfy.invalid", controller.signal, aborting, 0), false);
 });
+
+test("ComfyUI release removes its waiting marker when it gives up", async () => {
+  const controller = new AbortController();
+  let removed: unknown;
+  const request: typeof fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path === "/prompt") return Response.json({ prompt_id: "7" });
+    if (path === "/queue") removed = JSON.parse(String(init?.body));
+    if (path.startsWith("/history/")) controller.abort();
+    return Response.json({});
+  };
+  assert.equal(await confirmMemoryRelease("http://comfy.invalid", controller.signal, request, 0), false);
+  assert.deepEqual(removed, { delete: ["7"] });
+});

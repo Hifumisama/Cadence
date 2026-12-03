@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db";
-import { assets, jobs, planPromptSections, planRefs, plans } from "../db/schema";
+import { assetGenerations, assets, jobs, planPromptSections, planRefs, plans } from "../db/schema";
 import { finaliserLotsOrphelins } from "../lib/agents/batches";
 import { annulationDemandeeVideo, finirAnnulationVideo } from "../lib/tasks/cancellation-db";
 import { domaineDe } from "../lib/renders/gpu";
@@ -51,7 +51,7 @@ import { piloterDemandes } from "../lib/tasks/requests-pilot";
 import { choisirProchaineTache, type TacheEnAttente } from "./scheduler";
 import { INTERVALLE_PURGE_MS, purgerEchecs } from "./purge";
 import { reprendreExports, traiterProchainExport } from "./montage-export";
-import { reprendreOrphelines } from "./resume";
+import { reprendreAppels, reprendreRendus } from "./resume";
 
 const MEDIA_ROOT = resolve(process.env.MEDIA_ROOT ?? "./data");
 const INTERVALLE_MS = Number(process.env.WORKER_INTERVAL_MS ?? 10_000);
@@ -372,6 +372,19 @@ async function gererEchecReel(job: typeof jobs.$inferSelect, message: string) {
   }
 }
 
+async function failBlockedTask(task: TacheEnAttente, message: string) {
+  if (task.genre === "llm") {
+    await echouerAppelsEnAttente(message);
+  } else if (task.genre === "image") {
+    await db.update(assetGenerations).set({ statut: "echoue", erreur: message, finishedAt: new Date() })
+      .where(and(eq(assetGenerations.id, task.id), eq(assetGenerations.statut, "en_attente")));
+  } else {
+    const [job] = await db.select().from(jobs).where(and(eq(jobs.id, task.id), eq(jobs.statut, "en_attente")));
+    if (job) await cloreJob(job, { statut: "echoue", erreur: message, finishedAt: new Date() }, "echoue");
+  }
+  console.error(`[worker] ${task.genre} ${task.id} en échec : ${message}`);
+}
+
 /** What may sit in the card's memory (worker/card-turn.ts). */
 const carte = newCardState();
 
@@ -402,6 +415,7 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
   // `plan-h3ir` (Open H3 IR) has no skill folder: we count that of its translation (the Python compiler adds its own calls, see JETONS_COMPILATEUR_H3IR).
   const run = runBrut && budgetContexte.reserver(runBrut.id, estimerContexte(runBrut.skill, chargerSkill(runBrut.skill === SKILL_H3IR ? SKILL_TRADUCTION : runBrut.skill).jetonsEstimes + (runBrut.skill === SKILL_H3IR ? JETONS_COMPILATEUR_H3IR : 0), runBrut.entree)) ? runBrut : null;
   let parti = false; // the call was actually sent: its context stays in the server's cache
+  let chosen: TacheEnAttente | null = null;
   try {
 
   const comfyuiAttend = gen != null || job != null;
@@ -438,6 +452,7 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
 
   const choix = choisirProchaineTache(candidates);
   if (!choix) return false;
+  chosen = choix;
   const domaine = domaineDe(choix.genre);
   const upscale = choix.genre === "video" && job!.activerUpscale;
   // Who takes the card alone, and the swap between the text model and ComfyUI: worker/card-turn.ts.
@@ -445,7 +460,7 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
 
   noterEvenement("choix", { genre: choix.genre, id: choix.id, voie, enAttente: candidates.map((c) => `${c.genre}:${c.id}`) });
   return await takeCard(
-    { lock: verrou, state: carte, kind: choix.genre, id: choix.id, writing, upscale, release: { comfyui: (signal) => client.libererMemoire(signal), llm: (signal) => decharger(urlLlm(), fetch, signal) }, log: journalLiberation, record: noterEvenement },
+    { lock: verrou, state: carte, kind: choix.genre, id: choix.id, writing, upscale, release: { comfyui: (signal) => client.libererMemoire(signal), llm: (signal) => decharger(urlLlm(), fetch, signal) }, reachable: (domain) => (domain === "comfyui" ? client.healthcheck() : llmJoignable(urlLlm(), fetch, configLlm().routeSante).catch(() => false)), log: journalLiberation, record: noterEvenement },
     () =>
       journaliserTache(choix.genre, choix.id, domaine, async () =>
         choix.genre === "image"
@@ -456,7 +471,14 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
       ),
   );
   } catch (error) {
-    if (error instanceof GpuReleaseError) return false;
+    if (error instanceof GpuReleaseError) {
+      // The other side keeps refusing to unload: the waiting task fails with the reason, restartable, instead of waiting unseen.
+      const { injoignableMaxMs } = configLlm();
+      if (chosen && error.blockedMs > injoignableMaxMs) {
+        await failBlockedTask(chosen, `Carte graphique occupée : le déchargement échoue depuis plus de ${Math.round(injoignableMaxMs / 60_000)} min. Vérifie ComfyUI et le serveur de texte, puis relance. ${error.message}`);
+      }
+      return false;
+    }
     throw error;
   } finally {
     if (runBrut) budgetContexte.liberer(runBrut.id, parti);
@@ -471,26 +493,40 @@ async function boucle() {
   // to a dead worker (see worker/resume.ts).
   while (true) {
     try {
-      const { images, videos, llm, annulees } = await reprendreOrphelines(client, MEDIA_ROOT);
-      if (images || videos || llm || annulees) {
-        console.log(`[worker] Reprise : ${images} image(s) et ${llm} appel(s) LLM interrompu(s), ${videos} vidéo(s) remise(s) en file, ${annulees} annulation(s) terminée(s)`);
-      }
+      const { llm, annulees } = await reprendreAppels();
+      if (llm || annulees) console.log(`[worker] Reprise : ${llm} appel(s) LLM interrompu(s), ${annulees} annulation(s) terminée(s)`);
       break;
     } catch (err) {
       console.error("[worker] Reprise des tâches interrompues impossible :", err);
       await new Promise((resolve) => setTimeout(resolve, INTERVALLE_MS));
     }
   }
-  try {
+  const rattraperLots = async () => {
     // A batch whose running task has just been interrupted no longer waits for it: its status
     // (ready with a failure to restart, or failed) is caught up here.
     const lots = await finaliserLotsOrphelins();
     if (lots) console.log(`[worker] Reprise : ${lots} lot(s) d'agent rattrapé(s)`);
+  };
+  try {
+    await rattraperLots();
     const exports = await reprendreExports();
     if (exports) console.log(`[worker] Reprise : ${exports} export(s) d'épisode remis en file`);
   } catch (err) {
     console.error("[worker] Reprise des tâches interrompues impossible :", err);
   }
+
+  /** Interrupted renders, before the ComfyUI lane takes anything. `false` while ComfyUI cannot confirm: only that lane waits. */
+  const rendusRepris = async (): Promise<boolean> => {
+    const { images, videos, annulees, pending } = await reprendreRendus(client, MEDIA_ROOT);
+    if (images || videos || annulees) {
+      console.log(`[worker] Reprise : ${images} image(s) interrompue(s), ${videos} vidéo(s) remise(s) en file, ${annulees} annulation(s) terminée(s)`);
+      await rattraperLots();
+    }
+    if (!pending) return true;
+    await noterSonde("comfyui", await client.healthcheck());
+    console.warn(`[worker] Reprise : ComfyUI ne confirme pas la sortie de file de ${pending} rendu(s) interrompu(s) — images et vidéos en attente`);
+    return false;
+  };
 
   // Purge of failures older than 24 h: once at startup, then every hour.
   let dernierePurge = 0;
@@ -511,10 +547,12 @@ async function boucle() {
   const voies: Voie[] = ["comfyui", ...Array.from({ length: LLM_PARALLELE }, (): Voie => "llm")];
   await Promise.all([
     ...voies.map(async (v) => {
+      let pret = v !== "comfyui";
       while (true) {
         let fait = false;
         try {
-          fait = await traiterProchaineTache(v);
+          pret ||= await rendusRepris();
+          if (pret) fait = await traiterProchaineTache(v);
         } catch (err) {
           console.error(`[worker] Erreur de boucle (${v}) :`, err);
         }

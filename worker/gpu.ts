@@ -7,7 +7,10 @@ export type Liberateurs = {
 
 const DELAI_MAX_MS = 40_000;
 
-export class GpuReleaseError extends Error {}
+export class GpuReleaseError extends Error {
+  /** For how long releases have kept failing (0: first failure, or a mere wait before retrying). */
+  blockedMs = 0;
+}
 
 /** Keep release failures distinct from accepted requests and from a turn that needs no release. */
 export async function libererAvant(

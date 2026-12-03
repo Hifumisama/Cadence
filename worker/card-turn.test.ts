@@ -12,13 +12,14 @@ function card(state = { ...newCardState(), mayBeLoaded: { comfyui: false, llm: f
     comfyui: async () => (steps.push("free ComfyUI"), true),
     llm: async () => (steps.push("unload LLM"), { ok: true, detail: "200" }),
   };
+  const down = new Set<string>();
   const run = (kind: Turn["kind"], writing: Turn["writing"], name: string, work: () => Promise<void> = async () => {}, upscale = false) =>
-    takeCard({ lock, state, kind, id: 1, writing, upscale, release, log: () => {}, record: () => {}, now: () => now }, async () => {
+    takeCard({ lock, state, kind, id: 1, writing, upscale, release, reachable: async (domain) => !down.has(domain), log: () => {}, record: () => {}, now: () => now }, async () => {
       steps.push(`${name} starts`);
       await work();
       steps.push(`${name} ends`);
     });
-  return { state, steps, run, release, advance: (ms: number) => { now += ms; } };
+  return { state, steps, run, release, down, advance: (ms: number) => { now += ms; } };
 }
 
 const gate = () => {
@@ -146,4 +147,29 @@ test("card: simultaneous writers wait for one required unload", async () => {
   pending.open();
   await Promise.all(writes);
   assert.equal(steps.length, 4);
+});
+
+test("card: a service that does not answer blocks nothing, and is asked again once back", async () => {
+  const { steps, run, down, state } = card(newCardState());
+  down.add("comfyui");
+  await run("llm", "form", "writing");
+  assert.deepEqual(steps, ["writing starts", "writing ends"]);
+  assert.equal(state.mayBeLoaded.comfyui, true);
+  down.clear();
+  steps.length = 0;
+  await run("llm", "form", "next");
+  assert.equal(steps[0], "free ComfyUI");
+});
+
+test("card: repeated refusals say for how long, so that the task can fail visibly", async () => {
+  const { run, release, advance } = card(newCardState());
+  release.llm = async () => ({ ok: false, detail: "404" });
+  const blocked = () => run("image", null, "blocked").then(() => -1, (e: { blockedMs: number }) => e.blockedMs);
+  assert.equal(await blocked(), 0);
+  advance(100_000);
+  assert.equal(await blocked(), 100_000);
+  advance(100_000);
+  assert.equal(await blocked(), 200_000);
+  advance(500_000);
+  assert.equal(await blocked(), 0);
 });

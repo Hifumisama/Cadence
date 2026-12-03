@@ -17,6 +17,14 @@ export async function confirmMemoryRelease(
     body: JSON.stringify(body),
     signal,
   });
+  /** The marker prompt still waiting in the queue: removed if the confirmation is given up. */
+  let queued: string | null = null;
+  const giveUp = async () => {
+    if (queued) {
+      await request(`${baseUrl}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delete: [queued] }), signal: AbortSignal.timeout(3_000) }).catch(() => undefined);
+    }
+    return false;
+  };
   try {
     if (!(await post("free", { unload_models: true, free_memory: true })).ok) return false;
     for (let count = 0; count < 2; count++) {
@@ -28,20 +36,22 @@ export async function confirmMemoryRelease(
       if (!submitted.ok) return false;
       const { prompt_id: id } = await submitted.json() as { prompt_id?: string };
       if (typeof id !== "string" || !id) return false;
+      queued = id;
       while (!signal.aborted) {
         const history = await request(`${baseUrl}/history/${encodeURIComponent(id)}`, { signal });
-        if (!history.ok) return false;
+        if (!history.ok) return giveUp();
         const result = (await history.json())[id];
         if (result) {
+          queued = null;
           if (result.status?.completed !== true || result.status?.status_str !== "success" || result.outputs?.["2"]?.text?.[0] !== marker) return false;
           break;
         }
         await wait(pollMs, undefined, { signal });
       }
-      if (signal.aborted) return false;
+      if (signal.aborted) return giveUp();
     }
     return true;
   } catch {
-    return false;
+    return giveUp();
   }
 }
