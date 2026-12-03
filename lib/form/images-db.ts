@@ -1,20 +1,20 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import { agentRuns, assetGenerations, assets, formulaires, planRefs, projects } from "../../db/schema";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { agentRuns, assetGenerations, assetGenerationSources, assets, formulaires, planRefs, projects } from "../../db/schema";
 import type { Db } from "../agents/appliers/common";
 import { entreePromptAsset } from "../agents/context";
 import { creerRun } from "../agents/runs";
-import { assetCodeForName, findAssetByName } from "../assets/asset-name";
+import { assetCodeForName } from "../assets/asset-name";
 import { PREFIXE_PAR_TYPE, type TypeAsset } from "../assets/assetCode";
 import { formatParDefaut, nouvelleSeed } from "../assets/asset-generation";
 import { avecGabarit } from "../assets/sheet-templates";
 import { horsAffiches } from "../assets/assets-visible";
 import { PITCH_MODEL, reasoningOptions } from "../pitch/pitch";
 import { styleDesImages } from "../projects/design";
-import { cheminAssetMedia, urlAssetMedia } from "../media";
+import { urlAssetMedia } from "../media";
 import { CARD_DOCUMENTS, isReachable, type CardDocument, type FormDraft } from "./draft";
 import { readForm, transactForm, type FormSnapshot } from "./draft-db";
-import { documentOfImage, isMaking, planImages, type ImageEntry, type ImageJob, type Images } from "./images";
-import { briefExtract, registryItem, registryItems, type RegistryItem } from "./registry-items";
+import { canRemoveCardAsset, displayedImageSource, documentOfImage, planImages, type ImageEntry, type ImageJob, type Images } from "./images";
+import { briefExtract, registryAssetForCard, registryItem, registryItems, type RegistryItem } from "./registry-items";
 import { renameInDraft, type Rename } from "./rename";
 
 /** The database side of the form's images: the living registry (one asset per card) and the making of the images (images.ts). Every
@@ -75,9 +75,12 @@ async function giveUp(db: Db, job: ImageJob | null): Promise<void> {
   const now = new Date();
   await db.update(agentRuns).set({ statut: "annulee", finishedAt: now }).where(and(eq(agentRuns.uuid, job.runUuid), eq(agentRuns.statut, "en_attente")));
   await db.update(agentRuns).set({ annulationDemandeeAt: now }).where(and(eq(agentRuns.uuid, job.runUuid), eq(agentRuns.statut, "en_cours")));
-  if (job.phase !== "image") return;
+  if (!("generationId" in job) || job.generationId === undefined) return;
   await db.update(assetGenerations).set({ statut: "annulee", finishedAt: now }).where(and(eq(assetGenerations.id, job.generationId), eq(assetGenerations.statut, "en_attente")));
-  await db.update(assetGenerations).set({ annulationDemandeeAt: now }).where(and(eq(assetGenerations.id, job.generationId), eq(assetGenerations.statut, "en_cours")));
+  await db.update(assetGenerations).set({ annulationDemandeeAt: now }).where(and(
+    eq(assetGenerations.id, job.generationId),
+    or(eq(assetGenerations.statut, "en_cours"), and(eq(assetGenerations.statut, "termine"), isNull(assetGenerations.adopteAt))),
+  ));
 }
 
 // --- the living registry --------------------------------------------------------
@@ -90,15 +93,18 @@ function freeCode(item: RegistryItem, taken: ReadonlySet<string>): string {
   return code;
 }
 
-/** Removes the asset of a card that is gone. An asset a clip sheet cites stays. The files are left on disk (as when an asset is deleted
- * from the registry page): they are said in the log. */
-async function removeAsset(db: Db, asset: Asset): Promise<void> {
+/** Media and generation sources keep their registry code reserved after a card is removed. */
+async function removeEmptyOwnedAsset(db: Db, entry: ImageEntry, asset: Asset): Promise<boolean> {
+  if (!canRemoveCardAsset(entry, asset)) return false;
   const [cited] = await db.select({ id: planRefs.id }).from(planRefs).where(eq(planRefs.assetId, asset.id)).limit(1);
-  if (cited) return;
+  if (cited) return false;
+  const [generation] = await db.select({ id: assetGenerations.id }).from(assetGenerations).where(eq(assetGenerations.assetId, asset.id)).limit(1);
+  if (generation) return false;
+  const [source] = await db.select({ id: assetGenerationSources.generationId }).from(assetGenerationSources).where(eq(assetGenerationSources.assetId, asset.id)).limit(1);
+  if (source) return false;
   await db.update(assets).set({ deriveDeId: null }).where(eq(assets.deriveDeId, asset.id));
-  await db.delete(assets).where(eq(assets.id, asset.id));
-  const files = [...(asset.fichier ? [cheminAssetMedia(asset.fichier)] : []), `generations/${asset.id}/`];
-  console.log(`[formulaire] Asset ${asset.code} retiré (projet ${asset.projectId}). Fichiers laissés sur le stockage : ${files.join(", ")}`);
+  const deleted = await db.delete(assets).where(and(eq(assets.id, asset.id), isNull(assets.fichier), isNull(assets.fichierAt))).returning({ id: assets.id });
+  return deleted.length > 0;
 }
 
 /** The names replaced in a card do not make its image « à refaire »: what was drawn from the text before follows it. */
@@ -122,7 +128,7 @@ async function followRename(db: Db, before: FormDraft, after: FormDraft, images:
 }
 
 /** Brings the registry up to the cards of a document: one asset per card (label = its name, code kept for good), the assets of the
- * removed cards deleted, a rename carried into the texts, and an image asked for every card that never had one. An image that failed or
+ * removed cards retired (deleted if newly created here and empty), a rename carried into the texts, and an image asked for every card that never had one. An image that failed or
  * whose card changed is never asked again here: that is the card's button. Returns the draft to save. */
 export async function syncRegistry(db: Db, projectId: number, before: FormDraft, document: CardDocument): Promise<FormDraft> {
   const lines = await db.select().from(assets).where(and(eq(assets.projectId, projectId), horsAffiches));
@@ -150,10 +156,7 @@ export async function syncRegistry(db: Db, projectId: number, before: FormDraft,
     if (!entry) continue;
     await giveUp(db, entry.job);
     const asset = byId.get(entry.assetId);
-    if (asset) {
-      await removeAsset(db, asset);
-      byId.delete(asset.id);
-    }
+    if (asset && await removeEmptyOwnedAsset(db, entry, asset)) byId.delete(asset.id);
     delete images[key];
   }
   // An asset deleted from the registry page: its card starts again.
@@ -178,7 +181,7 @@ export async function syncRegistry(db: Db, projectId: number, before: FormDraft,
       images[item.key] = { ...followSource(entry, items.find((i) => i.key === item.key)!.source, item.source), name: item.name };
       continue;
     }
-    const found = findAssetByName(item.assetType, item.name, [...byId.values()].filter((a) => !linked.has(a.id)), item.rank);
+    const found = registryAssetForCard(item, [...byId.values()].filter((a) => !linked.has(a.id)));
     let asset: Asset;
     if (found) {
       [asset] = (await db.update(assets).set({ label, description: item.description }).where(eq(assets.id, found.id)).returning()) as [Asset];
@@ -189,7 +192,7 @@ export async function syncRegistry(db: Db, projectId: number, before: FormDraft,
     }
     byId.set(asset.id, asset);
     linked.add(asset.id);
-    const fresh: ImageEntry = { assetId: asset.id, name: item.name, made: asset.fichier ? item.source : null, job: null };
+    const fresh: ImageEntry = { assetId: asset.id, name: item.name, ...(found ? {} : { owned: true }), made: asset.fichier ? item.source : null, ...(asset.fichierAt ? { madeAt: asset.fichierAt.getTime() } : {}), job: null };
     images[item.key] = asset.fichier ? fresh : { ...fresh, job: await askPrompt(db, projectId, { ...draft, images }, asset.id, item) };
   }
   return { ...draft, images };
@@ -224,13 +227,19 @@ async function queueStates(db: Db, images: Images) {
   const drawings = ids.length ? await db.select().from(assetGenerations).where(inArray(assetGenerations.id, ids)) : [];
   return {
     runs: new Map(runs.map((r) => [r.uuid, r])),
-    drawings: new Map(drawings.map((g) => [g.id, { statut: g.statut, erreur: g.erreur, adopted: g.adopteAt != null, finishedAt: g.finishedAt, progress: g.progressionMax ? Math.round((100 * (g.progressionValeur ?? 0)) / g.progressionMax) : null }])),
+    drawings: new Map(drawings.map((g) => [g.id, { statut: g.statut, erreur: g.erreur, adoptedAt: g.adopteAt, finishedAt: g.finishedAt, progress: g.progressionMax ? Math.round((100 * (g.progressionValeur ?? 0)) / g.progressionMax) : null }])),
   };
 }
 
 /** One step of the images of a form: the prompts that arrived are written on their assets; once a document's prompts are all over, its
  * images are queued; the finished drawings are noted. */
 async function advanceImages(db: Db, projectId: number): Promise<boolean> {
+  const snapshot = await readForm(db, projectId);
+  if (!snapshot) return false;
+  const before = snapshot.draft.images;
+  const states = await queueStates(db, before);
+  const pending = planImages(before, states.runs, states.drawings, Date.now());
+  if (pending.images === before && !pending.queue.length) return false;
   let moved = false;
   const step = async (tx: Db, draft: FormDraft): Promise<FormDraft> => {
     const { runs, drawings } = await queueStates(tx, draft.images);
@@ -285,8 +294,9 @@ export type ImageView = {
   state: "none" | "prompt" | "waiting" | "rendering" | "done" | "failed";
   /** The asset's image, once it has one (the one before stays while a new one is made). */
   src: string | null;
-  /** What the image on screen, or the one being made, is drawn from. */
+  /** What the image on screen is drawn from. */
   drawnFrom: string | null;
+  requestedFrom: string | null;
   note: string;
 };
 
@@ -294,22 +304,25 @@ export async function readImageViews(db: Db, projectId: number): Promise<Record<
   const form = await readForm(db, projectId);
   const entries = Object.entries(form?.draft.images ?? {});
   if (!entries.length) return {};
-  const lines = await db.select({ id: assets.id, fichier: assets.fichier }).from(assets).where(inArray(assets.id, entries.map(([, e]) => e.assetId)));
-  const files = new Map(lines.map((a) => [a.id, a.fichier]));
+  const lines = await db.select({ id: assets.id, fichier: assets.fichier, fichierAt: assets.fichierAt }).from(assets).where(inArray(assets.id, entries.map(([, e]) => e.assetId)));
+  const files = new Map(lines.map((a) => [a.id, a]));
   const { runs, drawings } = await queueStates(db, form!.draft.images);
   return Object.fromEntries(
     entries.map(([key, entry]) => {
-      const file = files.get(entry.assetId);
-      const src = file ? urlAssetMedia(file) : null;
+      const asset = files.get(entry.assetId);
+      const fileAt = asset?.fichierAt?.getTime();
+      const src = asset?.fichier ? urlAssetMedia(asset.fichier) + (fileAt === undefined ? "" : `?v=${fileAt}`) : null;
       const job = entry.job;
-      const view = (state: ImageView["state"], note = ""): ImageView => ({ state, src, drawnFrom: job && isMaking(entry) ? job.source : entry.made, note });
+      const drawing = job?.phase === "image" ? drawings.get(job.generationId) : undefined;
+      const drawnFrom = src ? displayedImageSource(entry, fileAt, drawing) : null;
+      const view = (state: ImageView["state"], note = ""): ImageView => ({ state, src, drawnFrom, requestedFrom: job?.source ?? null, note });
       if (!job) return [key, view(src ? "done" : "none")];
       if (job.phase === "failed") return [key, view("failed", job.error)];
       if (job.phase === "prompt") {
         return [key, runs.get(job.runUuid)?.statut === "en_cours" ? view("prompt", "Écriture du prompt…") : view("waiting", "En attente du modèle de texte…")];
       }
       if (job.phase !== "image") return [key, view("waiting", "Prompt écrit : on attend les autres…")];
-      const drawing = drawings.get(job.generationId);
+      if (drawing?.adoptedAt && drawing.adoptedAt.getTime() === fileAt) return [key, view("done")];
       if (drawing?.statut === "en_cours") return [key, view("rendering", `Génération de l’image…${drawing.progress != null ? ` ${drawing.progress} %` : ""}`)];
       return [key, view("waiting", "Image en file d’attente…")];
     }),

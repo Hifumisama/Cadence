@@ -1,3 +1,4 @@
+import { normalizeName } from "../assets/asset-name";
 import { libelleAsset, slugifyCode } from "../assets/assetCode";
 import { LANGUE_AUTO } from "./engine-language";
 import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
@@ -132,6 +133,10 @@ export const estVoixOff = (nom: string) => slugifyCode(nom) === "voix_off";
 
 /** The registry character who bears this speaker name (label, otherwise code without prefix), or nothing. Shared with the choice of references (references-plan.ts). */
 export function trouverPersonnage<T extends { code: string; label?: string | null }>(nom: string, personnages: T[]): T | undefined {
+  const name = normalizeName(nom);
+  if (!name) return undefined;
+  const labelled = personnages.find((person) => normalizeName(person.label ?? "") === name);
+  if (labelled) return labelled;
   const cle = slugifyCode(nom);
   if (!cle) return undefined;
   return (

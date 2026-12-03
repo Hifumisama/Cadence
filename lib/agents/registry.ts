@@ -149,10 +149,27 @@ export function libelleDetailsDuBrief(d: DetailsDuBrief): string {
 export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lieux">, existants: AssetExistant[]): CandidatRegistre[] {
   const vus = new Set<string>();
   const sortie: CandidatRegistre[] = [];
-  const ajouter = (type: TypeMaster, nom: string, description: string, rank: number) => {
-    const existant = findAssetByName(type, nom, existants, rank);
-    const code = existant?.code ?? assetCodeForName(type, nom, rank);
-    if (!code || vus.has(code)) return;
+  const entries = [
+    ...(brief.personnages ?? []).map((p, index) => ({ type: "personnage" as const, nom: p.nom ?? "", description: descriptionPersonnage(p), rank: index + 1 })),
+    ...(brief.lieux ?? []).map((l, index) => ({ type: "decor" as const, nom: l.nom ?? "", description: descriptionLieu(l), rank: index + 1 })),
+  ].map((entry) => ({
+    ...entry,
+    matched: findAssetByName(entry.type, entry.nom, existants, entry.rank),
+    canonical: assetCodeForName(entry.type, entry.nom, entry.rank),
+    useCode: false,
+  }));
+  // Restore code-based matching only where claims collide, including any collision this exposes.
+  const claim = (entry: (typeof entries)[number]) => (entry.useCode ? entry.canonical : entry.matched?.code ?? entry.canonical).toLowerCase();
+  for (;;) {
+    const claims = entries.map(claim);
+    const conflicts = entries.filter((entry, index) => !entry.useCode && claims[index] && claims.indexOf(claims[index]!) !== claims.lastIndexOf(claims[index]!));
+    if (!conflicts.length) break;
+    for (const entry of conflicts) entry.useCode = true;
+  }
+  for (const { type, nom, description, matched, canonical, useCode } of entries) {
+    const existant = useCode ? existants.find((asset) => asset.code.toLowerCase() === canonical.toLowerCase()) : matched;
+    const code = existant?.code ?? canonical;
+    if (!code || vus.has(code)) continue;
     vus.add(code);
     const suffixe = code.replace(/^[A-Z]+_/, "");
     const aPrompt = !!existant?.promptGeneration?.trim();
@@ -169,8 +186,6 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
       libelle: `${LIBELLE_TYPE[type]} · ${nom.trim()}`,
       aTraiter: !existant || !aPrompt,
     });
-  };
-  (brief.personnages ?? []).forEach((p, i) => ajouter("personnage", p.nom ?? "", descriptionPersonnage(p), i + 1));
-  (brief.lieux ?? []).forEach((l, i) => ajouter("decor", l.nom ?? "", descriptionLieu(l), i + 1));
+  }
   return sortie;
 }

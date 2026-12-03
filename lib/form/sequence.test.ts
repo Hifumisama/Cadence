@@ -25,6 +25,7 @@ import {
 } from "./draft";
 import { renameInDraft } from "./rename";
 import { applySequence, canRevertSequence, editSequence, pieceCharacters, placedPieces, readOutput, readSequence, totalSeconds, type SequenceEdit, type SequenceValue, type SequenceVersions } from "./sequence";
+import { sequenceCast } from "./sequence-cast";
 import { controlSequenceOutput, readSequenceInput, sequenceFindings, type SequenceInput } from "./sequence-checks";
 import { pieceDescription, sequenceToScreenplay } from "./sequence-plans";
 import { buildSequenceRequest, sequenceToOutput } from "./sequence-request";
@@ -243,6 +244,29 @@ test("a chosen piece nothing comes back for stays, and is said", () => {
   assert.ok(v.current!.report!.notes.some((n) => n.includes("« La neige » n'a pas été réécrit")));
 });
 
+test("rewriting ignores pieces with a number outside the selection", () => {
+  const before = { current: written(), previous: null };
+  const wrong = rewriteOfSecond();
+  wrong.pieces[0]!.number = 3;
+  const writing = { targets: ["w-p2"], source: "t", idPrefix: "x" };
+  assert.equal(applySequence(before, wrong, writing), before);
+
+  const mixed = rewriteOfSecond();
+  mixed.scenes[0]!.actions.push(action("A2", "Bran grimpe sur la cheminée."));
+  mixed.pieces.push(piece("Autre morceau", 1, "A2", "A2", { number: 3 }));
+  const next = applySequence(before, mixed, writing);
+  assert.deepEqual(titles(next.current!), ["Le bâton", "Le saut", "La neige"]);
+  assert.deepEqual(next.current!.report!.changed, ["w-p2"]);
+  assert.deepEqual(next.current!.scenes[1], before.current.scenes[1]);
+});
+
+test("rewriting chosen pieces refuses boundaries that cannot identify their actions", () => {
+  const before = { current: written(), previous: null };
+  const output = rewriteOfSecond();
+  output.pieces[0]!.fromAction = "inconnue";
+  assert.equal(applySequence(before, output, { targets: ["w-p2"], source: "t", idPrefix: "x" }), before);
+});
+
 // --- hand edits --------------------------------------------------------------
 
 test("typing opens one hand version; going back swaps", () => {
@@ -356,6 +380,27 @@ test("draft: a result asked before the characters or the sequence changed is not
 });
 
 // --- the request -------------------------------------------------------------
+
+test("draft: a change to powers or a removed name is reported on the affected pieces", () => {
+  let draft = ops(ready(), { type: "cardEdit", document: "cast", id: "c-1", patch: { powers: "gèle la serrure" } });
+  const output = answer();
+  output.pieces[0]!.cast = ["Bran"];
+  output.pieces[2]!.cast = ["Bran"];
+  output.scenes[1]!.actions[1] = action("A5", "Bran roule jusqu'au mur.");
+  draft = applyTask(asked(validateDocument(draft, "cast"), "sequence"), "11111111-y", output);
+  draft = validateDocument(draft, "sequence");
+  const pieces = placedPieces(draft.documents.sequence.current);
+  const findings = (d: FormDraft) => sequenceFindings(d.documents.sequence.current, {
+    targetSeconds: 30, language: "French", characters: sequenceCast(d).map(({ name }) => name), cast: sequenceCast(d),
+  });
+  const changed = validateDocument(ops(draft, { type: "cardEdit", document: "cast", id: "c-1", patch: { powers: "" } }), "cast");
+  assert.ok(isValidated(changed.documents.sequence));
+  assert.ok(findings(changed).some((f) => f.pieceId === pieces[0]!.piece.id && /carte de « Ysolde » a changé/.test(f.message)));
+  assert.equal(findings(changed).some((f) => f.pieceId === pieces[2]!.piece.id && /carte de « Ysolde » a changé/.test(f.message)), false);
+
+  const removed = ops(draft, { type: "cardRemove", document: "cast", id: "c-1" });
+  assert.ok(findings(readDraft(removed)).some((f) => f.pieceId === pieces[0]!.piece.id && /« Ysolde » a été retiré/.test(f.message)));
+});
 
 test("request: the cards the sequence is written from, the sets by name and landmarks, reasoning for creation only", () => {
   const d = ready();

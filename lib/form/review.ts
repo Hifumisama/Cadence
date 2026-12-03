@@ -4,7 +4,8 @@ import { fingerprint } from "./cards";
 import { cardFindings } from "./cast-checks";
 import { elementsValidated, type FormDraft } from "./draft";
 import { elementCards, elementPlacements } from "./elements";
-import { findSet, placedPieces, readSetCards } from "./sequence";
+import { matchingSets, placedPieces, readSetCards } from "./sequence";
+import { sequenceCast } from "./sequence-cast";
 import { sequenceFindings } from "./sequence-checks";
 import { sequenceToScreenplay } from "./sequence-plans";
 
@@ -60,7 +61,7 @@ export const reviewSource = (draft: FormDraft): string => fingerprint(JSON.strin
 export function reviewCodeFindings(draft: FormDraft): string[] {
   const value = draft.documents.sequence.current;
   const characters = characterNames(draft);
-  const findings = sequenceFindings(value, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters });
+  const findings = sequenceFindings(value, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters, cast: sequenceCast(draft) });
   const sets = readSetCards(draft.documents.sets.current);
   const cast = draft.documents.cast.current?.cards ?? [];
   return [
@@ -70,7 +71,12 @@ export function reviewCodeFindings(draft: FormDraft): string[] {
       .map((card) => `« ${card.fields.name} » : aucun morceau associé.`) : []),
     ...cast.flatMap((card) => cardFindings(card.fields, cast.filter((other) => other.id !== card.id).map((other) => other.fields), card.previous?.fields.appearance)
       .map((message) => `Personnage « ${card.fields.name?.trim() || "sans nom"} » · ${message}`)),
-    ...(value?.scenes ?? []).filter(({ set }) => !findSet(set, sets)).map(({ title, set }) => `Décor manquant pour « ${title} »${set.trim() ? ` (${set.trim()})` : ""}.`),
+    ...(value?.scenes ?? []).flatMap(({ title, set }) => {
+      const matches = matchingSets(set, sets);
+      if (matches.length === 1) return [];
+      const label = matches.length > 1 ? "Décor ambigu" : "Décor manquant";
+      return [`${label} pour « ${title} »${set.trim() ? ` (${set.trim()})` : ""}.`];
+    }),
   ];
 }
 

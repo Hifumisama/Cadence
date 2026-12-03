@@ -50,7 +50,7 @@ function imageState(draft: FormDraft, key: string, view: ImageView | undefined):
   if (view.state === "none") return { label: "manquante", ready: false };
   if (view.state !== "done") return { label: "en cours de fabrication", ready: false };
   const source = imageSource(draft, key);
-  return source && isOutdated(view.drawnFrom, source) ? { label: "à refaire (la carte a changé)", ready: false } : { label: "prête", ready: true };
+  return source && (view.drawnFrom === null || isOutdated(view.drawnFrom, source)) ? { label: "à refaire (la carte a changé)", ready: false } : { label: "prête", ready: true };
 }
 
 /** « Relecture et clap »: what is validated and missing, the title and the poster, the images, and what is worth knowing. The clap

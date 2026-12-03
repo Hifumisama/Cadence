@@ -195,7 +195,13 @@ export async function settleForms(db: Db): Promise<void> {
     .select({ projectId: formulaires.projectId })
     .from(formulaires)
     .where(and(eq(formulaires.statut, "en_cours"), sql`${formulaires.contenu} -> 'tasks' <> '{}'::jsonb`));
-  for (const row of rows) await settleTasks(db, row.projectId);
+  for (const row of rows) {
+    try {
+      await settleTasks(db, row.projectId);
+    } catch (error) {
+      console.error(`[formulaire] Rédactions du projet ${row.projectId} :`, error);
+    }
+  }
 }
 
 /** What a finished form task becomes, inside the transaction that writes its result (worker/agents/postProcessing.ts). A writing

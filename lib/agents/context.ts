@@ -83,7 +83,7 @@ async function registreResume(db: Db, projectId: number) {
 
 // --- asset ------------------------------------------------------------------
 
-export async function entreePromptAsset(db: Db, projectId: number, assetId: number, consigne: string, retour?: string): Promise<EntreeSkill | null> {
+export async function entreePromptAsset(db: Db, projectId: number, assetId: number, consigne: string, retour?: string, briefName?: string): Promise<EntreeSkill | null> {
   const [asset] = await db.select().from(assets).where(and(eq(assets.id, assetId), eq(assets.projectId, projectId)));
   if (!asset) return null;
   const [projet] = await db.select({ clauseStyle: projects.clauseStyle }).from(projects).where(eq(projects.id, projectId));
@@ -104,7 +104,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
     .where(eq(planRefs.assetId, asset.id))
     .limit(8);
   // The brief entry the asset is derived from (costume, look, element, with their status: "incertain" and "déduit" are not certainties).
-  const details = detailsDuBrief(brief?.contenu ?? null, asset);
+  const details = detailsDuBrief(brief?.contenu ?? null, briefName ? { ...asset, label: briefName } : asset);
 
   const ctx: ContexteUtilise[] = [
     { type: "asset", libelle: `${asset.code} · description canonique`, ref: asset.code },
@@ -142,12 +142,12 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
 export async function entreePromptAssetCandidat(
   db: Db,
   projectId: number,
-  cand: { code: string; type: string; description: string; existantId: number | null },
+  cand: { code: string; type: string; description: string; existantId: number | null; nom?: string },
   consigne: string,
   retour?: string,
 ): Promise<EntreeSkill | null> {
   if (cand.existantId != null) {
-    const base = await entreePromptAsset(db, projectId, cand.existantId, consigne, retour);
+    const base = await entreePromptAsset(db, projectId, cand.existantId, consigne, retour, cand.nom);
     if (!base) return null;
     const e = base.entree as { asset: { descriptionCanonique: string }; parent: unknown };
     if (!e.asset.descriptionCanonique.trim()) e.asset.descriptionCanonique = cand.description;
@@ -156,7 +156,7 @@ export async function entreePromptAssetCandidat(
   const [projet] = await db.select({ clauseStyle: projects.clauseStyle }).from(projects).where(eq(projects.id, projectId));
   const brief = await lireBriefDuProjet(db, projectId);
   const { extrait, contexte } = extraitsBrief(brief?.contenu ?? null);
-  const details = detailsDuBrief(brief?.contenu ?? null, cand);
+  const details = detailsDuBrief(brief?.contenu ?? null, { ...cand, label: cand.nom });
   return {
     skill: "prompt-asset",
     variante: "generation",

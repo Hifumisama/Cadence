@@ -110,6 +110,17 @@ test("briefDepuisPlan : un personnage en voix off au brief parle en voix off, av
   assert.equal(brief!.dialogue[0]!.speaker, "Mai");
 });
 
+test("briefDepuisPlan : un locuteur non latin reste lié à son asset et à la voix off", () => {
+  const { brief, avertissements } = briefDepuisPlan(entree({
+    plan: { description: "美咲 ouvre la porte.\n美咲 : « Entre. »", dureeSecondes: 6, seed: "1" },
+    personnages: [{ code: "CHAR_p1", label: "美咲" }],
+    references: [ref("DEC_salle", "decor", 1), ref("CHAR_p1", "personnage", 2)],
+    codesVoixOff: ["CHAR_p1"],
+  }));
+  assert.deepEqual(brief?.dialogue, [{ text: "Entre.", language: "French", speaker: "美咲", voiceover: true }]);
+  assert.deepEqual(avertissements, []);
+});
+
 test("briefDepuisPlan : langue « Auto » → French avec avertissement ; locuteur inconnu → avertissement", () => {
   const description = "Quelqu'un parle.\nInconnu : « Salut. »";
   const { brief, avertissements } = briefDepuisPlan(entree({ langueDialogues: "Auto", plan: { description, dureeSecondes: 5, seed: "1" } }));

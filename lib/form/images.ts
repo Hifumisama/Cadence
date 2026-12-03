@@ -6,15 +6,19 @@
 export type ImageJob =
   | { phase: "prompt" | "ready"; source: string; runUuid: string }
   | { phase: "image"; source: string; runUuid: string; generationId: number }
-  | { phase: "failed"; source: string; runUuid: string; error: string };
+  | { phase: "failed"; source: string; runUuid: string; error: string; generationId?: number };
 
 export type ImageEntry = {
   /** The registry asset of the card, whatever its name becomes. */
   assetId: number;
+  /** Only assets created by this form can be removed with their card. */
+  owned?: true;
   /** The name it was registered under: a card named otherwise at the next validation is a rename. */
   name: string;
   /** Fingerprint of what the asset's current image was drawn from; null while it has none. */
   made: string | null;
+  /** Asset file timestamp for the image described by made. */
+  madeAt?: number;
   job: ImageJob | null;
 };
 
@@ -33,7 +37,7 @@ function readJob(v: unknown): ImageJob | null {
   const base = { source: o.source, runUuid: o.runUuid };
   if (o.phase === "prompt" || o.phase === "ready") return { phase: o.phase, ...base };
   if (o.phase === "image" && typeof o.generationId === "number") return { phase: "image", ...base, generationId: o.generationId };
-  if (o.phase === "failed") return { phase: "failed", ...base, error: typeof o.error === "string" ? o.error.slice(0, 500) : "" };
+  if (o.phase === "failed") return { phase: "failed", ...base, ...(typeof o.generationId === "number" ? { generationId: o.generationId } : {}), error: typeof o.error === "string" ? o.error.slice(0, 500) : "" };
   return null;
 }
 
@@ -42,9 +46,14 @@ export function readImageEntries(v: unknown): Images {
     Object.entries(obj(v)).flatMap(([key, raw]): [string, ImageEntry][] => {
       const o = obj(raw);
       if (typeof o.assetId !== "number" || typeof o.name !== "string") return [];
-      return [[key, { assetId: o.assetId, name: o.name, made: text(o.made) ? o.made : null, job: readJob(o.job) }]];
+      return [[key, { assetId: o.assetId, ...(o.owned === true ? { owned: true } : {}), name: o.name, made: text(o.made) ? o.made : null, ...(typeof o.madeAt === "number" ? { madeAt: o.madeAt } : {}), job: readJob(o.job) }]];
     }),
   );
+}
+
+/** A card may remove its own registry row only before an image has ever been attached. */
+export function canRemoveCardAsset(entry: ImageEntry, asset: { fichier: string | null; fichierAt: Date | null }): boolean {
+  return entry.owned === true && !asset.fichier && !asset.fichierAt;
 }
 
 /** Whether the worker still has something to do with this entry. */
@@ -55,8 +64,15 @@ export function isOutdated(drawnFrom: string | null, current: string): boolean {
   return drawnFrom != null && drawnFrom !== current;
 }
 
+/** A pending redraw never describes the file displayed next to it. */
+export function displayedImageSource(entry: ImageEntry, fileAt: number | undefined, drawing?: Drawing): string | null {
+  if (fileAt === undefined) return null;
+  if (entry.job?.phase === "image" && drawing?.adoptedAt?.getTime() === fileAt) return entry.job.source;
+  return entry.madeAt === fileAt ? entry.made : null;
+}
+
 export type PromptRun = { statut: string; resultat: unknown; erreur: string | null };
-export type Drawing = { statut: string; erreur: string | null; adopted: boolean; finishedAt: Date | null };
+export type Drawing = { statut: string; erreur: string | null; adoptedAt: Date | null; finishedAt: Date | null };
 
 /** The worker adopts a drawing just after marking it finished: it is given this long before the adoption is held to have failed. */
 const ADOPTION_GRACE_MS = 60_000;
@@ -69,7 +85,7 @@ type Plan = {
   queue: string[];
 };
 
-const failed = (job: ImageJob, error: string): ImageJob => ({ phase: "failed", source: job.source, runUuid: job.runUuid, error });
+const failed = (job: ImageJob, error: string): ImageJob => ({ phase: "failed", source: job.source, runUuid: job.runUuid, ...("generationId" in job ? { generationId: job.generationId } : {}), error });
 
 function nextPromptJob(job: ImageJob, run: PromptRun | undefined): { job: ImageJob; prompt?: string } {
   if (run?.statut === "en_attente" || run?.statut === "en_cours") return { job };
@@ -86,7 +102,7 @@ function afterDrawing(entry: ImageEntry, job: ImageJob, drawing: Drawing | undef
   if (drawing.statut === "echoue") return { ...entry, job: failed(job, drawing.erreur ?? "La génération a échoué.") };
   if (drawing.statut === "annulee") return { ...entry, job: failed(job, "Génération annulée.") };
   if (drawing.statut !== "termine") return entry;
-  if (drawing.adopted) return { ...entry, made: job.source, job: null };
+  if (drawing.adoptedAt) return { ...entry, made: job.source, madeAt: drawing.adoptedAt.getTime(), job: null };
   const waited = now - (drawing.finishedAt?.getTime() ?? 0);
   return waited < ADOPTION_GRACE_MS ? entry : { ...entry, job: failed(job, "L’image dessinée n’a pas pu être gardée.") };
 }

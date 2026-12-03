@@ -1,3 +1,4 @@
+import { normalizeName } from "../assets/asset-name";
 import { slugifyCode } from "../assets/assetCode";
 import { DUREE_GENERATION_MAX, DUREE_GENERATION_MIN } from "../clips/clip-checks";
 
@@ -49,7 +50,10 @@ export type SequenceScene = { id: string; title: string; set: string; ambiance: 
 
 type SequenceReport = { notes: string[]; added: string[]; changed: string[]; removed: string[] };
 
+export type SequenceCastMember = { name: string; traits: string };
+
 export type SequenceValue = {
+  castBasis?: SequenceCastMember[];
   scenes: SequenceScene[];
   source: string;
   /** The user typed in this version: further typing stays in it. */
@@ -89,10 +93,19 @@ export function readSetCards(value: unknown): SetCard[] {
     .slice(0, 4);
 }
 
-export const findSet = (set: string, sets: readonly SetCard[]): SetCard | undefined => {
-  const key = nameKey(set);
-  return key ? sets.find((s) => nameKey(s.name) === key) : undefined;
-};
+export function matchingSets<T extends { name: string }>(set: string, sets: readonly T[]): T[] {
+  const exact = normalizeName(set);
+  if (!exact) return [];
+  const exactMatches = sets.filter((candidate) => normalizeName(candidate.name) === exact);
+  if (exactMatches.length) return exactMatches;
+  const loose = nameKey(set);
+  return loose ? sets.filter((candidate) => nameKey(candidate.name) === loose) : [];
+}
+
+export function findSet<T extends { name: string }>(set: string, sets: readonly T[]): T | undefined {
+  const matches = matchingSets(set, sets);
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 // --- traversal ---------------------------------------------------------------
 
@@ -183,7 +196,10 @@ export function readSequence(v: unknown): SequenceValue | null {
     .slice(0, SCENES_MAX);
   const r = o.report ? obj(o.report) : null;
   const report = r ? { notes: strings(r.notes, NOTE_MAX), added: strings(r.added, 80), changed: strings(r.changed, 80), removed: strings(r.removed, 80) } : null;
-  return { scenes: withSceneCuts(scenes), source: str(o.source, 40), byHand: o.byHand === true, report };
+  const castBasis = Array.isArray(o.castBasis) ? o.castBasis.slice(0, 8).map(obj)
+    .flatMap((card) => typeof card.name === "string" && typeof card.traits === "string"
+      ? [{ name: card.name.slice(0, 120), traits: card.traits.slice(0, 40) }] : []) : undefined;
+  return { scenes: withSceneCuts(scenes), source: str(o.source, 40), byHand: o.byHand === true, report, ...(castBasis ? { castBasis } : {}) };
 }
 
 /** The sources of the current sequence, as the document keeps them (`_`: the whole of it). */
@@ -556,24 +572,23 @@ function applyWhole(v: SequenceVersions, output: SequenceOutput, writing: Sequen
 
 /** The rewriting of chosen pieces: each returned piece takes the place of the target whose number it carries (several of them when a
  * target was split). A target nothing comes back for stays as it was; the scenes keep their title, place and ambiance. */
-function rewrittenTargets(value: SequenceValue, output: SequenceOutput, targets: readonly string[]): { replacements: Map<string, AssembledPiece[]>; repaired: boolean } {
+function rewrittenTargets(value: SequenceValue, output: SequenceOutput, targets: readonly string[]): Map<string, AssembledPiece[]> {
   const placed = placedPieces(value);
   const wanted = placed.filter((p) => targets.includes(p.piece.id));
   const { scenes, repaired } = assemble(output);
   const replacements = new Map<string, AssembledPiece[]>();
-  let current = wanted[0]?.piece.id;
+  if (repaired) return replacements;
   for (const p of scenes.flatMap((s) => s.pieces)) {
-    const named = wanted.find((w) => w.number === p.proposed.number)?.piece.id;
-    current = named ?? current;
-    if (current) replacements.set(current, [...(replacements.get(current) ?? []), p]);
+    const target = wanted.find((w) => w.number === p.proposed.number)?.piece.id;
+    if (target) replacements.set(target, [...(replacements.get(target) ?? []), p]);
   }
-  return { replacements, repaired };
+  return replacements;
 }
 
 function applySelected(v: SequenceVersions, output: SequenceOutput, writing: SequenceWriting): SequenceVersions {
   const value = v.current;
   if (!value) return v;
-  const { replacements, repaired } = rewrittenTargets(value, output, writing.targets!);
+  const replacements = rewrittenTargets(value, output, writing.targets!);
   if (!replacements.size) return v;
   const untouched = placedPieces(value).filter((p) => !replacements.has(p.piece.id));
   const build = builder(writing, { titles: untouched.map((p) => p.piece.title) });
@@ -592,7 +607,7 @@ function applySelected(v: SequenceVersions, output: SequenceOutput, writing: Seq
     }),
   }));
   const missed = placedPieces(value).filter((p) => writing.targets!.includes(p.piece.id) && !replacements.has(p.piece.id));
-  const notes = [...(repaired ? [REPAIRED_NOTE] : []), ...output.changes, ...missed.map((p) => `Le morceau « ${p.piece.title} » n'a pas été réécrit.`)];
+  const notes = [...output.changes, ...missed.map((p) => `Le morceau « ${p.piece.title} » n'a pas été réécrit.`)];
   return { current: { ...value, scenes: withSceneCuts(scenes), byHand: false, report: { notes, added, changed, removed: [] } }, previous: value };
 }
 

@@ -6,6 +6,7 @@ import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstW
 import { strikeClap } from "@/app/p/[projectId]/formulaire/review-actions";
 import { applyOp, applyTask, documentOfTask, emptyDraft, isWriting, readDraft, startTask, type DocumentKey, type DraftOp, type FormDraft } from "@/lib/form/draft";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
+import { editBatchBase, type EditBatch } from "@/lib/form/edit-batch";
 import type { SequenceEdit } from "@/lib/form/sequence";
 
 /** The form's draft in the browser. With a project, every change is shown at once then saved on the server as an operation (never the
@@ -58,11 +59,11 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   const [synced, setSynced] = useState(projectId == null);
   const latest = useRef(draft);
   const queue = useRef<DraftOp[]>([]);
+  const queuedFrom = useRef<FormDraft | null>(null);
+  const retry = useRef<EditBatch | null>(null);
   const saving = useRef<Promise<boolean>>(Promise.resolve(true));
   const timer = useRef<number | undefined>(undefined);
   const created = useRef(false);
-  /** A save is on its way to the server: leaving now could lose it. */
-  const sending = useRef(false);
 
   const show = useCallback((next: FormDraft) => {
     latest.current = next;
@@ -74,24 +75,26 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
     window.clearTimeout(timer.current);
     if (projectId == null) return Promise.resolve(true);
     saving.current = saving.current.then(async () => {
-      const ops = queue.current;
-      if (!ops.length) return true;
-      queue.current = [];
-      sending.current = true;
-      const r = await saveDraft(projectId, ops).catch(() => ({ ok: false as const, erreur: SAVE_FAILED }));
-      sending.current = false;
-      if (!r.ok) {
-        setError(r.erreur);
-        if (!("refused" in r)) {
-          queue.current = [...ops, ...queue.current];
+      while (retry.current || queue.current.length) {
+        if (!retry.current) {
+          const base = queuedFrom.current!;
+          const ops = queue.current.splice(0, 200);
+          queuedFrom.current = queue.current.length ? ops.reduce(applyOp, base) : null;
+          retry.current = { id: newAttempt(), base: editBatchBase(base, ops), ops };
+        }
+        const r = await saveDraft(projectId, retry.current).catch(() => ({ ok: false as const, erreur: SAVE_FAILED }));
+        if (!r.ok) {
+          setError(r.erreur);
+          if ("refused" in r) {
+            retry.current = null;
+            const saved = await loadDraft(projectId).catch(() => null);
+            if (saved?.ok && !queue.current.length) show(saved.snapshot.draft);
+          }
           return false;
         }
-        // Refused for good: dropped, and the screen goes back to what is saved.
-        const saved = await loadDraft(projectId).catch(() => null);
-        if (saved?.ok && !queue.current.length) show(saved.snapshot.draft);
-        return false;
+        retry.current = null;
+        if (!queue.current.length) show(r.snapshot.draft);
       }
-      if (!queue.current.length) show(r.snapshot.draft);
       return true;
     });
     return saving.current;
@@ -99,10 +102,12 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
 
   const change = useCallback(
     (op: DraftOp) => {
-      const next = applyOp(latest.current, op);
-      if (next === latest.current) return;
+      const before = latest.current;
+      const next = applyOp(before, op);
+      if (next === before) return;
       show(next);
       if (projectId == null) return;
+      queuedFrom.current ??= before;
       queue.current = queued(queue.current, op);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
@@ -143,7 +148,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   // Leaving with unsaved typing: send it, and let the browser ask for confirmation.
   useEffect(() => {
     const leaving = (e: BeforeUnloadEvent) => {
-      if (!queue.current.length && !sending.current) return;
+      if (!queue.current.length && !retry.current) return;
       void flush();
       e.preventDefault();
     };
@@ -175,6 +180,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
         clearInterval(interval);
         if (next?.statut === "termine") {
           const musicRevision = latest.current.documents.music.revision;
+          const sequenceRevision = latest.current.documents.sequence.revision;
           if (projectId == null) show(applyTask(latest.current, runUuid, next.result));
           else await refresh();
           if (latest.current.discarded.includes(runUuid)) {
@@ -183,6 +189,10 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
           }
           if (key === "music" && latest.current.documents.music.revision === musicRevision) {
             setError("La direction musicale reçue est incomplète. Réessaie ou saisis-la à la main.");
+            return;
+          }
+          if (kind === "piecesRevision" && latest.current.documents.sequence.revision === sequenceRevision) {
+            setError("Le scénariste n’a renvoyé aucun morceau demandé avec des limites valides. Relance la retouche.");
             return;
           }
           if (kind === "musicRevision" || kind === "revision" || kind === "cardsRevision" || kind === "cardRevision" || kind === "sequenceRevision" || kind === "piecesRevision") setRevisionsDone((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
@@ -226,7 +236,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
         show(startTask(latest.current, key, r.task));
         return null;
       }
-      if (!(await flush())) return SAVE_FAILED;
+      if (!(await flush())) return null;
       const r = await requestWriting(projectId, request);
       if (!r.ok) return r.erreur;
       show(r.snapshot.draft);
@@ -257,7 +267,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
         router.replace(`/p/${r.projectId}/formulaire`);
         return null;
       }
-      if (!(await flush())) return SAVE_FAILED;
+      if (!(await flush())) return null;
       const r = await validateStep(projectId, step);
       if (!r.ok) return r.erreur;
       show(r.snapshot.draft);
@@ -268,7 +278,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   const redraw = (key: string) =>
     attempt(async () => {
       if (projectId == null) return null;
-      if (!(await flush())) return SAVE_FAILED;
+      if (!(await flush())) return null;
       const r = await requestImage(projectId, key);
       if (!r.ok) return r.erreur;
       show(r.snapshot.draft);
@@ -292,7 +302,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   const clap = () =>
     attempt(async () => {
       if (projectId == null) return null;
-      if (!(await flush())) return SAVE_FAILED;
+      if (!(await flush())) return null;
       const r = await strikeClap(projectId);
       if (!r.ok) return r.erreur;
       window.location.assign(r.href);

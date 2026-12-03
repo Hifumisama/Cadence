@@ -30,6 +30,7 @@ import {
   type SequencePiece,
   type SequenceScene,
 } from "@/lib/form/sequence";
+import { sequenceCast } from "@/lib/form/sequence-cast";
 import { sequenceFindings } from "@/lib/form/sequence-checks";
 import { SANS_DIALOGUE } from "@/lib/projects/design";
 import { minutesSecondes } from "@/lib/projects/design-ui";
@@ -57,7 +58,7 @@ export function SequenceStep({ form }: { form: FormHandle }) {
   const castCards = draft.documents.cast.current?.cards;
   const characters = useMemo(() => (castCards ?? []).map((c) => c.fields.name?.trim() ?? "").filter(Boolean), [castCards]);
   const sets = useMemo(() => readSetCards(draft.documents.sets.current), [draft.documents.sets]);
-  const findings = useMemo(() => sequenceFindings(value, { targetSeconds: durationSeconds, language, characters }), [value, durationSeconds, language, characters]);
+  const findings = useMemo(() => sequenceFindings(value, { targetSeconds: durationSeconds, language, characters, cast: sequenceCast(draft) }), [value, durationSeconds, language, characters, draft]);
 
   const [ticked, setTicked] = useState<string[]>([]);
   const chosen = placed.filter((p) => ticked.includes(p.piece.id));

@@ -5,7 +5,8 @@ import { cardToCharacterBrief } from "./cast";
 import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, elementsValidated, isValidated, projectName, type DocumentKey, type FormDraft } from "./draft";
 import { cardToElementBrief, elementCards, elementPlacements } from "./elements";
 import { musicForProduction } from "./music";
-import { findSet, readSetCards, sequenceProblem, type SetCard } from "./sequence";
+import { matchingSets, readSetCards, sequenceProblem, type SetCard } from "./sequence";
+import { sequenceCast } from "./sequence-cast";
 import { sequenceFindings } from "./sequence-checks";
 import { cardToPlaceBrief } from "./sets";
 
@@ -43,9 +44,15 @@ export function clapWarnings(draft: FormDraft): string[] {
   if (!sequence) return [];
   const sets = validatedSets(draft);
   const missing = sets.length
-    ? sequence.scenes.filter((s) => s.pieces.length && !findSet(s.set, sets)).map((s) => `Décor manquant : la scène « ${s.title.trim() || "sans titre"} » se passe dans « ${s.set.trim()} ». Ses plans n'auront pas d'image de décor.`)
+    ? sequence.scenes.flatMap((scene) => {
+      if (!scene.pieces.length) return [];
+      const matches = matchingSets(scene.set, sets);
+      if (matches.length === 1) return [];
+      const label = matches.length > 1 ? "Décor ambigu" : "Décor manquant";
+      return [`${label} : la scène « ${scene.title.trim() || "sans titre"} » se passe dans « ${scene.set.trim()} ». Ses plans n'auront pas d'image de décor.`];
+    })
     : ["Aucun décor validé : les plans n'auront pas d'image de décor."];
-  const findings = sequenceFindings(sequence, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters: characterNames(draft) });
+  const findings = sequenceFindings(sequence, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters: characterNames(draft), cast: sequenceCast(draft) });
   const unused = elementsValidated(draft) ? elementCards(draft.documents.elements.current)
     .filter((card) => elementPlacements(sequence, card.fields).length === 0)
     .map((card) => `« ${card.fields.name} » : aucun morceau associé.`) : [];

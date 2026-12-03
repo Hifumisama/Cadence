@@ -1,3 +1,4 @@
+import { findAssetByName, normalizeName, type NamedAsset } from "../assets/asset-name";
 import { descriptionLieu, descriptionPersonnage } from "../agents/registry";
 import type { DetailsDuBrief } from "../agents/registry";
 import { cardToCharacterBrief } from "./cast";
@@ -10,6 +11,14 @@ import { cardToPlaceBrief, firstLandmark } from "./sets";
 
 /** What a card of the form becomes in the registry (server side: what its image is drawn from is in image-source.ts, which the screen
  * reads too). Pure. */
+
+/** A card may link an unlabelled legacy asset by code, or a labelled one by name. */
+export function registryAssetForCard<A extends NamedAsset>(item: RegistryItem, assets: readonly A[]): A | null {
+  const name = normalizeName(item.name);
+  return findAssetByName(item.assetType, item.name, assets.filter((asset) =>
+    (asset.type === undefined || asset.type === item.assetType) && (!asset.label?.trim() || normalizeName(asset.label) === name),
+  ), item.rank);
+}
 
 export type RegistryItem = {
   key: string;

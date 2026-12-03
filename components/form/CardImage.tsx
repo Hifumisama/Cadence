@@ -9,10 +9,11 @@ import { urlMiniature } from "@/lib/thumbnails";
 import type { FormHandle } from "./useFormDraft";
 
 const FOLLOW_MS = 3000;
+const IDLE_FOLLOW_MS = 15000;
 
 const underWay = (v: ImageView): boolean => v.state === "prompt" || v.state === "waiting" || v.state === "rendering";
 
-/** Where the images of the cards stand, read again as long as one is on the way. The worker makes them, screen open or not. */
+/** Follow drawings and file replacements from the registry while the form is open. */
 export function useCardImages(form: FormHandle): Record<string, ImageView> {
   const { projectId } = form;
   const [views, setViews] = useState<Record<string, ImageView>>({});
@@ -21,14 +22,15 @@ export function useCardImages(form: FormHandle): Record<string, ImageView> {
     .map(([key, e]) => `${key} ${e.job?.runUuid ?? ""}`)
     .join("\n");
   useEffect(() => {
-    if (projectId == null) return;
+    if (projectId == null || !asked) return;
     let over = false;
     let timer: number | undefined;
     const read = async () => {
       const r = await readImages(projectId).catch(() => null); // the server is restarting: next round
       if (over) return;
       if (r?.ok) setViews(r.views);
-      if (!r?.ok || Object.values(r.views).some(underWay)) timer = window.setTimeout(() => void read(), FOLLOW_MS);
+      const active = !r?.ok || Object.values(r.views).some(underWay);
+      timer = window.setTimeout(() => void read(), active ? FOLLOW_MS : IDLE_FOLLOW_MS);
     };
     void read();
     return () => {
@@ -43,7 +45,7 @@ export function useCardImages(form: FormHandle): Record<string, ImageView> {
 export function CardImage({ form, itemKey, title, view }: { form: FormHandle; itemKey: string; title: string; view: ImageView | undefined }) {
   const source = imageSource(form.draft, itemKey);
   if (!view || !source) return <p className="cn-image-etat">Son image se fait à la validation des cartes.</p>;
-  const outdated = isOutdated(view.drawnFrom, source);
+  const outdated = view.src !== null && (view.drawnFrom === null || isOutdated(view.drawnFrom, source));
   const busy = underWay(view);
   const label = view.state === "failed" ? "Réessayer l’image" : view.state === "none" ? "Faire l’image" : outdated ? "Refaire l’image" : "Une autre image";
   return (
@@ -61,7 +63,7 @@ export function CardImage({ form, itemKey, title, view }: { form: FormHandle; it
           {outdated ? <span className="cn-carte-marque">À refaire</span> : null}
           {view.state === "failed" ? <span className="cn-erreur">Image en échec. {view.note}</span> : view.note}
         </span>
-        {!busy || outdated ? (
+        {!busy || isOutdated(view.requestedFrom, source) ? (
           <button type="button" className={outdated || view.state === "failed" ? "btn btn-gold" : "btn btn-ghost"} disabled={form.busy} onClick={() => void form.redraw(itemKey)}>{label}</button>
         ) : null}
       </figcaption>

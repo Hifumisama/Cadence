@@ -1,3 +1,4 @@
+import { rememberSequenceCast, sequenceCast } from "./sequence-cast";
 import { PITCH_MAX_LENGTH, PITCH_MIN_LENGTH } from "../pitch/pitch";
 import { IDEES_RETENUES, styleComplet, type StyleChoisi } from "../projects/design-ui";
 import {
@@ -149,6 +150,8 @@ export type FormDraft = {
   tasks: Record<string, PendingTask>;
   /** The last writings whose result was not taken, the draft having changed meanwhile: the screen says so. */
   discarded: string[];
+  /** Recent client save identifiers, persisted with the edits they applied. */
+  savedBatches: string[];
   /** Identifier of the project's creation, chosen by the screen: asking twice makes one project. */
   attempt?: string;
   /** The registry asset and image of each card that has one (images.ts): written by the server only, never by an operation. */
@@ -176,6 +179,7 @@ export function emptyDraft(): FormDraft {
     },
     tasks: {},
     discarded: [],
+    savedBatches: [],
     images: {},
   };
 }
@@ -252,6 +256,11 @@ function readTasks(v: unknown): Record<string, PendingTask> {
   return Object.fromEntries(read);
 }
 
+export const SAVED_BATCHES_KEPT = 64;
+const readSavedBatches = (v: unknown): string[] => Array.isArray(v)
+  ? v.filter((id): id is string => typeof id === "string" && id.length <= 48).slice(-SAVED_BATCHES_KEPT)
+  : [];
+
 /** Reads a draft from the database or the browser session. An unexpected value falls back to its starting value, never an error. */
 export function readDraft(raw: unknown): FormDraft {
   const o = obj(raw);
@@ -272,6 +281,7 @@ export function readDraft(raw: unknown): FormDraft {
     },
     tasks: readTasks(o.tasks),
     discarded: (Array.isArray(o.discarded) ? o.discarded : []).filter((x): x is string => typeof x === "string").slice(-DISCARDED_KEPT),
+    savedBatches: readSavedBatches(o.savedBatches),
     ...(typeof o.attempt === "string" && o.attempt ? { attempt: o.attempt.slice(0, ATTEMPT_MAX) } : {}),
     images: readImageEntries(o.images),
   };
@@ -304,6 +314,11 @@ export function validateDocument(draft: FormDraft, key: DocumentKey): FormDraft 
     const source = cardSource(draft, key);
     const current = { ...(doc.current ?? emptyElements(source)), source };
     return withDocument(draft, key, { ...doc, current, sources: cardSources(current), validatedRevision: doc.revision });
+  }
+  if (key === "sequence") {
+    const doc = draft.documents.sequence;
+    const current = rememberSequenceCast(doc.current, sequenceCast(draft), true);
+    return withDocument(draft, key, { ...doc, current, validatedRevision: doc.revision });
   }
   const doc = draft.documents[key];
   return withDocument(draft, key, { ...doc, validatedRevision: doc.revision });
@@ -475,7 +490,12 @@ function onCards(draft: FormDraft, key: CardDocument, change: (v: CardsVersions,
   const before: CardsVersions = { current: doc.current, previous: doc.previous };
   const after = change(before, CARD_SPECS[key]);
   if (after === before) return draft;
-  return withDocument(draft, key, { ...doc, ...after, revision: doc.revision + 1, sources: cardSources(after.current) });
+  const updated = withDocument(draft, key, { ...doc, ...after, revision: doc.revision + 1, sources: cardSources(after.current) });
+  if (key !== "cast") return updated;
+  const sequence = draft.documents.sequence;
+  const current = rememberSequenceCast(sequence.current, sequenceCast(draft));
+  return current === sequence.current ? updated : withDocument(updated, "sequence", { ...sequence, current });
+
 }
 
 // --- sequence ----------------------------------------------------------------
@@ -554,7 +574,10 @@ export function applyTask(draft: FormDraft, runUuid: string, result: unknown): F
     return withDocument(done, "review", { ...doc, current: { ...doc.current, model }, previous: doc.current, revision: doc.revision + 1, sources: { _: model.source } });
   }
   if (key === "pitch") return applyPitchTask(draft, runUuid, result);
-  if (key === "sequence") return onSequence(done, (v) => applySequence(v, result, { targets: task.targets, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) }));
+  if (key === "sequence") return onSequence(done, (v) => {
+    const next = applySequence(v, result, { targets: task.targets, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) });
+    return next === v ? v : { ...next, current: rememberSequenceCast(next.current, sequenceCast(draft)) };
+  });
   const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key));
   if (!document) return done;
   const cardId = key.slice(document.length + 1) || undefined;

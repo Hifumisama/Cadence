@@ -2,7 +2,7 @@ import { copyFile, mkdir, unlink } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { and, eq, isNull, notExists } from "drizzle-orm";
 import { db } from "../../db";
-import { assetGenerations, assets } from "../../db/schema";
+import { assetGenerations, assets, formulaires } from "../../db/schema";
 import { appliquerAffiche } from "../posters/poster-application";
 import { TYPE_AFFICHE, titreDansPrompt } from "../posters/posters";
 import { cheminAssetMedia, cheminGenerationMedia } from "../media";
@@ -12,35 +12,43 @@ import { poserGenerationsLot } from "./generation-launch";
 /** Adopt a candidate: its file becomes the asset's image, and its prompt the asset's. Shared by
  * the « Adopter » action of the interface (app/assets/generation-actions.ts) and by the worker, which adopts on its own the generations of a
  * BATCH (`asset_generations.adoption_auto`: generating in batch means wanting to use the result). No dependency on Next. */
-export async function adopterCandidat(generationId: number, mediaRoot: string): Promise<{ ok: true } | { ok: false; erreur: string }> {
-  const [gen] = await db.select().from(assetGenerations).where(eq(assetGenerations.id, generationId));
-  if (!gen || gen.statut !== "termine" || !gen.fichier) return { ok: false, erreur: "Ce candidat n'est pas disponible." };
-  const [asset] = await db.select().from(assets).where(eq(assets.id, gen.assetId));
-  if (!asset) return { ok: false, erreur: "Cet asset n'existe pas." };
+export async function adopterCandidat(generationId: number, mediaRoot: string, options: { automatic?: boolean } = {}): Promise<{ ok: true } | { ok: false; erreur: string }> {
+  const [owner] = await db.select({ projectId: assets.projectId }).from(assetGenerations)
+    .innerJoin(assets, eq(assets.id, assetGenerations.assetId)).where(eq(assetGenerations.id, generationId));
+  if (!owner) return { ok: false, erreur: "Ce candidat n'est pas disponible." };
 
-  const nom = `${asset.projectId}/${asset.code}${extname(gen.fichier).toLowerCase() || ".png"}`; // one folder per project
-  const cible = join(mediaRoot, cheminAssetMedia(nom));
-  try {
-    await mkdir(dirname(cible), { recursive: true });
-    await copyFile(join(mediaRoot, cheminGenerationMedia(gen.assetId, gen.fichier)), cible);
-  } catch {
-    return { ok: false, erreur: "Le fichier du candidat est introuvable sur le stockage." };
-  }
-  if (asset.fichier && asset.fichier !== nom) {
-    await unlink(join(mediaRoot, cheminAssetMedia(asset.fichier))).catch(() => undefined);
-  }
-  const maintenant = new Date();
-  await db
-    .update(assets)
-    .set({
+  const adopted = await db.transaction(async (tx) => {
+    // Redraw and retirement lock the same form before replacing or cancelling its request.
+    await tx.select({ id: formulaires.id }).from(formulaires).where(eq(formulaires.projectId, owner.projectId)).for("update");
+    const [gen] = await tx.select().from(assetGenerations).where(eq(assetGenerations.id, generationId)).for("update");
+    if (!gen || gen.statut !== "termine" || !gen.fichier) return { ok: false as const, erreur: "Ce candidat n'est pas disponible." };
+    if (options.automatic && gen.annulationDemandeeAt) return { ok: false as const, erreur: "Cette image a été remplacée ou annulée." };
+    const [asset] = await tx.select().from(assets).where(eq(assets.id, gen.assetId)).for("update");
+    if (!asset) return { ok: false as const, erreur: "Cet asset n'existe pas." };
+
+    const nom = `${asset.projectId}/${asset.code}${extname(gen.fichier).toLowerCase() || ".png"}`;
+    const cible = join(mediaRoot, cheminAssetMedia(nom));
+    try {
+      await mkdir(dirname(cible), { recursive: true });
+      await copyFile(join(mediaRoot, cheminGenerationMedia(gen.assetId, gen.fichier)), cible);
+    } catch {
+      return { ok: false as const, erreur: "Le fichier du candidat est introuvable sur le stockage." };
+    }
+    const now = new Date();
+    await tx.update(assets).set({
       fichier: nom,
-      fichierAt: maintenant,
-      valide: false, // a new file replaces the one that was validated: to validate again
+      fichierAt: now,
+      valide: false,
       promptGeneration: gen.prompt,
-    })
-    .where(eq(assets.id, asset.id));
-  // The kept attempt: same instant as the asset's file (see `assetGenerations.adopteAt`).
-  await db.update(assetGenerations).set({ adopteAt: maintenant }).where(eq(assetGenerations.id, gen.id));
+    }).where(eq(assets.id, asset.id));
+    await tx.update(assetGenerations).set({ adopteAt: now }).where(eq(assetGenerations.id, gen.id));
+    if (asset.fichier && asset.fichier !== nom) {
+      await unlink(join(mediaRoot, cheminAssetMedia(asset.fichier))).catch(() => undefined);
+    }
+    return { ok: true as const, asset, gen, nom };
+  });
+  if (!adopted.ok) return adopted;
+  const { asset, gen, nom } = adopted;
   // A presentation poster: the adopted image becomes the project's or episode's (lib/posters/posters.ts).
   if (asset.type === TYPE_AFFICHE) {
     const appliquee = await appliquerAffiche(asset.code, nom, mediaRoot, titreDansPrompt(gen.prompt));

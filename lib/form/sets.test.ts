@@ -9,7 +9,7 @@ import { applyOp, applyTask, cardSource, cardStepProblem, emptyDraft, isReachabl
 import { imageSource } from "./image-source";
 import { briefExtract, registryItems } from "./registry-items";
 import { renameInDraft } from "./rename";
-import { findSet, readSetCards } from "./sequence";
+import { findSet, matchingSets, readSequence, readSetCards } from "./sequence";
 import { SETS_SPEC, cardToPlaceBrief, firstLandmark } from "./sets";
 import { SKILL_FORM_SETS, buildSetsRequest } from "./sets-request";
 
@@ -124,6 +124,20 @@ test("sets: a set named after a renamed character follows, with the scenes place
   assert.equal(renamed.documents.sets.current!.cards[0]!.fields.name, "La chambre de Nora");
   assert.ok(findSet(renamed.documents.sequence.current!.scenes[0]!.set, readSetCards(renamed.documents.sets.current)));
   assert.ok(isValidated(renamed.documents.sets));
+});
+
+test("sets: exact names win over articles and an ambiguous loose name does not move on rename", () => {
+  let draft = withSet({ ...FIELDS, name: "Le Toit" });
+  draft = ops(draft, { type: "cardAdd", document: "sets", id: "d2" }, { type: "cardEdit", document: "sets", id: "d2", patch: { ...FIELDS, name: "Toit" } });
+  const sets = readSetCards(draft.documents.sets.current);
+  assert.equal(findSet("Toit", sets)?.name, "Toit");
+  assert.equal(findSet("Le Toit", sets)?.name, "Le Toit");
+  assert.equal(findSet("Un toit", sets), undefined);
+  assert.equal(matchingSets("Un toit", sets).length, 2);
+
+  draft.documents.sequence.current = readSequence({ scenes: ["Le Toit", "Toit", "Un toit"].map((set, index) => ({ id: `s${index}`, set })) });
+  const renamed = renameInDraft(ops(draft, { type: "cardEdit", document: "sets", id: "d1", patch: { name: "Terrasse" } }), [{ from: "Le Toit", to: "Terrasse", set: true }]);
+  assert.deepEqual(renamed.documents.sequence.current?.scenes.map(({ set }) => set), ["Terrasse", "Toit", "Un toit"]);
 });
 
 test("sets: renaming a set keeps its scenes in it, however they wrote its name, and nothing becomes stale", () => {

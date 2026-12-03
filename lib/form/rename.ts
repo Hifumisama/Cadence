@@ -1,6 +1,7 @@
 import { cardSources, type CardsValue } from "./cards";
 import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, sequenceSource, type FormDraft, type Versioned } from "./draft";
-import { nameKey, sequenceSources, type SequenceValue } from "./sequence";
+import { imageKey } from "./images";
+import { findSet, sequenceSources, type SequenceValue } from "./sequence";
 import { musicSource } from "./music";
 
 /** A card renamed: the code replaces the old name, as a whole word, in the texts of the draft (design notes, §5). Nothing becomes
@@ -39,11 +40,18 @@ function deep(value: unknown, replace: (text: string) => string): unknown {
 }
 
 /** The scenes placed in a renamed set stay in it, however they wrote its name. `before`: the sequence as it was. */
-function placeScenes(before: SequenceValue, replaced: SequenceValue, renames: readonly Rename[]): SequenceValue {
-  const sets = renames.filter((r) => r.set && r.to.trim());
+function placeScenes(draft: FormDraft, before: SequenceValue, replaced: SequenceValue, renames: readonly Rename[]): SequenceValue {
+  const setRenames = renames.filter((rename) => rename.set && rename.to.trim());
+  if (!setRenames.length) return replaced;
+  const sets = (draft.documents.sets.current?.cards ?? []).map((card) => ({
+    name: draft.images[imageKey("sets", card.id)]?.name ?? setRenames.find((rename) => rename.to === card.fields.name)?.from ?? card.fields.name ?? "",
+  }));
   const scenes = replaced.scenes.map((scene, i) => {
-    const moved = sets.find((r) => nameKey(r.from) !== "" && nameKey(r.from) === nameKey(before.scenes[i]!.set));
-    return moved && scene.set !== moved.to.trim() ? { ...scene, set: moved.to.trim() } : scene;
+    const old = before.scenes[i]!.set;
+    const matched = findSet(old, sets);
+    const moved = setRenames.find((rename) => matched?.name === rename.from);
+    const set = moved?.to.trim() ?? old;
+    return scene.set === set ? scene : { ...scene, set };
   });
   return scenes.some((s, i) => s !== replaced.scenes[i]) ? { ...replaced, scenes } : replaced;
 }
@@ -67,7 +75,7 @@ export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): For
     const cards = CARD_DOCUMENTS.find((d) => d === key);
     if (!cards) {
       const replaced = deep(doc.current, replace);
-      documents[key] = rewrite(doc, key === "sequence" ? placeScenes(doc.current as SequenceValue, replaced as SequenceValue, renames) : replaced);
+      documents[key] = rewrite(doc, key === "sequence" ? placeScenes(draft, doc.current as SequenceValue, replaced as SequenceValue, renames) : replaced);
       continue;
     }
     // The name field is left alone: it already says what its card is called. Except for a set named after a renamed character.

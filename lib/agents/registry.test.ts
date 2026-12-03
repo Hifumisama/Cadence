@@ -158,6 +158,15 @@ test("candidatsRegistre : le libellé d'un asset prime sur son code (personnage 
   assert.deepEqual(c.map((x) => [x.code, x.suffixe, x.existantId]), [["CHAR_iris", "iris", 3], ["CHAR_p2", "p2", null]]);
 });
 
+test("candidatsRegistre : deux entrées qui réclament la même ligne retrouvent leurs codes distincts", () => {
+  const candidats = candidatsRegistre({
+    personnages: ["Maya", "Lyra", "Nora"].map((nom) => ({ nom, role: nom, reconnaissable: "un manteau" })), lieux: [],
+  }, [existant({ id: 1, code: "CHAR_maya", label: "Lyra" }), existant({ id: 2, code: "CHAR_lyra", label: null }), existant({ id: 3, code: "CHAR_iris", label: "Nora" })]);
+  assert.deepEqual(candidats.map(({ nom, code, existantId }) => [nom, code, existantId]), [
+    ["Maya", "CHAR_maya", 1], ["Lyra", "CHAR_lyra", 2], ["Nora", "CHAR_iris", 3],
+  ]);
+});
+
 test("detailsDuBrief : l'entrée nommée par le libellé de l'asset prime sur celle qui donne son code", () => {
   const b = { personnages: [{ nom: "Iris", role: "a", reconnaissable: "s" }, { nom: "Mia", role: "b", reconnaissable: "s" }, { nom: "美咲", role: "c", reconnaissable: "s" }], lieux: [] };
   assert.equal(detailsDuBrief(b, { code: "CHAR_iris", type: "personnage", label: "Mia" })?.entree.nom, "Mia");

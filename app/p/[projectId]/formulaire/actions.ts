@@ -15,7 +15,6 @@ import {
   IDEA_MAX,
   TITLE_MAX,
   TONE_MAX,
-  applyOp,
   canRequestReview,
   cardSource,
   elementsNeedRefresh,
@@ -33,6 +32,7 @@ import {
 } from "@/lib/form/draft";
 import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validateMusic, validatePitch, validateSequence, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
 import { readImageViews, redoImage, syncRegistry, type ImageView } from "@/lib/form/images-db";
+import { DraftEditConflict, applyEditBatch } from "@/lib/form/edit-batch";
 import { SKILL_FORM_CAST, buildCastRequest } from "@/lib/form/cast-request";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
 import { SKILL_FORM_MUSIC, hasMusicDraft, musicRequestInput, musicSource } from "@/lib/form/music";
@@ -92,16 +92,22 @@ const opSchema = z.discriminatedUnion("type", [
 ]);
 
 /** `refused`: these changes will never be accepted; the screen drops them instead of sending them again. */
-export async function saveDraft(projectId: number, ops: unknown[]): Promise<Saved | (Failure & { refused: true })> {
-  const v = verifier(z.object({ projectId: idSchema, ops: z.array(opSchema).max(200) }), { projectId, ops });
+export async function saveDraft(projectId: number, batch: unknown): Promise<Saved | (Failure & { refused: true })> {
+  const v = verifier(z.object({
+    projectId: idSchema,
+    batch: z.object({
+      id: z.string().regex(/^[a-z0-9]{8,48}$/),
+      base: z.partialRecord(z.enum([...DOCUMENT_KEYS, "inputs", "step"]), z.string().min(1).max(20)),
+      ops: z.array(opSchema).min(1).max(200),
+    }),
+  }), { projectId, batch });
   if (!v.ok) return { ...v, refused: true };
   try {
-    // A task only leaves a saved draft once its run is over: the server checks it, whatever the screen asks.
-    const edits = v.data.ops.filter((op) => op.type !== "dropTask");
-    if (edits.length < v.data.ops.length) await settleTasks(db, v.data.projectId);
-    return { ok: true, snapshot: await updateForm(db, v.data.projectId, (draft) => edits.reduce(applyOp, draft)) };
+    // The server checks the run before removing a task, whatever the screen asks.
+    if (v.data.batch.ops.some((op) => op.type === "dropTask")) await settleTasks(db, v.data.projectId);
+    return { ok: true, snapshot: await updateForm(db, v.data.projectId, (draft) => applyEditBatch(draft, v.data.batch)) };
   } catch (e) {
-    return failure(e);
+    return e instanceof DraftEditConflict ? { ...failure(e), refused: true } : failure(e);
   }
 }
 

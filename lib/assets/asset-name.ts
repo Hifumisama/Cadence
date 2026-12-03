@@ -6,7 +6,7 @@ import { construireCode, PREFIXE_PAR_TYPE, slugifyCode, type TypeAsset } from ".
 export type NamedAsset = { code: string; label?: string | null; type?: string };
 
 /** Case, spaces and latin accents aside (other marks are kept: they tell letters apart in other scripts). */
-const normalizeName = (name: string): string =>
+export const normalizeName = (name: string): string =>
   name.normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Whether the name's code is built on its rank: nothing readable can be made of it (« 美咲 », « Анна 2 »). */

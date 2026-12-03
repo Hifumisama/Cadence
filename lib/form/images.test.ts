@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardSource, applyOp, emptyDraft, readDraft, validateDocument, isValidated, type FormDraft } from "./draft";
-import { isOutdated, planImages, readImageEntries, type Drawing, type ImageEntry, type PromptRun } from "./images";
-import { briefExtract, registryItem, registryItems } from "./registry-items";
+import { canRemoveCardAsset, displayedImageSource, isOutdated, planImages, readImageEntries, type Drawing, type ImageEntry, type PromptRun } from "./images";
+import { briefExtract, registryAssetForCard, registryItem, registryItems } from "./registry-items";
 import { renameInDraft, renamer } from "./rename";
 
 function withCast(): FormDraft {
@@ -19,7 +19,7 @@ function withCast(): FormDraft {
 const done = (prompt: string): PromptRun => ({ statut: "termine", resultat: { promptGeneration: prompt }, erreur: null });
 const waiting: PromptRun = { statut: "en_attente", resultat: null, erreur: null };
 const entry = (runUuid: string): ImageEntry => ({ assetId: 1, name: "x", made: null, job: { phase: "prompt", source: "s", runUuid } });
-const drawing = (statut: string, adopted = false, finishedAt = new Date(0)): Drawing => ({ statut, erreur: null, adopted, finishedAt });
+const drawing = (statut: string, adopted = false, finishedAt = new Date(0)): Drawing => ({ statut, erreur: null, adoptedAt: adopted ? new Date(123) : null, finishedAt });
 
 test("images: no image is queued before every prompt of its document is written", () => {
   const images = { "cast:a": entry("r1"), "cast:b": entry("r2"), "sets:a": entry("r3") };
@@ -45,9 +45,11 @@ test("images: a drawing ends adopted or failed; nothing moves while it waits", (
   const step = (d: Drawing | undefined, now = 1000) => planImages(images, new Map(), new Map(d ? [[7, d]] : []), now);
   assert.equal(step(drawing("en_cours")).images, images);
   assert.equal(step(drawing("termine")).images, images, "the adoption is given time");
-  assert.deepEqual(step(drawing("termine", true)).images["cast:a"], { assetId: 1, name: "x", made: "new", job: null });
+  assert.deepEqual(step(drawing("termine", true)).images["cast:a"], { assetId: 1, name: "x", made: "new", madeAt: 123, job: null });
   for (const failed of [step(drawing("termine"), 10 * 60_000), step(drawing("echoue")), step(drawing("annulee")), step(undefined)]) {
-    assert.equal(failed.images["cast:a"]!.job?.phase, "failed");
+    const job = failed.images["cast:a"]!.job;
+    assert.equal(job?.phase, "failed");
+    assert.equal(job?.phase === "failed" && job.generationId, 7);
     assert.equal(failed.images["cast:a"]!.made, "old", "the image before stays");
   }
 });
@@ -71,6 +73,33 @@ test("registry: the card gives a visible description with its size; only appeara
   const restyled = applyOp(d, { type: "style", style: { source: "bibliotheque", styleId: "huile" } });
   assert.ok(isOutdated(maya!.source, registryItem(restyled, "cast:c1")!.source));
   assert.equal(isOutdated(null, maya!.source), false);
+});
+
+test("registry: a code with a different label belongs to another character", () => {
+  const [maya] = registryItems(withCast(), "cast");
+  const renamed = { code: "CHAR_maya", type: "personnage", label: "Lyra" };
+  assert.equal(registryAssetForCard(maya!, [renamed]), null);
+  const legacy = { ...renamed, label: null };
+  assert.equal(registryAssetForCard(maya!, [legacy]), legacy);
+  const labelled = { ...renamed, code: "CHAR_other", label: "Maya" };
+  assert.equal(registryAssetForCard(maya!, [renamed, labelled]), labelled);
+});
+
+test("registry: only an empty asset known to be created by the form is removable", () => {
+  const empty = { fichier: null, fichierAt: null };
+  const existing = entry("r");
+  const own = readImageEntries({ own: { ...existing, owned: true } }).own!;
+  assert.equal(canRemoveCardAsset(existing, empty), false);
+  assert.equal(canRemoveCardAsset(own, empty), true);
+  assert.equal(canRemoveCardAsset(own, { ...empty, fichier: "1/CHAR_maya.png" }), false);
+  assert.equal(canRemoveCardAsset(own, { ...empty, fichierAt: new Date(123) }), false);
+});
+
+test("images: the displayed source follows the adopted file and detects manual replacements", () => {
+  const current: ImageEntry = { assetId: 1, name: "Maya", made: "old", madeAt: 100, job: { phase: "image", source: "new", runUuid: "r", generationId: 7 } };
+  assert.equal(displayedImageSource(current, 100, drawing("en_cours")), "old");
+  assert.equal(displayedImageSource(current, 123, drawing("termine", true)), "new");
+  assert.equal(displayedImageSource(current, 200, drawing("termine", true)), null);
 });
 
 test("rename: whole words only, all at once", () => {
