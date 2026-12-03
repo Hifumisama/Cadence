@@ -7,7 +7,6 @@ import { controleurPourSkill } from "../llm/checks";
 import { chargerSkill } from "../llm/skills";
 import { valider } from "../llm/validation";
 import {
-  AVAILABLE_STEPS,
   applyOp,
   applyTask,
   emptyDraft,
@@ -315,17 +314,21 @@ function ready(): FormDraft {
   d = validateDocument(d, "pitch");
   d = validateDocument(ops(d, { type: "style", style: { source: "bibliotheque", styleId: "x" } }), "style");
   d = startTask(d, "cast", { runUuid: "c", kind: "cards", since: 0 });
-  return validateDocument(applyTask(d, "c", { cards: CHARACTERS.map(card), changes: [] }), "cast");
+  d = validateDocument(applyTask(d, "c", { cards: CHARACTERS.map(card), changes: [] }), "cast");
+  d = ops(d, { type: "cardAdd", document: "sets", id: "d-1" }, { type: "cardEdit", document: "sets", id: "d-1", patch: { name: "Le toit", appearance: "ardoises", light: "aube", landmarks: "cheminée, lucarne" } });
+  return validateDocument(d, "sets");
 }
 
 const asked = (d: FormDraft, kind: TaskKind, targets?: string[]): FormDraft =>
   startTask(d, "sequence", { runUuid: "11111111-y", kind, since: 0, base: taskBase(d, "sequence", kind), source: sequenceSource(d), ...(targets ? { targets } : {}) });
 
-test("draft: the sequence opens after the characters, and is the step that follows them while sets are not there", () => {
+test("draft: the sequence opens once the characters and the sets are validated; the sets come first", () => {
   assert.equal(isReachable(ready(), "sequence"), true);
-  const unvalidated = ops(ready(), { type: "cardEdit", document: "cast", id: "c-1", patch: { size: "petit" } });
-  assert.equal(isReachable(unvalidated, "sequence"), AVAILABLE_STEPS.includes("sets"));
-  assert.equal(nextAvailableStep("cast"), AVAILABLE_STEPS.includes("sets") ? "sets" : "sequence");
+  for (const [document, id] of [["cast", "c-1"], ["sets", "d-1"]] as const) {
+    assert.equal(isReachable(ops(ready(), { type: "cardEdit", document, id, patch: { name: "Autre" } }), "sequence"), false);
+  }
+  assert.equal(nextAvailableStep("cast"), "sets");
+  assert.equal(nextAvailableStep("sets"), "sequence");
 });
 
 test("draft: a writing lands, is validated, survives serialisation; its targets too", () => {
@@ -356,7 +359,6 @@ test("draft: a result asked before the characters or the sequence changed is not
 
 test("request: the cards the sequence is written from, the sets by name and landmarks, reasoning for creation only", () => {
   const d = ready();
-  d.documents.sets.current = { cards: [{ id: "d1", fields: { name: "Le toit", appearance: "ardoises", light: "aube", landmarks: "cheminée, lucarne" } }] };
   const r = buildSequenceRequest(d, { kind: "sequence", document: "sequence" }, {});
   assert.ok(r.ok && r.thinking && r.maxTokens);
   const sent = readSequenceInput([{ role: "user", content: r.input }])!;

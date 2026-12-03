@@ -85,12 +85,15 @@ function descriptionTenue(t: BriefContenu["personnages"][number]["tenue"]): stri
   return parties.filter(Boolean).join(" ; ");
 }
 
-/** A place's canonical description: its description, then its look (light, materials, palette, ambiance) when the interview noted it. */
-function descriptionLieu(l: BriefContenu["lieux"][number]): string {
+/** A place's canonical description: its description, then its look (light, materials, palette, ambiance) when the interview noted it,
+ * then its fixed landmarks when it has some. */
+export function descriptionLieu(l: BriefContenu["lieux"][number]): string {
   const a = l.aspect;
   const aspect = a ? [net(a.lumiere), net(a.matieres), net(a.palette) || nuancierEnTexte(normaliserNuancier(a.nuancier)), net(a.ambiance)].filter(Boolean).join(", ") : "";
-  if (!aspect) return l.description ?? "";
-  return [net(l.description), aspect].filter(Boolean).join(". ");
+  const base = aspect ? [net(l.description), aspect].filter(Boolean).join(". ") : (l.description ?? "");
+  // Not `net`: it would glue the « ; » that separates them.
+  const reperes = (l.reperes ?? "").replace(/[.;\s]+$/, "").trim();
+  return reperes ? [base.replace(/[.\s]+$/, ""), `Repères fixes : ${reperes}`].filter(Boolean).join(". ") : base;
 }
 
 /** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `prompt-asset`:

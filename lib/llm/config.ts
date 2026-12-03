@@ -110,6 +110,8 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "pitch-idea": 300,
   // Four character cards of ~350 tokens each at most, and the list of changes.
   "form-cast": 3000,
+  // Four set cards of ~300 tokens each at most, and the list of changes.
+  "form-sets": 2500,
   // Up to three minutes of sequence: about 25 pieces of ~300 tokens. With reasoning, the request asks for more (lib/form/sequence-request.ts).
   "form-sequence": 12_000,
 };

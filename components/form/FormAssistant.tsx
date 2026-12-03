@@ -16,9 +16,9 @@ import { PitchStep } from "./PitchStep";
 import { SequenceStep } from "./SequenceStep";
 import { useFormDraft, type FormHandle } from "./useFormDraft";
 
-const VALIDATE_LABELS = { pitch: "Valider le pitch", style: "Valider le style", cast: "Valider les personnages", sequence: "Valider la séquence" } as const;
+const VALIDATE_LABELS = { pitch: "Valider le pitch", style: "Valider le style", cast: "Valider les personnages", sets: "Valider les décors", sequence: "Valider la séquence" } as const;
 
-/** The film form: one screen per step, a ribbon of the eight steps. Pitch, Style, Characters and Sequence work; the others are announced. The
+/** The film form: one screen per step, a ribbon of the eight steps. Pitch, Style, Characters, Sets and Sequence work; the others are announced. The
  * project is created at the first validation of the pitch; its draft is then kept on the server, step included. */
 export function FormAssistant({ projectId, initial, styles }: { projectId: number | null; initial: FormDraft | null; styles: StyleVue[] }) {
   const form = useFormDraft(projectId, initial);
@@ -31,9 +31,9 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
     scene.current?.scrollIntoView({ block: "nearest" });
   }, [step]);
 
-  const current = step === "style" || step === "cast" || step === "sequence" ? step : "pitch";
+  const current = step === "style" || step === "cast" || step === "sets" || step === "sequence" ? step : "pitch";
   const problem =
-    current === "style" ? styleProblem(draft, usable) : current === "cast" ? cardStepProblem(draft, current) : current === "sequence" ? sequenceStepProblem(draft) : pitchProblem(draft);
+    current === "style" ? styleProblem(draft, usable) : current === "cast" || current === "sets" ? cardStepProblem(draft, current) : current === "sequence" ? sequenceStepProblem(draft) : pitchProblem(draft);
   const validated = isValidated(draft.documents[step]);
   const index = DOCUMENT_KEYS.indexOf(step);
   const following = DOCUMENT_KEYS[index + 1]!;
@@ -54,6 +54,10 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
     if (key === "cast") {
       const count = draft.documents.cast.current?.cards.length ?? 0;
       return count ? `${count} personnage${count > 1 ? "s" : ""}` : "—";
+    }
+    if (key === "sets") {
+      const count = draft.documents.sets.current?.cards.length ?? 0;
+      return count ? `${count} décor${count > 1 ? "s" : ""}` : "—";
     }
     if (key === "sequence") {
       const count = placedPieces(draft.documents.sequence.current).length;
@@ -87,7 +91,7 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
       </nav>
 
       <div className="cn-scene" data-scene={step === "style" ? "style" : undefined} key={step} ref={scene}>
-        {!form.restored ? null : current === "style" ? <StyleStep form={form} styles={styles} /> : current === "cast" ? <CardsStep form={form} document="cast" /> : current === "sequence" ? <SequenceStep form={form} /> : <PitchStep form={form} />}
+        {!form.restored ? null : current === "style" ? <StyleStep form={form} styles={styles} /> : current === "cast" || current === "sets" ? <CardsStep form={form} document={current} /> : current === "sequence" ? <SequenceStep form={form} /> : <PitchStep form={form} />}
         {projectId == null ? (
           <p className="cn-form-ailleurs">
             Le projet se crée à la validation du pitch. <Link href="/nouveau/entretien">Passer plutôt par l’entretien</Link>

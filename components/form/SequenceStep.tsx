@@ -200,7 +200,7 @@ function ScenePanel({ scene, rank, missingSet, edit, locked, children }: { scene
       <div className="cn-carte-champs">
         <label className="cn-pitch-champ">
           <span>
-            Décor {scene.set.trim() && missingSet ? <em className="cn-seq-manquant">décor manquant</em> : null}
+            Décor {missingSet ? <em className="cn-seq-manquant">décor manquant</em> : null}
           </span>
           <input className="field" list="cn-seq-sets" placeholder="Le lieu, en quelques mots" maxLength={SET_MAX} value={scene.set} disabled={locked} onChange={(e) => patch({ set: e.target.value })} />
         </label>

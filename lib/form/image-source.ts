@@ -2,7 +2,7 @@ import { findCard, fingerprint, type Card } from "./cards";
 import { CARD_DOCUMENTS, type CardDocument, type FormDraft } from "./draft";
 
 /** What a card's image is drawn from. Pure, and used by the screen: nothing of the server comes with it. A lot adding a card document
- * with images (sets, elements) adds its case here. */
+ * with images (elements) adds its case here. */
 
 export function cardImageSource(draft: FormDraft, document: CardDocument, card: Card): string {
   const style = JSON.stringify(draft.documents.style.current);
@@ -10,6 +10,9 @@ export function cardImageSource(draft: FormDraft, document: CardDocument, card: 
     // Appearance (outfit included), size and style: the other fields are touched up without redrawing anything by themselves (P9).
     case "cast":
       return fingerprint(card.fields.appearance ?? "", card.fields.size ?? "", style);
+    // Everything but the name is drawn.
+    case "sets":
+      return fingerprint(card.fields.appearance ?? "", card.fields.light ?? "", card.fields.landmarks ?? "", style);
   }
 }
 

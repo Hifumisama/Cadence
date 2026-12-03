@@ -11,7 +11,7 @@ import { horsAffiches } from "../assets/assets-visible";
 import { PITCH_MODEL, reasoningOptions } from "../pitch/pitch";
 import { styleDesImages } from "../projects/design";
 import { cheminAssetMedia, urlAssetMedia } from "../media";
-import { isReachable, type CardDocument, type FormDraft } from "./draft";
+import { CARD_DOCUMENTS, isReachable, type CardDocument, type FormDraft } from "./draft";
 import { readForm, transactForm, type FormSnapshot } from "./draft-db";
 import { documentOfImage, isMaking, planImages, type ImageEntry, type ImageJob, type Images } from "./images";
 import { briefExtract, registryItem, registryItems, type RegistryItem } from "./registry-items";
@@ -100,6 +100,26 @@ async function removeAsset(db: Db, asset: Asset): Promise<void> {
   console.log(`[formulaire] Asset ${asset.code} retiré (projet ${asset.projectId}). Fichiers laissés sur le stockage : ${files.join(", ")}`);
 }
 
+/** The names replaced in a card do not make its image « à refaire »: what was drawn from the text before follows it. */
+function followSource(entry: ImageEntry, before: string, after: string): ImageEntry {
+  const follow = (source: string) => (source === before ? after : source);
+  return { ...entry, made: entry.made && follow(entry.made), job: entry.job && { ...entry.job, source: follow(entry.job.source) } };
+}
+
+/** A rename also rewrites the cards of the OTHER documents (« La chambre de Maya »): their assets and images follow. */
+async function followRename(db: Db, before: FormDraft, after: FormDraft, images: Images, renamed: CardDocument): Promise<void> {
+  for (const document of CARD_DOCUMENTS) {
+    if (document === renamed) continue;
+    for (const item of registryItems(after, document)) {
+      const entry = images[item.key];
+      const old = registryItem(before, item.key);
+      if (!entry || !old || (old.name === item.name && old.description === item.description && old.source === item.source)) continue;
+      await db.update(assets).set({ label: item.name.slice(0, 120), description: item.description }).where(eq(assets.id, entry.assetId));
+      images[item.key] = { ...followSource(entry, old.source, item.source), name: item.name };
+    }
+  }
+}
+
 /** Brings the registry up to the cards of a document: one asset per card (label = its name, code kept for good), the assets of the
  * removed cards deleted, a rename carried into the texts, and an image asked for every card that never had one. An image that failed or
  * whose card changed is never asked again here: that is the card's button. Returns the draft to save. */
@@ -137,8 +157,9 @@ export async function syncRegistry(db: Db, projectId: number, before: FormDraft,
     delete images[key];
   }
 
-  const renames: Rename[] = items.flatMap((i) => (images[i.key] && images[i.key]!.name !== i.name ? [{ from: images[i.key]!.name, to: i.name }] : []));
+  const renames: Rename[] = items.flatMap((i) => (images[i.key] && images[i.key]!.name !== i.name ? [{ from: images[i.key]!.name, to: i.name, ...(document === "sets" ? { set: true } : {}) }] : []));
   let draft: FormDraft = renames.length ? renameInDraft({ ...before, images }, renames) : { ...before, images };
+  if (renames.length) await followRename(db, { ...before, images }, draft, images, document);
 
   const renamed = registryItems(draft, document);
   const linked = new Set(Object.values(images).map((e) => e.assetId));
@@ -148,10 +169,7 @@ export async function syncRegistry(db: Db, projectId: number, before: FormDraft,
     const entry = images[item.key];
     if (entry) {
       await db.update(assets).set({ label, description: item.description }).where(eq(assets.id, entry.assetId));
-      // The names replaced in the card do not make its image « à refaire ».
-      const old = items.find((i) => i.key === item.key)!.source;
-      const follow = (source: string) => (source === old ? item.source : source);
-      images[item.key] = { ...entry, name: item.name, made: entry.made && follow(entry.made), job: entry.job && { ...entry.job, source: follow(entry.job.source) } };
+      images[item.key] = { ...followSource(entry, items.find((i) => i.key === item.key)!.source, item.source), name: item.name };
       continue;
     }
     const found = findAssetByName(item.assetType, item.name, [...byId.values()].filter((a) => !linked.has(a.id)), item.rank);
@@ -215,7 +233,8 @@ async function advanceImages(db: Db, projectId: number): Promise<boolean> {
     const images = { ...plan.images };
     for (const { key, prompt } of plan.prompts) {
       const [asset] = await tx.select().from(assets).where(eq(assets.id, images[key]!.assetId));
-      if (asset) await tx.update(assets).set({ promptGeneration: avecGabarit(prompt, asset.type, "generation"), methodeGeneration: "generation" }).where(eq(assets.id, asset.id));
+      const landmark = registryItem(draft, key)?.landmark;
+      if (asset) await tx.update(assets).set({ promptGeneration: avecGabarit(prompt, asset.type, "generation", landmark), methodeGeneration: "generation" }).where(eq(assets.id, asset.id));
     }
     for (const key of plan.queue) {
       const entry = images[key]!;

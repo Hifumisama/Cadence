@@ -98,6 +98,7 @@ const CHAMPS: Record<string, string> = {
   taille: "taille",
   armes: "armes",
   pouvoirs: "pouvoirs",
+  reperes: "repères",
   apparence: "apparence",
   tenue: "tenue",
   gestuelle: "gestuelle",

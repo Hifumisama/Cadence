@@ -26,6 +26,7 @@ import {
 } from "./cards";
 import { CAST_SPEC } from "./cast";
 import { keptAdditions } from "./additions";
+import { SETS_SPEC, castReadBySets } from "./sets";
 import { readImageEntries, type Images } from "./images";
 import {
   applySequence,
@@ -72,12 +73,12 @@ export const STEP_LABELS: Record<DocumentKey, string> = {
 };
 
 /** The steps that work; the others are shown as coming. A lot that delivers a step adds it here. */
-export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast", "sequence"];
+export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast", "sets", "sequence"];
 
 /** The documents made of cards (cards.ts). A lot adding one lists it here, with its spec. */
-export const CARD_DOCUMENTS = ["cast"] as const;
+export const CARD_DOCUMENTS = ["cast", "sets"] as const;
 export type CardDocument = (typeof CARD_DOCUMENTS)[number];
-export const CARD_SPECS: Record<CardDocument, CardSpec> = { cast: CAST_SPEC };
+export const CARD_SPECS: Record<CardDocument, CardSpec> = { cast: CAST_SPEC, sets: SETS_SPEC };
 
 export type Versioned<T> = {
   current: T | null;
@@ -110,7 +111,7 @@ type Documents = {
   pitch: Versioned<PitchValue>;
   style: Versioned<StyleChoisi>;
   cast: Versioned<CardsValue>;
-  sets: Versioned<LooseValue>;
+  sets: Versioned<CardsValue>;
   sequence: Versioned<SequenceValue>;
   elements: Versioned<LooseValue>;
   music: Versioned<LooseValue>;
@@ -262,7 +263,7 @@ export function readDraft(raw: unknown): FormDraft {
       pitch: readDocument(d.pitch, readPitchValue),
       style: readDocument(d.style, readStyleValue),
       cast: readDocument(d.cast, (v) => readCards(CAST_SPEC, v)),
-      sets: readDocument(d.sets, readLoose),
+      sets: readDocument(d.sets, (v) => readCards(SETS_SPEC, v)),
       sequence: readDocument(d.sequence, readSequence),
       elements: readDocument(d.elements, readLoose),
       music: readDocument(d.music, readLoose),
@@ -310,6 +311,7 @@ export const isReachable = (draft: FormDraft, step: DocumentKey): boolean =>
   (AVAILABLE_STEPS.includes(step) &&
     isValidated(draft.documents.pitch) &&
     (step === "style" || isValidated(draft.documents.style)) &&
+    (step !== "sets" || isValidated(draft.documents.cast)) &&
     (step !== "sequence" || sequenceSubjectsValidated(draft)));
 
 /** The sequence is written from the cast, and from the sets once their step works (P8). */
@@ -406,11 +408,12 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
 
 // --- cards -------------------------------------------------------------------
 
-/** The fingerprint of what a card document is written from today (P14). The cast comes from the pitch's text: genre, tone, style and
- * format do not make its cards stale (design notes, §5). */
+/** The fingerprint of what a card document is written from today (P14). Cast and sets come from the pitch's text: genre, tone, style
+ * and format do not make their cards stale (design notes, §5), nor does the cast the sets. */
 export function cardSource(draft: FormDraft, document: CardDocument): string {
   switch (document) {
     case "cast":
+    case "sets":
       return fingerprint(draft.documents.pitch.current?.text ?? "");
   }
 }
@@ -426,9 +429,11 @@ function onCards(draft: FormDraft, key: CardDocument, change: (v: CardsVersions,
 
 // --- sequence ----------------------------------------------------------------
 
-/** The fingerprint of what the sequence is written from as a whole (P14): genre and style do not make it stale (design notes, §5). */
+/** The fingerprint of what the sequence is written from as a whole (P14): genre and style do not make it stale (design notes, §5).
+ * Of the sets: which ones there are and their landmarks; not their names (a rename follows) nor their looks. */
 export function sequenceSource({ inputs, documents }: FormDraft): string {
-  return fingerprint(documents.pitch.current?.text ?? "", documents.pitch.current?.tone ?? "", String(inputs.durationSeconds), inputs.language);
+  const sets = (documents.sets.current?.cards ?? []).filter((c) => c.fields.name?.trim()).map((c) => `${c.id} ${c.fields.landmarks ?? ""}`);
+  return fingerprint(documents.pitch.current?.text ?? "", documents.pitch.current?.tone ?? "", String(inputs.durationSeconds), inputs.language, ...sets);
 }
 
 /** A change of the sequence: a new revision, and its sources mirroring the pieces'. */
@@ -467,7 +472,8 @@ export function taskBase(draft: FormDraft, key: string, kind: TaskKind): string 
   const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key))!;
   const doc = draft.documents[document];
   const cardId = key.slice(document.length + 1);
-  return fingerprint(cardId ? JSON.stringify(findCard(doc.current, cardId)?.fields ?? null) : String(doc.revision), writingContext(draft));
+  const cast = document === "sets" ? [JSON.stringify(castReadBySets(draft.documents.cast.current?.cards ?? []))] : [];
+  return fingerprint(cardId ? JSON.stringify(findCard(doc.current, cardId)?.fields ?? null) : String(doc.revision), writingContext(draft), ...cast);
 }
 
 /** What a finished writing brings, whatever it wrote. A result nothing waits for (cancelled, replaced) is ignored; a result asked

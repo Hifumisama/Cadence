@@ -34,6 +34,7 @@ import { readImageViews, redoImage, syncRegistry, type ImageView } from "@/lib/f
 import { SKILL_FORM_CAST, buildCastRequest } from "@/lib/form/cast-request";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
 import { SKILL_FORM_SEQUENCE, buildSequenceRequest, type SequenceRequest } from "@/lib/form/sequence-request";
+import { SKILL_FORM_SETS, buildSetsRequest } from "@/lib/form/sets-request";
 import { SKILL_FORM_PITCH, SKILL_PITCH_IDEA, buildPitchRequest, type PitchRequest } from "@/lib/form/pitch-request";
 import { PITCH_MAX_LENGTH, PITCH_MODEL, reasoningOptions } from "@/lib/pitch/pitch";
 import { GENRES } from "@/lib/projects/design";
@@ -42,7 +43,7 @@ import { demanderAnnulation } from "@/lib/tasks/cancellation-db";
 import { idSchema, uuidSchema, verifier } from "@/lib/validation/args";
 import { sequenceAskSchemas, sequenceOpSchemas } from "./sequence-schemas";
 
-/** Actions of the film form (pitch, style, the card steps and the sequence). Each returns `{ ok: true, … } | { ok: false, erreur }`: never an exception for a
+/** Actions of the film form (pitch, style, the card steps (cast, sets) and the sequence). Each returns `{ ok: true, … } | { ok: false, erreur }`: never an exception for a
  * business case. Before the first validation of the pitch there is no project: the draft then comes from the browser session. */
 
 type Failure = { ok: false; erreur: string };
@@ -126,7 +127,9 @@ async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<PitchRequ
   const style = await chosenStyle(draft);
   const name = style ? style.nom || "Style libre" : "";
   if (ask.kind === "sequence" || ask.kind === "sequenceRevision" || ask.kind === "piecesRevision") return buildSequenceRequest(draft, ask, name ? { visualStyle: name } : {});
-  if (ask.kind === "cards" || ask.kind === "cardsRevision" || ask.kind === "cardRevision") return buildCastRequest(draft, ask, name ? { visualStyle: name } : {});
+  if (ask.kind === "cards" || ask.kind === "cardsRevision" || ask.kind === "cardRevision") {
+    return ask.document === "sets" ? buildSetsRequest(draft, ask, name ? { visualStyle: name } : {}) : buildCastRequest(draft, ask, name ? { visualStyle: name } : {});
+  }
   return buildPitchRequest(draft, ask, {
     ...(style ? { visualStyle: `${name}${style.clause ? ` (${style.clause})` : ""}` } : {}),
     randomGenre: GENRES[randomInt(GENRES.length)]!.nom,
@@ -207,7 +210,7 @@ export async function readWriting(runUuid: string): Promise<{ ok: true; followUp
   const v = verifier(uuidSchema, runUuid);
   if (!v.ok) return v;
   const [run] = await db.select().from(agentRuns).where(eq(agentRuns.uuid, v.data));
-  if (!run || run.but !== "formulaire" || ![SKILL_FORM_PITCH, SKILL_PITCH_IDEA, SKILL_FORM_CAST, SKILL_FORM_SEQUENCE].includes(run.skill)) return { ok: false, erreur: "Cette demande n’existe plus." };
+  if (!run || run.but !== "formulaire" || ![SKILL_FORM_PITCH, SKILL_PITCH_IDEA, SKILL_FORM_CAST, SKILL_FORM_SETS, SKILL_FORM_SEQUENCE].includes(run.skill)) return { ok: false, erreur: "Cette demande n’existe plus." };
   if (run.statut === "termine") return { ok: true, followUp: { statut: "termine", result: run.resultat } };
   if (run.statut === "en_attente") return { ok: true, followUp: { statut: "en_attente", rang: (await etatTache(run.id))?.positionFile ?? null } };
   if (run.statut === "en_cours") return { ok: true, followUp: { statut: "en_cours" } };
@@ -237,7 +240,7 @@ export async function createFormProject(raw: unknown): Promise<{ ok: true; proje
   }
 }
 
-export async function validateStep(projectId: number, step: "pitch" | "style" | "cast" | "sequence"): Promise<Saved> {
+export async function validateStep(projectId: number, step: "pitch" | "style" | "cast" | "sets" | "sequence"): Promise<Saved> {
   const v = verifier(z.object({ projectId: idSchema, step: z.enum(["pitch", "style", "sequence", ...CARD_DOCUMENTS]) }), { projectId, step });
   if (!v.ok) return v;
   try {

@@ -1,14 +1,14 @@
 import { minutesSecondes } from "../projects/design-ui";
 import { CAST_SPEC } from "./cast";
 import { cardFindings } from "./cast-checks";
-import { findCard, type Card } from "./cards";
+import { findCard, type Card, type CardsAsk } from "./cards";
 import type { FormDraft, TaskKind } from "./draft";
 
 /** What a writing of the cast step sends to the model (French labels). Pure. Reasoning is for the creation only. */
 
 export const SKILL_FORM_CAST = "form-cast";
 
-export type CastAsk = { kind: "cards"; document: "cast" } | { kind: "cardsRevision"; document: "cast"; change: string } | { kind: "cardRevision"; document: "cast"; card: string; change: string };
+export type CastAsk = CardsAsk<"cast">;
 
 export type CastRequest = { ok: true; skill: string; input: string; thinking: boolean; kind: TaskKind } | { ok: false; erreur: string };
 

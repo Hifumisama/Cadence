@@ -302,6 +302,10 @@
             "type": "string",
             "description": "(French)"
           },
+          "reperes": {
+            "type": "string",
+            "description": "(French) Fixed landmarks of the place, separated by « ; », the most telling first. Optional."
+          },
           "aspect": {
             "type": "object",
             "additionalProperties": false,

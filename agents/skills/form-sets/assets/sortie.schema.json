@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sets of a short film, as cards",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cards", "changes"],
+  "properties": {
+    "cards": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "The set cards, in the order the film first shows them. In the mode that rewrites one card: that card only.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "name", "appearance", "light", "landmarks"],
+        "properties": {
+          "number": { "type": "integer", "minimum": 0, "maximum": 4, "description": "The number of this card in the current list; 0 for a new set." },
+          "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "(French) The set's name." },
+          "appearance": { "type": "string", "minLength": 1, "maxLength": 800, "description": "(French) The empty place: shape, size, materials, colours. Only visible things." },
+          "light": { "type": "string", "minLength": 1, "maxLength": 300, "description": "(French) Time of day and light, as seen." },
+          "landmarks": { "type": "string", "minLength": 1, "maxLength": 400, "description": "(French) 2 to 4 fixed landmarks separated by « ; », the most telling first." }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "(French) One short sentence per change made. Empty when the sets are created.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    }
+  }
+}

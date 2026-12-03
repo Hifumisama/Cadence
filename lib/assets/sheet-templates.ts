@@ -41,10 +41,10 @@ export function sansGabarit(prompt: string): string {
 
 /** The prompt with its sheet template: character and set in generation get the fixed sheet sentence. An edit is left as it is: its
  * image 1 already carries the layout, and an edit may legitimately change the framing (a close-up variant is a crop). Other types (prop,
- * effect, poster) are left as they are. */
-export function avecGabarit(prompt: string, type: string, methode: "generation" | "edition"): string {
+ * effect, poster) are left as they are. `landmark`: a set's close-up subject when the prompt names none. */
+export function avecGabarit(prompt: string, type: string, methode: "generation" | "edition", landmark?: string): string {
   if ((type !== "personnage" && type !== "decor") || methode === "edition") return prompt;
-  const repere = type === "decor" ? repereDuDetail(prompt) : null;
+  const repere = type === "decor" ? (repereDuDetail(prompt) ?? (landmark?.replace(/[.;\s]+$/, "") || null)) : null;
   const corps = sansGabarit(prompt);
   const fin = type === "personnage" ? GABARIT_PERSONNAGE : gabaritDecor(repere ?? REPERE_PAR_DEFAUT);
   return `${corps.replace(/\s+$/, "")}${/[.!?]$/.test(corps) ? "" : "."} ${fin}`;

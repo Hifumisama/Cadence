@@ -181,6 +181,12 @@ export const canRevertCards = (v: CardsVersions): boolean => v.previous != null 
 
 export const revertCards = (v: CardsVersions): CardsVersions => (canRevertCards(v) ? { current: v.previous, previous: v.current } : v);
 
+/** What a card step asks the model to write: the whole list, a change of it, or of one card. */
+export type CardsAsk<D extends string> =
+  | { kind: "cards"; document: D }
+  | { kind: "cardsRevision"; document: D; change: string }
+  | { kind: "cardRevision"; document: D; card: string; change: string };
+
 export type CardsWriting = {
   /** The one card asked for; otherwise the whole list. */
   cardId?: string;

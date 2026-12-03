@@ -166,9 +166,11 @@ type TenueBrief = {
   statut?: StatutDetailBrief;
 };
 
-type LieuBrief = {
+export type LieuBrief = {
   nom: string;
   description: string;
+  /** Fixed landmarks of the place, separated by « ; », the most telling first (it is shown close up on the set sheet). */
+  reperes?: string;
   /** The place's look (optional): light and time of day, materials, palette, ambiance. */
   aspect?: { lumiere?: string; matieres?: string; palette?: string; ambiance?: string; /** Named colours with hex (lib/agents/palette.ts). */ nuancier?: CouleurNommee[]; statut?: StatutDetailBrief };
   statut?: string;

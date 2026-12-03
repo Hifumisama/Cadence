@@ -1,13 +1,14 @@
-import { descriptionPersonnage } from "../agents/registry";
+import { descriptionLieu, descriptionPersonnage } from "../agents/registry";
 import type { DetailsDuBrief } from "../agents/registry";
 import { cardToCharacterBrief } from "./cast";
 import { findCard, type Card } from "./cards";
 import { CARD_DOCUMENTS, type CardDocument, type FormDraft } from "./draft";
 import { cardImageSource } from "./image-source";
 import { imageKey } from "./images";
+import { cardToPlaceBrief, firstLandmark } from "./sets";
 
 /** What a card of the form becomes in the registry (server side: what its image is drawn from is in image-source.ts, which the screen
- * reads too). Pure. A lot adding a card document with images (sets, elements) adds its case to `item` and to `briefExtract`. */
+ * reads too). Pure. A lot adding a card document with images (elements) adds its case to `item` and to `briefExtract`. */
 
 export type RegistryItem = {
   key: string;
@@ -21,6 +22,8 @@ export type RegistryItem = {
   source: string;
   /** The brief entry the prompt writer reads about this asset. */
   details: DetailsDuBrief;
+  /** A set: its first landmark, shown close up if the written prompt names none. */
+  landmark?: string;
 };
 
 /** A character as the image reads it: powers (an action drawn on a reference stays in every clip) and voice are left out. */
@@ -42,6 +45,20 @@ function item(draft: FormDraft, document: CardDocument, card: Card, rank: number
         description: descriptionPersonnage(entry),
         source,
         details: { section: "personnages", entree: entry },
+      };
+    }
+    case "sets": {
+      const entry = cardToPlaceBrief(card.fields);
+      const landmark = firstLandmark(card.fields.landmarks);
+      return {
+        key: imageKey(document, card.id),
+        assetType: "decor",
+        name: entry.nom,
+        rank,
+        description: descriptionLieu(entry),
+        source,
+        details: { section: "lieux", entree: entry },
+        ...(landmark ? { landmark } : {}),
       };
     }
   }
@@ -66,5 +83,6 @@ export function briefExtract(draft: FormDraft): Record<string, unknown> {
     arc: pitch?.text.trim() ?? "",
     ...(genreTon ? { genreTon } : {}),
     personnages: (draft.documents.cast.current?.cards ?? []).map((c) => visibleCharacter(c.fields)),
+    lieux: (draft.documents.sets.current?.cards ?? []).map((c) => cardToPlaceBrief(c.fields)),
   };
 }

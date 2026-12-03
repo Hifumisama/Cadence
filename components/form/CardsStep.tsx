@@ -18,6 +18,10 @@ const HEADINGS: Record<CardDocument, { title: ReactNode; sub: string }> = {
     title: <>Tes <em>personnages</em></>,
     sub: "Quatre au plus, le premier est le héros. Chaque carte décrit ce qui se voit au début du film : retouche-la à la main ou en le demandant. Les figurants viendront à la production.",
   },
+  sets: {
+    title: <>Tes <em>décors</em></>,
+    sub: "Quatre au plus. Chaque carte décrit un lieu vide, tel qu’on le voit : son image resservira à tous les plans qui s’y passent.",
+  },
 };
 
 /** Not `crypto.randomUUID`: the application is also opened over plain HTTP on the local network. */
