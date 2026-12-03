@@ -39,7 +39,7 @@ export type CompilationReduite = {
 export type ResultatH3ir = {
   moteur: "h3ir";
   planUuid: string;
-  /** The brief as sent to the compilation (intent already in English, seed of the winning attempt). */
+  /** The brief as sent to the compilation (intent already in English, followed by who is who among the characters; seed of the winning attempt). */
   brief: BriefH3ir;
   intentFrancais: string;
   intentAnglais: string;

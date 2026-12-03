@@ -174,8 +174,11 @@ export async function executerH3ir(
   const intentAnglais = nettoyerIntent((traduction.json as { intent?: unknown }).intent);
   if (!intentAnglais) throw new ErreurCompilation("La traduction de l'intent est vide.");
 
+  // The names are tied to their images after the translation, so that it cannot rewrite the labels.
+  const sentIntent = [intentAnglais, r.castKey].filter(Boolean).join("\n\n");
+
   const compilation: ResultatCompilation = await compilerAvecRelances(
-    { ...brief, intent: intentAnglais },
+    { ...brief, intent: sentIntent },
     {
       reglages,
       signal: options.signal,
@@ -188,7 +191,7 @@ export async function executerH3ir(
     json: {
       moteur: "h3ir",
       planUuid: entree.planUuid,
-      brief: { ...brief, intent: intentAnglais, seed: compilation.seedUtilisee },
+      brief: { ...brief, intent: sentIntent, seed: compilation.seedUtilisee },
       intentFrancais,
       intentAnglais,
       liens: r.liens,

@@ -24,8 +24,8 @@ const SHOTS_MAX = 10;
  *
  * A visual effect (`vfx`) goes as `style` (2026-11-09): a WEAK reference (`weak_reference`, without `<Subject N>`), because an effect is never
  * reused as is; only its colour, matter and movement pass onto the clip's subjects. TO BE VALIDATED ON THE RENDER BENCH. An effect to reuse as is
- * (a famous attack) does not yet have its own setting: `plan_refs.retention` is only kept for audio (always null for an image, neither written by
- * the sheet nor editable) and `plan_refs.role` is a free label. Meanwhile, typing the asset as `prop` (a visible object, hence `subject`) makes it pass as is. */
+ * (a famous attack) does not yet have its own setting: `plan_refs.retention` of an image says
+ * `weak_reference` for an effect and nothing else (not editable), and `plan_refs.role` is a free label. Meanwhile, typing the asset as `prop` (a visible object, hence `subject`) makes it pass as is. */
 export const ROLE_PAR_TYPE: Record<string, "subject" | "environment" | "storyboard" | "style"> = {
   personnage: "subject",
   prop: "subject",
@@ -87,7 +87,8 @@ export type OptionsBrief = { shots?: number | null; creativity?: string | null }
  * fingerprint → path) gives each reference back its asset (lib/h3ir/conversion.ts). `type`: that of the clip's reference (`plan_refs.type`). */
 export type LienFichier = { path: string; code: string; type: "picture" | "video" | "audio" };
 
-export type ResultatBrief = { brief: BriefH3ir | null; refus: string | null; avertissements: string[]; liens: LienFichier[] };
+/** `castKey`: see `buildCastKey`; added to the intent AFTER its translation. */
+export type ResultatBrief = { brief: BriefH3ir | null; refus: string | null; avertissements: string[]; liens: LienFichier[]; castKey?: string };
 
 /** A dialogue line of the description: « NOM : « texte » ». A full stop after the closing quote is tolerated (« Katara : « l'Air ». » : without this the line stayed
  * in the narration and was never spoken, clip 03 of project 236). */
@@ -142,6 +143,16 @@ export function trouverPersonnage<T extends { code: string; label?: string | nul
     personnages.find((p) => slugifyCode(libelleAsset(p)) === cle) ??
     personnages.find((p) => slugifyCode(p.code.replace(/^[A-Z]+_/, "")) === cle)
   );
+}
+
+/** Who is who, in English. The package never gives an image's note (where the name is) to the model that writes the sheet: it only sees « the woman »,
+ * « the elderly woman » while the intent speaks of Claire and Margot, and swaps them (real run 3, « Margot au banc »). The intent is the only channel
+ * that reaches that model. `ordered`: the references in the order they are sent, which numbers the `<Picture N>`. Empty below two characters. */
+function buildCastKey(ordered: ReferenceEntree[]): string {
+  const lines = ordered
+    .filter((r) => r.type !== "video")
+    .flatMap((r, i) => (r.typeAsset === "personnage" ? [`${sansGuillemetsDroits(r.label?.trim() || libelleAsset(r))} is the character shown in <Picture ${i + 1}>.`] : []));
+  return lines.length > 1 ? `Who is who: ${lines.join(" ")}` : "";
 }
 
 export function briefDepuisPlan(entree: EntreeBrief, options: OptionsBrief = {}): ResultatBrief {
@@ -227,5 +238,5 @@ export function briefDepuisPlan(entree: EntreeBrief, options: OptionsBrief = {})
   if (entree.plan.seed != null && Number.isSafeInteger(seed)) brief.seed = seed;
   else avertissements.push("Le plan n'a pas de seed utilisable : le paquet prend la sienne.");
 
-  return { brief, refus: null, avertissements, liens };
+  return { brief, refus: null, avertissements, liens, castKey: buildCastKey(ordonnees) };
 }

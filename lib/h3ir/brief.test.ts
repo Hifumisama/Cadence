@@ -212,3 +212,10 @@ test("briefDepuisPlan : le plafond de shots suit la durée nominale (le paquet r
   assert.equal(briefDepuisPlan(entree({ plan: { description: DESCRIPTION, dureeSecondes: 6, seed: "1" } }), { shots: 5 }).brief!.shots, 5);
   assert.match(briefDepuisPlan(entree({ plan: { description: DESCRIPTION, dureeSecondes: 6, seed: "1" } }), { shots: 6 }).refus ?? "", /1 à 5/);
 });
+
+test("castKey : chaque personnage est lié à son image, dans l'ordre envoyé ; rien en dessous de deux", () => {
+  const trois = briefDepuisPlan(entree({ plan: { description: "Mai et le garde.\n\nle garde : « Halte ! »", dureeSecondes: 8, seed: "1" } }));
+  assert.equal(trois.castKey, "Who is who: Le garde is the character shown in <Picture 1>. Mai is the character shown in <Picture 3>.");
+  assert.ok(!trois.brief!.intent.includes("<Picture"), "the key is added after translation, not to the French intent");
+  assert.equal(briefDepuisPlan(entree({ references: [ref("DEC_salle", "decor", 1), ref("CHAR_mai", "personnage", 2)] })).castKey, "");
+});
