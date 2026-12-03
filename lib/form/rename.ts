@@ -23,8 +23,14 @@ export function renamer(renames: readonly Rename[]): (text: string) => string {
   if (!wanted.size) return (text) => text;
   // The longest first: « Maya la Rouge » before « Maya ».
   const names = [...wanted.keys()].sort((a, b) => b.length - a.length).map(escape);
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${names.join("|")})(?![\\p{L}\\p{N}_])`, "gu");
-  return (text) => text.replace(pattern, (found) => wanted.get(found)!);
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:(que|de)([ \\t]+)|(qu|d)(['’]))?(${names.join("|")})(?![\\p{L}\\p{N}_])`, "giu");
+  return (text) => text.replace(pattern, (match, full, space, short, apostrophe, name) => {
+    const renamed = wanted.get(name);
+    if (!renamed) return match;
+    if (!full && !short) return renamed;
+    if (/^[aeiouyàâäéèêëîïôöùûüÿæœ]/iu.test(renamed)) return `${short ?? full.slice(0, -1)}${apostrophe ?? "’"}${renamed}`;
+    return `${full ?? `${short}e`}${space ?? " "}${renamed}`;
+  });
 }
 
 function deep(value: unknown, replace: (text: string) => string): unknown {

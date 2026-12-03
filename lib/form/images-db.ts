@@ -31,16 +31,19 @@ const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b
 async function askPrompt(db: Db, projectId: number, draft: FormDraft, assetId: number, item: RegistryItem): Promise<ImageJob> {
   const base = await entreePromptAsset(db, projectId, assetId, "");
   if (!base) throw new Error("Asset introuvable dans le registre.");
-  const input = base.entree as { asset: Record<string, unknown>; briefExtrait: Record<string, unknown> };
+  const input = base.entree as { asset: Record<string, unknown>; briefExtrait: Record<string, unknown>; clauseStyleDuProjet?: string };
+  const portrait = item.assetType === "personnage";
   const run = await creerRun(db, {
     skill: base.skill,
     entree: {
-      ...base.entree,
+      ...(portrait
+        ? { portraitFormulaire: true, clauseStyleDuProjet: input.clauseStyleDuProjet }
+        : base.entree),
       // Drawn anew from the card: the prompt of an earlier try would bring its traits back.
       asset: { ...input.asset, methodeGeneration: "generation", promptActuel: "" },
       detailsDuBrief: item.details,
       ...(item.assetType === "oth" ? { consigne: item.description } : {}),
-      briefExtrait: { ...input.briefExtrait, ...briefExtract(draft) },
+      ...(!portrait ? { briefExtrait: { ...input.briefExtrait, ...briefExtract(draft) } } : {}),
     },
     but: "formulaire",
     projectId,

@@ -6,6 +6,8 @@ import { db } from "../db";
 import { agentRuns, assetGenerations, jobs } from "../db/schema";
 import { finirAnnulationImage, finirAnnulationLlm, finirAnnulationVideo } from "../lib/tasks/cancellation-db";
 import { cheminGenerationMedia } from "../lib/media";
+import { annulerCoteComfyUI } from "./cancellation";
+import type { ComfyUIClient } from "./comfyui/types";
 
 // Resumption at worker startup: what was « en cours » belonged to a dead
 // worker (stop, crash, or simply a restart of `tsx watch`, which restarts the
@@ -25,16 +27,13 @@ import { cheminGenerationMedia } from "../lib/media";
 //   replayed: a call of several minutes is restarted by hand, and the
 //   cut HTTP connection has already stopped the generation on the llama.cpp side.
 //
-// The operation is idempotent (only touches what is « en cours ») and fast:
-// two UPDATEs and a few deletions of preview files.
+// The operation is idempotent (only touches what is « en cours »). Stop the
+// known ComfyUI prompts before settling the database rows and taking new work.
 //
 // TRAP: we assume ONE SINGLE worker on the database. If a second worker runs
 // (e.g. a forgotten container), its tasks in progress would be resumed wrongly.
-// POSSIBLE DUPLICATE: if ComfyUI is still running the prompt of the resumed task, a
-// video put back in the queue will be submitted a second time (GPU busy for nothing).
-// V2 (not coded): find the task by `comfyui_prompt_id` — /history if it is
-// finished (we get the result), /queue if it is still running (we reattach to the
-// tracking) — before deciding.
+// A crash between submission and saving the prompt ID leaves no safe way to
+// identify that prompt.
 
 export const ERREUR_INTERROMPUE = "Interrompue (worker redémarré)";
 
@@ -46,9 +45,16 @@ export function fichiersOrphelins(g: { assetId: number; apercuFichier: string | 
 }
 
 export async function reprendreOrphelines(
+  client: ComfyUIClient,
   mediaRoot: string,
 ): Promise<{ images: number; videos: number; llm: number; annulees: number }> {
   const images = await db.select().from(assetGenerations).where(eq(assetGenerations.statut, "en_cours"));
+  const videoJobs = await db.select().from(jobs).where(eq(jobs.statut, "en_cours"));
+  for (const { comfyuiPromptId } of [...images, ...videoJobs]) {
+    if (comfyuiPromptId && await annulerCoteComfyUI(client, comfyuiPromptId) === "sans_effet") {
+      throw new Error(`La sortie de la file ComfyUI n’a pas pu être confirmée pour ${comfyuiPromptId}.`);
+    }
+  }
   let annuleesImages = 0;
   let annuleesVideos = 0;
   for (const g of images) {

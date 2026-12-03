@@ -107,6 +107,8 @@ test("rename: whole words only, all at once", () => {
   assert.equal(swap("Maya, Bruno et les Mayas. maya"), "Bruno, Maya et les Mayas. maya");
   assert.equal(renamer([{ from: "Jo", to: "$&" }])("L'ami de Jo."), "L'ami de $&.");
   assert.equal(renamer([{ from: "", to: "x" }])("abc"), "abc");
+  assert.equal(renamer([{ from: "Chloé", to: "Inès" }])("Alors que Chloé s’éloigne de Chloé."), "Alors qu’Inès s’éloigne d’Inès.");
+  assert.equal(renamer([{ from: "Inès", to: "Chloé" }])("Alors qu’Inès parle d'Inès."), "Alors que Chloé parle de Chloé.");
 });
 
 test("rename: the code replaces the name in the texts, and nothing validated becomes stale", () => {

@@ -469,11 +469,19 @@ async function boucle() {
   noterEvenement("demarrage");
   // Only once, before the first take: what was « en cours » belonged
   // to a dead worker (see worker/resume.ts).
-  try {
-    const { images, videos, llm, annulees } = await reprendreOrphelines(MEDIA_ROOT);
-    if (images || videos || llm || annulees) {
-      console.log(`[worker] Reprise : ${images} image(s) et ${llm} appel(s) LLM interrompu(s), ${videos} vidéo(s) remise(s) en file, ${annulees} annulation(s) terminée(s)`);
+  while (true) {
+    try {
+      const { images, videos, llm, annulees } = await reprendreOrphelines(client, MEDIA_ROOT);
+      if (images || videos || llm || annulees) {
+        console.log(`[worker] Reprise : ${images} image(s) et ${llm} appel(s) LLM interrompu(s), ${videos} vidéo(s) remise(s) en file, ${annulees} annulation(s) terminée(s)`);
+      }
+      break;
+    } catch (err) {
+      console.error("[worker] Reprise des tâches interrompues impossible :", err);
+      await new Promise((resolve) => setTimeout(resolve, INTERVALLE_MS));
     }
+  }
+  try {
     // A batch whose running task has just been interrupted no longer waits for it: its status
     // (ready with a failure to restart, or failed) is caught up here.
     const lots = await finaliserLotsOrphelins();
