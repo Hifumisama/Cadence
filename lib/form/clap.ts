@@ -1,11 +1,12 @@
 import { sansClesAbandonnees } from "../agents/brief";
 import type { BriefContenu, StatutChamp } from "../agents/types";
+import { MAX_REFS_VISUELLES } from "../clips/clip-checks";
 import { RYTHME_PAR_DEFAUT } from "../projects/design";
 import { cardToCharacterBrief } from "./cast";
 import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, elementsValidated, isValidated, projectName, type DocumentKey, type FormDraft } from "./draft";
-import { cardToElementBrief, elementCards, elementPlacements } from "./elements";
+import { cardToElementBrief, elementCards, elementPieceIds, elementPlacements } from "./elements";
 import { musicForProduction } from "./music";
-import { matchingSets, readSetCards, sequenceProblem, type SetCard } from "./sequence";
+import { matchingSets, pieceCharacters, placedPieces, readSetCards, sequenceProblem, type SetCard } from "./sequence";
 import { sequenceFindings } from "./sequence-checks";
 import { cardToPlaceBrief } from "./sets";
 import { openImpact } from "./impact";
@@ -38,6 +39,20 @@ const validatedSets = (draft: FormDraft): SetCard[] => (!AVAILABLE_STEPS.include
 
 const characterNames = (draft: FormDraft): string[] => (draft.documents.cast.current?.cards ?? []).map((c) => (c.fields.name ?? "").trim()).filter(Boolean);
 
+/** The pieces whose subjects do not all fit among a plan's references (P12), or leave no room for the continuity image. */
+function referenceWarnings(draft: FormDraft, sets: SetCard[]): string[] {
+  const elements = elementsValidated(draft) ? (draft.documents.elements.current?.cards ?? []) : [];
+  const characters = characterNames(draft);
+  return placedPieces(draft.documents.sequence.current).flatMap(({ scene, pieceIndex, piece, number }) => {
+    const count = pieceCharacters(piece, characters).filter((c) => c.present).length
+      + (matchingSets(scene.set, sets).length === 1 ? 1 : 0)
+      + elements.filter((card) => elementPieceIds(card.fields).includes(piece.id)).length;
+    if (count > MAX_REFS_VISUELLES) return [`Morceau ${number} : ${count} références pour ${MAX_REFS_VISUELLES} places, certaines ne seront pas posées.`];
+    if (count === MAX_REFS_VISUELLES && pieceIndex > 0 && piece.link === "suite") return [`Morceau ${number} : ses ${count} références occupent toutes les places, sans en laisser à l'image de raccord.`];
+    return [];
+  });
+}
+
 /** What is worth knowing before the clap, none of it blocking. */
 export function clapWarnings(draft: FormDraft): string[] {
   const sequence = draft.documents.sequence.current;
@@ -56,7 +71,7 @@ export function clapWarnings(draft: FormDraft): string[] {
   const unused = elementsValidated(draft) ? elementCards(draft.documents.elements.current)
     .filter((card) => elementPlacements(sequence, card.fields).length === 0)
     .map((card) => `« ${card.fields.name} » : aucun morceau associé.`) : [];
-  return [...openImpact(draft).map(({ label, reasons }) => `À revoir · ${label} : ${reasons.join(" ")}`), ...missing, ...findings.map((f) => f.message), ...unused];
+  return [...openImpact(draft).map(({ label, reasons }) => `À revoir · ${label} : ${reasons.join(" ")}`), ...missing, ...findings.map((f) => f.message), ...unused, ...referenceWarnings(draft, sets)];
 }
 
 // --- the brief ---------------------------------------------------------------

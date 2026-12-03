@@ -34,6 +34,7 @@ const editSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("boundary"), piece: id, move: z.enum(["give", "take"]) }),
   z.object({ kind: z.literal("split"), action: id, id }),
   z.object({ kind: z.literal("merge"), piece: id }),
+  z.object({ kind: z.literal("actionMove"), action: id, scene: id }),
 ]);
 
 export const sequenceOpSchemas = [z.object({ type: z.literal("sequenceEdit"), edit: editSchema }), z.object({ type: z.literal("sequenceRevert") })] as const;

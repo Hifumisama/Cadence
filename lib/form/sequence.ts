@@ -227,11 +227,13 @@ export type SequenceEdit =
   | { kind: "boundary"; piece: string; move: "give" | "take" }
   /** A new piece starts at this action. */
   | { kind: "split"; action: string; id: string }
+  /** The action goes to another scene: at the start of a later one, at the end of an earlier one. */
+  | { kind: "actionMove"; action: string; scene: string }
   /** The next piece of the scene joins this one. */
   | { kind: "merge"; piece: string };
 
 /** Edits that remove or move things: the sequence as it was stays one step back. */
-const STRUCTURAL: readonly SequenceEdit["kind"][] = ["actionRemove", "lineRemove", "pieceRemove", "boundary", "split", "merge"];
+const STRUCTURAL: readonly SequenceEdit["kind"][] = ["actionRemove", "lineRemove", "pieceRemove", "boundary", "split", "merge", "actionMove"];
 
 const EMPTY: SequenceValue = { scenes: [], source: "", byHand: true, report: null };
 
@@ -373,6 +375,20 @@ function applyToScenes(scenes: SequenceScene[], edit: SequenceEdit, source: stri
         cast: piece.cast,
       };
       return onScenePieces(scenes, piece.id, (pieces, at) => [...pieces.slice(0, at), { ...piece, seconds: first, actions: piece.actions.slice(0, cut) }, second, ...pieces.slice(at + 1)]);
+    }
+    case "actionMove": {
+      const from = pieceOfAction(scenes, edit.action);
+      const source = scenes.findIndex((s) => s.pieces.some((p) => p === from));
+      const target = scenes.findIndex((s) => s.id === edit.scene);
+      if (!from || target < 0 || target === source) return scenes;
+      const later = target > source;
+      const to = later ? scenes[target]!.pieces[0] : scenes[target]!.pieces.at(-1);
+      if (!to || to.actions.length >= ACTIONS_MAX) return scenes;
+      const moved = from.actions.find((a) => a.id === edit.action)!;
+      const added = onPiece(scenes, to.id, (p) => ({ ...p, actions: later ? [moved, ...p.actions] : [...p.actions, moved] }));
+      // A piece left without any action disappears, and a scene without any piece with it.
+      if (from.actions.length === 1) return without(onScenePieces(added, from.id, (pieces) => pieces.filter((p) => p.id !== from.id)));
+      return onPiece(added, from.id, (p) => ({ ...p, actions: p.actions.filter((a) => a.id !== edit.action) }));
     }
     case "merge":
       return onScenePieces(scenes, edit.piece, (pieces, at) => {

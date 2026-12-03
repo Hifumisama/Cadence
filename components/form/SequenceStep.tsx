@@ -44,6 +44,7 @@ const newId = (): string => `h${Date.now().toString(36)}${Math.random().toString
 const SECONDS = Array.from({ length: PIECE_MAX_SECONDS - PIECE_MIN_SECONDS + 1 }, (_, i) => PIECE_MIN_SECONDS + i);
 
 type Edit = (edit: SequenceEdit) => void;
+type SceneChoice = { id: string; label: string };
 
 /** The sequence step: the film read as a screenplay, cut into pieces with their durations. Everything is typed over by hand, or asked
  * to the model, for the whole sequence or for the ticked pieces. Arriving on it while it is empty starts the writing. */
@@ -153,6 +154,7 @@ export function SequenceStep({ form }: { form: FormHandle }) {
                 opens={k === 0}
                 next={scene.pieces[k + 1]}
                 characters={characters}
+                otherScenes={value.scenes.flatMap((s, n) => (s.id !== scene.id && s.pieces.length ? [{ id: s.id, label: `Scène ${n + 1}${s.title ? ` « ${s.title} »` : ""}` }] : []))}
                 silent={language === SANS_DIALOGUE}
                 warnings={findings.filter((f) => f.pieceId === piece.id).length}
                 ticked={ticked.includes(piece.id)}
@@ -230,6 +232,7 @@ type PieceProps = {
   /** The next piece of the same scene. */
   next: SequencePiece | undefined;
   characters: string[];
+  otherScenes: SceneChoice[];
   silent: boolean;
   warnings: number;
   ticked: boolean;
@@ -238,7 +241,7 @@ type PieceProps = {
   locked: boolean;
 };
 
-function PiecePanel({ form, piece, number, opens, next, characters, silent, warnings, ticked, onTick, edit, locked }: PieceProps) {
+function PiecePanel({ form, piece, number, opens, next, characters, otherScenes, silent, warnings, ticked, onTick, edit, locked }: PieceProps) {
   const patch = (p: Partial<Pick<SequencePiece, "title" | "seconds" | "link" | "start" | "directive">>) => edit({ kind: "piece", piece: piece.id, patch: p });
   const cut = opens || piece.link === "coupe";
   return (
@@ -270,7 +273,7 @@ function PiecePanel({ form, piece, number, opens, next, characters, silent, warn
         ) : null}
 
         {piece.actions.map((action, i) => (
-          <ActionRow key={action.id} form={form} action={action} first={i === 0} characters={characters} silent={silent} edit={edit} locked={locked} />
+          <ActionRow key={action.id} form={form} action={action} first={i === 0} characters={characters} otherScenes={otherScenes} silent={silent} edit={edit} locked={locked} />
         ))}
 
         <div className="cn-seq-pied">
@@ -311,7 +314,7 @@ function PiecePanel({ form, piece, number, opens, next, characters, silent, warn
   );
 }
 
-function ActionRow({ form, action, first, characters, silent, edit, locked }: { form: FormHandle; action: SequenceAction; first: boolean; characters: string[]; silent: boolean; edit: Edit; locked: boolean }) {
+function ActionRow({ form, action, first, characters, otherScenes, silent, edit, locked }: { form: FormHandle; action: SequenceAction; first: boolean; characters: string[]; otherScenes: SceneChoice[]; silent: boolean; edit: Edit; locked: boolean }) {
   const speakers = [...characters, VOICE_OVER_NAME];
   return (
     <div className="cn-seq-action">
@@ -319,6 +322,12 @@ function ActionRow({ form, action, first, characters, silent, edit, locked }: { 
       <span className="cn-seq-outils">
         {silent ? null : <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "lineAdd", action: action.id, name: characters[0] ?? VOICE_OVER_NAME })}>+ Réplique</button>}
         {first ? null : <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "split", action: action.id, id: newId() })} title="Un nouveau morceau commence à cette action">Couper ici</button>}
+        {otherScenes.length ? (
+          <select className="field" aria-label="Déplacer l’action vers une autre scène" value="" disabled={locked} onChange={(e) => edit({ kind: "actionMove", action: action.id, scene: e.target.value })}>
+            <option value="">Déplacer vers…</option>
+            {otherScenes.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        ) : null}
         <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "actionRemove", action: action.id })} aria-label="Retirer l’action">✕</button>
       </span>
       {action.lines.map((line, index) => (

@@ -35,16 +35,17 @@ type RegistryAsset = { id: number; code: string; type: string; label: string | n
 
 /** The registry assets of a plan's subjects, whether or not their image has arrived: what is kept first when there are too many
  * (P12). `images`: the card's own asset; failing that, the asset of that name. */
-export function chooseReferences(subjects: readonly Subject[], images: Images, assets: readonly RegistryAsset[]): { codes: string[]; missing: string[] } {
-  const found: { code: string; type: string }[] = [];
+export function chooseReferences(subjects: readonly Subject[], images: Images, assets: readonly RegistryAsset[]): { codes: string[]; missing: string[]; dropped?: string[] } {
+  const found: { code: string; type: string; name: string }[] = [];
   const missing: string[] = [];
   for (const subject of subjects) {
     const entry = subject.cardId ? images[`${subject.document}:${subject.cardId}`]
       : Object.entries(images).find(([key, e]) => key.startsWith(`${subject.document}:`) && nameKey(e.name) === nameKey(subject.name))?.[1];
     const asset = assets.find((a) => a.id === entry?.assetId && a.type === subject.type) ?? findAssetByName(subject.type, subject.name, [...assets]);
     if (!asset) missing.push(subject.name);
-    else if (!found.some((f) => f.code === asset.code)) found.push(asset);
+    else if (!found.some((f) => f.code === asset.code)) found.push({ code: asset.code, type: asset.type, name: subject.name });
   }
   const ranked = [...found].sort((a, b) => (RANG_GARDE[a.type] ?? 9) - (RANG_GARDE[b.type] ?? 9));
-  return { codes: ranked.slice(0, MAX_REFS.picture).map((a) => a.code), missing };
+  const dropped = ranked.slice(MAX_REFS.picture).map((a) => a.name);
+  return { codes: ranked.slice(0, MAX_REFS.picture).map((a) => a.code), missing, ...(dropped.length ? { dropped } : {}) };
 }

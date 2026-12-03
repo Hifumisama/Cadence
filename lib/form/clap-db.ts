@@ -118,15 +118,17 @@ async function materialise(tx: Db, projectId: number, draft: FormDraft): Promise
   const lines = await t.select({ id: plans.id, titre: plans.titre }).from(plans).where(eq(plans.episodeId, written.id));
   const registry = await t.select({ id: assets.id, code: assets.code, type: assets.type, label: assets.label }).from(assets).where(and(eq(assets.projectId, projectId), horsAffiches));
   const missing = new Set<string>();
+  const full: string[] = [];
   for (const subject of subjects) {
     const line = lines.find((l) => l.titre === subject.title);
     if (!line) throw new Error(`Le plan « ${subject.title} » n’a pas été écrit.`);
     const chosen = chooseReferences(planSubjects(subject, draft.documents.elements.current), draft.images, registry);
     chosen.missing.forEach((name) => missing.add(name));
+    if (chosen.dropped) full.push(`« ${subject.title} » : sans référence faute de place : ${chosen.dropped.join(", ")}.`);
     if (chosen.codes.length) await ecrireReferencesPlan(t, line.id, chosen.codes);
   }
   const absent = [...missing].map((name) => `« ${name} » n’est pas au registre : ses plans ne l’ont pas en référence.`);
-  return { episodeId: written.id, warnings: [...clapWarnings(draft), ...absent] };
+  return { episodeId: written.id, warnings: [...clapWarnings(draft), ...absent, ...full] };
 }
 
 /** The clap: the draft becomes the production, and the form closes in the same transaction. Asked again, it only says where the film is. */

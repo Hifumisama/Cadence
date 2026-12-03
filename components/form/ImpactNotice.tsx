@@ -16,7 +16,9 @@ export function ImpactNotice({ form, flag }: { form: FormHandle; flag?: ImpactFl
         <button type="button" className="btn btn-ghost" disabled={disabled}
           onClick={() => form.change({ type: "keepImpact", ...target })}>Garder tel quel</button>
         <button type="button" className="btn" disabled={disabled}
-          onClick={() => void form.ask({ kind: "impactUpdate", ...target })}>Mettre à jour</button>
+          onClick={() => void form.ask(flag.kind === "elements" ? { kind: "cards", document: "elements" } : { kind: "impactUpdate", ...target })}>
+          {flag.kind === "elements" ? "Rechercher dans la séquence" : "Mettre à jour"}
+        </button>
       </div>
     </aside>
   );

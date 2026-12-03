@@ -98,6 +98,10 @@
   display: flex;
   gap: var(--sp-1);
 }
+.cn-seq-outils select {
+  width: auto;
+  max-width: 12rem;
+}
 .cn-seq-replique {
   grid-column: 1 / -1;
   display: flex;

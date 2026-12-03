@@ -85,6 +85,7 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
         </div>
 
         <Progress form={form} taskKey={document} writing={spec.text.writing} />
+        {elements ? <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === "elements")} /> : null}
         {unregistered ? (
           <div className="cn-pitch-pied">
             <button type="button" className="btn btn-gold" disabled={locked} onClick={() => void form.validate(document)}>Faire les images manquantes</button>

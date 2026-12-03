@@ -311,6 +311,19 @@ test("boundaries move one action at a time, split and merge, without losing any"
   assert.equal(edits(start, { kind: "merge", piece: "w-p2" }), start, "never across scenes");
 });
 
+test("an action moves to another scene without being lost; an emptied piece goes", () => {
+  const start = { current: written(), previous: null };
+  const [first, second] = start.current.scenes;
+  const later = edits(start, { kind: "actionMove", action: "w-a3", scene: second!.id });
+  assert.equal(later.current!.scenes[1]!.pieces[0]!.actions[0]!.id, "w-a3");
+  assert.equal(texts(later.current!).length, texts(start.current).length);
+  assert.equal(later.previous, start.current);
+  const back = edits(start, { kind: "actionMove", action: "w-a4", scene: first!.id }, { kind: "actionMove", action: "w-a5", scene: first!.id });
+  assert.equal(back.current!.scenes[0]!.pieces.at(-1)!.actions.at(-1)!.id, "w-a5");
+  assert.equal(back.current!.scenes.length, 1);
+  assert.equal(edits(start, { kind: "actionMove", action: "w-a1", scene: first!.id }), start);
+});
+
 test("the cast of a piece: named or speaking characters are present whatever is ticked", () => {
   const p = written().scenes[0]!.pieces[1]!;
   assert.deepEqual(pieceCharacters(p, [...CHARACTERS, "Mo"]), [

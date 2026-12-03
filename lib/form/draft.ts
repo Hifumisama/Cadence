@@ -49,7 +49,7 @@ import {
   type SequenceValue,
   type SequenceVersions,
 } from "./sequence";
-import { keepImpact, lineImpactKey, pieceImpactKey, refreshImpact, seedImpact } from "./impact";
+import { followRenamedImpact, keepImpact, lineImpactKey, pieceImpactKey, refreshImpact, seedImpact } from "./impact";
 import { readImpactStamp, type ImpactStamp } from "./impact-stamp";
 
 /** The draft of a film created through the form (`formulaires.contenu`; before the project exists, the browser session holds it).
@@ -324,7 +324,8 @@ export function validateDocument(draft: FormDraft, key: DocumentKey): FormDraft 
     const doc = draft.documents.elements;
     const source = cardSource(draft, key);
     const current = { ...(doc.current ?? emptyElements(source)), source };
-    return withDocument(draft, key, { ...doc, current, sources: cardSources(current), validatedRevision: doc.revision });
+    // Validating the list accepts it against the sequence as it is.
+    return refreshImpact(withDocument(draft, key, { ...doc, current, sources: cardSources(current), validatedRevision: doc.revision }), (item) => item.key === key);
   }
   const doc = draft.documents[key];
   return withDocument(draft, key, { ...doc, validatedRevision: doc.revision });
@@ -403,7 +404,10 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
   if (op.type === "step" || op.type === "dropTask" || op.type === "keepImpact") return applyDraftOp(draft, op);
   const before = seedImpact(draft);
   const next = applyDraftOp(before, op);
-  return next === before ? draft : seedImpact(next);
+  if (next === before) return draft;
+  // Associating pieces by hand is the author's own answer: a card that was up to date stays so.
+  const byHand = op.type === "extrasPieces" || (op.type === "cardEdit" && op.document === "elements" && op.patch.pieces !== undefined);
+  return seedImpact(byHand ? followRenamedImpact(before, next) : next);
 }
 
 function applyDraftOp(draft: FormDraft, op: DraftOp): FormDraft {
@@ -650,7 +654,9 @@ export function applyTask(draft: FormDraft, runUuid: string, result: unknown): F
   const next = onCards(done, document, (v, spec) => document === "elements"
     ? applyElements(v, result, draft.documents.sequence.current, { ...writing, refresh: task.kind === "cards", extrasOnly: task.impactKey === `elements:${EXTRAS_ID}` })
     : applyCards(v, spec, result, writing));
-  return next === done ? done : refreshImpact(next, (item) => item.kind === "card" && item.document === document && (!cardId || item.id === cardId) && (!task.impactKey || task.impactKey === item.key));
+  const searched = key === "elements" && !task.impactKey;
+  return next === done ? done : refreshImpact(next, (item) => (item.kind === "elements" && searched)
+    || (item.kind === "card" && item.document === document && (!cardId || item.id === cardId) && (!task.impactKey || task.impactKey === item.key)));
 }
 
 const discardTask = (draft: FormDraft, runUuid: string): FormDraft => ({ ...draft, discarded: [...draft.discarded, runUuid].slice(-DISCARDED_KEPT) });

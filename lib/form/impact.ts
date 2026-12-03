@@ -7,7 +7,7 @@ import { musicSource } from "./music";
 import { reviewSource } from "./review";
 import { findSet, pieceCharacters, placedPieces, sequenceSources, totalSeconds, type SequencePiece } from "./sequence";
 
-type WholeDocument = "style" | "sequence" | "music" | "review";
+type WholeDocument = "style" | "sequence" | "elements" | "music" | "review";
 type Target =
   | { [K in WholeDocument]: { kind: K; document: K } }[WholeDocument]
   | { kind: "card"; document: CardDocument; id: string }
@@ -80,6 +80,10 @@ function mapImpact(draft: FormDraft, stamp: Stamp): FormDraft {
     });
     return [document, next.some((card, i) => card !== doc.current!.cards[i]) ? { ...doc, current: { ...doc.current, cards: next } } : doc];
   })) as Pick<FormDraft["documents"], CardDocument>;
+  // The list of objects and effects as a whole: a changed sequence may show things no card covers yet.
+  const elements = cards.elements.current
+    ? replace(cards.elements, { key: "elements", kind: "elements", document: "elements", label: "Objets et effets" }, { sequence: sequenceParts(placed.map(({ piece }) => piece)) })
+    : cards.elements;
   const music = documents.music;
   const musicValue = music.current && replace(music.current, { kind: "music", document: "music", key: "music", label: "Musique" }, { pitch, tone });
   const review = documents.review;
@@ -102,10 +106,10 @@ function mapImpact(draft: FormDraft, stamp: Stamp): FormDraft {
     return pieces.some((piece, i) => piece !== scene.pieces[i]) ? { ...scene, pieces } : scene;
   });
   const nextSequence = sequenceValue && nextScenes.some((scene, i) => scene !== scenes[i]) ? { ...sequenceValue, scenes: nextScenes } : sequenceValue;
-  if (style === documents.style && reviewed === review && musicValue === music.current && nextSequence === sequence.current &&
-    cardDocuments.every((key) => documents[key] === cards[key])) return draft;
+  if (style === documents.style && reviewed === review && musicValue === music.current && nextSequence === sequence.current && elements === documents.elements &&
+    documents.cast === cards.cast && documents.sets === cards.sets) return draft;
   return { ...draft, documents: {
-    ...documents, ...cards, style, review: reviewed,
+    ...documents, ...cards, elements, style, review: reviewed,
     music: musicValue === music.current ? music : { ...music, current: musicValue },
     sequence: nextSequence === sequence.current ? sequence : { ...sequence, current: nextSequence },
   } };
@@ -141,8 +145,8 @@ export function seedImpact(draft: FormDraft, match: (item: Item) => boolean = ()
   });
 }
 
-/** Renaming text can change many hashes without changing what the author
- * needs to review. Carry forward each dependency that was still current. */
+/** A rename, or pieces associated by hand, changes hashes without changing what the
+ * author needs to review. Carry forward each dependency that was still current. */
 export function followRenamedImpact(before: FormDraft, after: FormDraft): FormDraft {
   const old = sources(before);
   return mapImpact(after, ({ key }, previous, current) => {
@@ -165,7 +169,9 @@ export function openImpact(draft: FormDraft): ImpactFlag[] {
       const gap = totalSeconds(draft.documents.sequence.current) - draft.inputs.durationSeconds;
       reasons.push(`Durée visée : ${old.seconds} → ${current.seconds} s. ${gap === 0 ? "La séquence atteint la durée visée." : `La séquence est ${Math.abs(gap)} s trop ${gap < 0 ? "courte" : "longue"}.`}`);
     }
-    if (old.sequence !== current.sequence) reasons.push("Les passages associés ont changé. Vérifie le repérage.");
+    if (old.sequence !== current.sequence) reasons.push(item.kind === "elements"
+      ? "La séquence a changé : de nouveaux objets ou effets ont pu apparaître."
+      : "Les passages associés ont changé. Vérifie le repérage.");
     const changedCast = Object.keys(old).filter((key) => key.startsWith("cast:") && (
       !castNames.has(key.slice(5)) || (current[key] !== undefined && old[key] !== current[key])
     ));

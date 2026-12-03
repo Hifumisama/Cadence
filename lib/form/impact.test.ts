@@ -94,7 +94,7 @@ test("duration, language, tone, pitch and a sequence edit use different scopes",
   const changedPitch = applyOp(draft, { type: "pitchEdit", patch: { text: "Un autre film." } });
   assert.deepEqual(keys(changedPitch), ["cast:hero", "cast:other", "elements:apple", "elements:lamp", "music", "piece:a", "piece:b", "review", "sets:hall", "sets:square", "style"]);
   const sequence = applyOp(draft, { type: "sequenceEdit", edit: { kind: "action", action: "action-a", text: "Chloé éteint la lanterne." } });
-  assert.deepEqual(keys(sequence), ["elements:lamp", "sets:hall"]);
+  assert.deepEqual(keys(sequence), ["elements", "elements:lamp", "sets:hall"]);
 });
 
 test("the clap lists flags without blocking, and keeping one item preserves its text and revision", () => {
@@ -106,7 +106,7 @@ test("the clap lists flags without blocking, and keeping one item preserves its 
   const op = { type: "keepImpact", document: flag.document, key: flag.key, token: flag.token } as const;
   assert.equal(applyOp(draft, { ...op, token: "12345678" }), draft);
   const next = readDraft(applyOp(draft, op));
-  assert.deepEqual(keys(next), ["sets:hall"]);
+  assert.deepEqual(keys(next), ["elements", "sets:hall"]);
   assert.equal(next.documents.elements.revision, draft.documents.elements.revision);
   assert.deepEqual(next.documents.elements.current?.cards[0]?.fields, draft.documents.elements.current?.cards[0]?.fields);
   assert.equal(clapProblem(next), null);
@@ -174,4 +174,36 @@ test("style, music and whole-sequence updates close their own flag", () => {
     pieces: [{ title: "a", number: 1, scene: 1, fromAction: "A1", toAction: "A1", seconds: 6, link: "coupe", cast: ["Chloé"] }],
   });
   assert.deepEqual(keys(written).filter((key) => key === "sequence" || key.startsWith("piece:")), []);
+});
+
+test("pieces associated by hand do not flag the card; a card already flagged stays so", () => {
+  const draft = film();
+  const ticked = applyOp(draft, { type: "cardEdit", document: "elements", id: "lamp", patch: { pieces: '["a","b"]' } });
+  assert.deepEqual(keys(ticked), []);
+  const added = applyOp(applyOp(draft, { type: "cardAdd", document: "elements", id: "new" }),
+    { type: "cardEdit", document: "elements", id: "new", patch: { name: "Corde", pieces: '["a"]' } });
+  assert.deepEqual(keys(added), []);
+  const stale = applyOp(draft, { type: "sequenceEdit", edit: { kind: "action", action: "action-a", text: "Chloé casse la lanterne." } });
+  const still = applyOp(stale, { type: "cardEdit", document: "elements", id: "lamp", patch: { pieces: '["a","b"]' } });
+  assert.ok(keys(still).includes("elements:lamp"));
+});
+
+test("a changed sequence flags the list of objects and effects, even an empty one, until accepted", () => {
+  const start = film();
+  start.documents.elements.current = { source: "", report: null, cards: [] };
+  delete start.documents.elements.impact;
+  const draft = validateDocument(start, "elements");
+  const changed = applyOp(draft, { type: "sequenceEdit", edit: { kind: "action", action: "action-b", text: "Une corde casse." } });
+  const flag = openImpact(changed).find(({ key }) => key === "elements")!;
+  assert.ok(flag);
+  const kept = applyOp(changed, { type: "keepImpact", document: "elements", key: flag.key, token: flag.token });
+  assert.ok(!keys(kept).includes("elements"));
+  const asked = startTask(changed, "elements", { runUuid: "search", kind: "cards", since: 0, base: taskBase(changed, "elements", "cards"), source: "" });
+  assert.ok(!keys(applyTask(asked, "search", { cards: [] })).includes("elements"));
+});
+
+test("the clap says when a plan has more subjects than reference places", () => {
+  const draft = film();
+  for (const n of [1, 2, 3, 4]) draft.documents.elements.current!.cards.push(card(`x${n}`, { name: `Objet ${n}`, kind: "prop", appearance: "Gris", size: "Petit", pieces: '["a"]' }));
+  assert.match(clapWarnings(draft).join("\n"), /Morceau 1 : 7 références pour 6 places/);
 });
