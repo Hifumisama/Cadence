@@ -1,6 +1,7 @@
 import { normalizeName } from "../assets/asset-name";
 import { slugifyCode } from "../assets/assetCode";
 import { DUREE_GENERATION_MAX, DUREE_GENERATION_MIN } from "../clips/clip-checks";
+import { readImpactStamp, type ImpactStamp } from "./impact-stamp";
 
 /** The sequence of the film form: a screenplay of visible and audible actions, grouped by scenes and cut into pieces of 4 to 10 s
  * (one piece is one plan to shoot). Stored nested (scene → pieces → actions), so that a piece always covers a contiguous run of
@@ -26,7 +27,7 @@ const NOTES_MAX = 12;
 const NEW_PIECE_SECONDS = 6;
 
 type Link = "coupe" | "suite";
-export type SequenceLine = { name: string; text: string };
+export type SequenceLine = { name: string; text: string; impact?: ImpactStamp };
 export type SequenceAction = { id: string; text: string; lines: SequenceLine[] };
 export type SequencePiece = {
   id: string;
@@ -43,6 +44,7 @@ export type SequencePiece = {
   cast: string[];
   /** Fingerprint of the sources it was written from (P14). */
   source: string;
+  impact?: ImpactStamp;
   actions: SequenceAction[];
 };
 /** `set`: the name of a set card, or the place in words. */
@@ -50,12 +52,10 @@ export type SequenceScene = { id: string; title: string; set: string; ambiance: 
 
 type SequenceReport = { notes: string[]; added: string[]; changed: string[]; removed: string[] };
 
-export type SequenceCastMember = { name: string; traits: string };
-
 export type SequenceValue = {
-  castBasis?: SequenceCastMember[];
   scenes: SequenceScene[];
   source: string;
+  impact?: ImpactStamp;
   /** The user typed in this version: further typing stays in it. */
   byHand: boolean;
   report: SequenceReport | null;
@@ -145,7 +145,8 @@ export function pieceCharacters(piece: SequencePiece, characters: readonly strin
 
 function readLine(v: unknown): SequenceLine {
   const o = obj(v);
-  return { name: str(o.name, LINE_NAME_MAX), text: str(o.text, LINE_TEXT_MAX) };
+  const impact = readImpactStamp(o.impact);
+  return { name: str(o.name, LINE_NAME_MAX), text: str(o.text, LINE_TEXT_MAX), ...(impact ? { impact } : {}) };
 }
 
 const readActions = (v: unknown): SequenceAction[] =>
@@ -157,6 +158,7 @@ const readActions = (v: unknown): SequenceAction[] =>
 
 function readPiece(v: unknown): SequencePiece | null {
   const o = obj(v);
+  const impact = readImpactStamp(o.impact);
   const id = str(o.id, 40);
   if (!id) return null;
   return {
@@ -168,6 +170,7 @@ function readPiece(v: unknown): SequencePiece | null {
     directive: str(o.directive, DIRECTIVE_MAX),
     cast: strings(o.cast, LINE_NAME_MAX).slice(0, 8),
     source: str(o.source, 40),
+    ...(impact ? { impact } : {}),
     actions: readActions(o.actions),
   };
 }
@@ -196,10 +199,8 @@ export function readSequence(v: unknown): SequenceValue | null {
     .slice(0, SCENES_MAX);
   const r = o.report ? obj(o.report) : null;
   const report = r ? { notes: strings(r.notes, NOTE_MAX), added: strings(r.added, 80), changed: strings(r.changed, 80), removed: strings(r.removed, 80) } : null;
-  const castBasis = Array.isArray(o.castBasis) ? o.castBasis.slice(0, 8).map(obj)
-    .flatMap((card) => typeof card.name === "string" && typeof card.traits === "string"
-      ? [{ name: card.name.slice(0, 120), traits: card.traits.slice(0, 40) }] : []) : undefined;
-  return { scenes: withSceneCuts(scenes), source: str(o.source, 40), byHand: o.byHand === true, report, ...(castBasis ? { castBasis } : {}) };
+  const impact = readImpactStamp(o.impact);
+  return { scenes: withSceneCuts(scenes), source: str(o.source, 40), byHand: o.byHand === true, report, ...(impact ? { impact } : {}) };
 }
 
 /** The sources of the current sequence, as the document keeps them (`_`: the whole of it). */
@@ -500,7 +501,7 @@ export type SequenceWriting = {
 
 const REPAIRED_NOTE = "Les limites des morceaux proposées ne tombaient pas juste : le code a rattaché chaque action à un morceau. Relis le découpage.";
 
-const content = (p: SequencePiece): string => JSON.stringify([p.title, p.seconds, p.link, p.start, p.actions.map((a) => [a.text, a.lines])]);
+const content = (p: SequencePiece): string => JSON.stringify([p.title, p.seconds, p.link, p.start, p.actions.map((a) => [a.text, a.lines.map(({ name, text }) => [name, text])])]);
 
 /** Builds the stored pieces of a writing, giving their ids. */
 function builder(writing: SequenceWriting, taken: { titles: string[] }) {
@@ -616,6 +617,23 @@ export function applySequence(v: SequenceVersions, result: unknown, writing: Seq
   const output = readOutput(result);
   if (!output.scenes.some((s) => s.actions.length)) return v;
   return writing.targets ? applySelected(v, output, writing) : applyWhole(v, output, writing);
+}
+
+export function rewriteLine(v: SequenceVersions, actionId: string, index: number, text: string | null): SequenceVersions {
+  const before = v.current;
+  const parent = placedPieces(before).find(({ piece }) => piece.actions.some(({ id, lines }) => id === actionId && lines[index]));
+  if (!before || !parent) return v;
+  const scenes = before.scenes.map((scene) => scene !== parent.scene ? scene : {
+    ...scene,
+    pieces: scene.pieces.map((piece) => piece !== parent.piece ? piece : {
+      ...piece,
+      actions: piece.actions.map((action) => action.id !== actionId ? action : {
+        ...action,
+        lines: action.lines.flatMap((line, i) => i !== index ? [line] : text === null ? [] : [{ name: line.name, text }]),
+      }),
+    }),
+  });
+  return { current: { ...before, scenes, report: null }, previous: before };
 }
 
 // --- validation --------------------------------------------------------------

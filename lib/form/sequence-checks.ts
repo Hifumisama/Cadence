@@ -12,7 +12,6 @@ import {
   readOutput,
   totalSeconds,
   type SequenceOutput,
-  type SequenceCastMember,
   type SequenceValue,
 } from "./sequence";
 
@@ -62,7 +61,6 @@ export type SequenceContext = {
   language: string;
   /** The character cards' names. */
   characters: string[];
-  cast?: SequenceCastMember[];
 };
 
 export type Finding = { pieceId?: string; message: string };
@@ -112,16 +110,6 @@ export function sequenceFindings(value: SequenceValue | null, context: SequenceC
     if (strangers.length) say(`« ${strangers.join(" », « ")} » parle sans être un personnage du film (les répliques sont dites par un personnage, ou par « voix off »).`);
     const unknown = [...new Set(piece.cast.filter((n) => n.trim() && !known.has(nameKey(n))))];
     if (unknown.length) say(`« ${unknown.join(" », « ")} » est listé dans les présents sans être un personnage du film.`);
-    if (context.cast && value.castBasis) {
-      const current = new Map(context.cast.map((member) => [nameKey(member.name), member.traits]));
-      for (const { name, present } of pieceCharacters(piece, value.castBasis.map((member) => member.name))) {
-        if (!present) continue;
-        const traits = current.get(nameKey(name));
-        const basis = value.castBasis.find((member) => member.name === name)!;
-        if (traits === undefined) say(`« ${name} » a été retiré de la distribution. Vérifie sa présence dans le morceau.`);
-        else if (traits !== basis.traits) say(`la carte de « ${name} » a changé. Vérifie ses actions dans le morceau.`);
-      }
-    }
     const speakers = new Set(lines.map((l) => nameKey(l.name)).filter(Boolean));
     if (speakers.size > SPEAKERS_MAX) say(`${speakers.size} personnes parlent : ${SPEAKERS_MAX} au plus dans un morceau.`);
     const spoken = piece.actions.some((a) => {

@@ -263,7 +263,7 @@ test("chargeur : nom invalide, skill absent, fichiers obligatoires", () => {
 
 test("chargeur : les skills réels s'assemblent et leur schéma se compile", () => {
   const noms = listerSkills();
-  assert.deepEqual(noms, ["accroche-scenariste", "conversation-agent", "form-cast", "form-elements", "form-music", "form-pitch", "form-sequence", "form-sets", "inventaire-assets", "iteration-plan", "notes-entretien", "pitch", "pitch-idea", "prompt-asset", "references-plan", "relecture-scenario", "retouche-prompt", "scenario-episode", "scenario-scene", "traduction-intent", "traitement-episode"]);
+  assert.deepEqual(noms, ["accroche-scenariste", "conversation-agent", "form-cast", "form-elements", "form-impact", "form-music", "form-pitch", "form-sequence", "form-sets", "inventaire-assets", "iteration-plan", "notes-entretien", "pitch", "pitch-idea", "prompt-asset", "references-plan", "relecture-scenario", "retouche-prompt", "scenario-episode", "scenario-scene", "traduction-intent", "traitement-episode"]);
   for (const nom of noms) {
     const s = chargerSkill(nom);
     assert.ok(s.caracteres > 2000, nom);

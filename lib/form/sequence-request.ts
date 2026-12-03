@@ -42,7 +42,7 @@ export function sequenceToOutput(value: SequenceValue): SequenceOutput {
       title: s.title,
       set: s.set,
       ambiance: s.ambiance,
-      actions: s.pieces.flatMap((p) => p.actions).map((a) => ({ id: ids.get(a.id)!, text: a.text, lines: a.lines })),
+      actions: s.pieces.flatMap((p) => p.actions).map((a) => ({ id: ids.get(a.id)!, text: a.text, lines: a.lines.map(({ name, text }) => ({ name, text })) })),
     })),
     pieces: placed.map(({ piece, sceneIndex, number }) => ({
       title: piece.title,

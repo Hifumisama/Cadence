@@ -1,4 +1,3 @@
-import { rememberSequenceCast, sequenceCast } from "./sequence-cast";
 import { PITCH_MAX_LENGTH, PITCH_MIN_LENGTH } from "../pitch/pitch";
 import { IDEES_RETENUES, styleComplet, type StyleChoisi } from "../projects/design-ui";
 import {
@@ -8,6 +7,7 @@ import {
   type IntentionMusique,
   LANGUE_PAR_DEFAUT,
   RYTHME_PAR_DEFAUT,
+  SANS_DIALOGUE,
 } from "../projects/design";
 import {
   addCard,
@@ -37,15 +37,20 @@ import {
   applySequence,
   editSequence,
   readSequence,
+  readOutput,
   placedPieces,
   readSetCards,
   revertSequence,
   sequenceProblem,
   sequenceSources,
+  rewriteLine,
+  LINE_TEXT_MAX,
   type SequenceEdit,
   type SequenceValue,
   type SequenceVersions,
 } from "./sequence";
+import { keepImpact, lineImpactKey, pieceImpactKey, refreshImpact, seedImpact } from "./impact";
+import { readImpactStamp, type ImpactStamp } from "./impact-stamp";
 
 /** The draft of a film created through the form (`formulaires.contenu`; before the project exists, the browser session holds it).
  * Pure: shape, tolerant reading, edits, versions. THE CONTRACT of the form's lots: .scratch/formulaire-test/contracts.md. */
@@ -96,6 +101,8 @@ export type Versioned<T> = {
   validatedRevision: number | null;
   /** Fingerprint of the sources each card or item was written from (`_`: the whole document). Written and read by later lots. */
   sources: Record<string, string>;
+  impact?: ImpactStamp;
+  previousImpact?: ImpactStamp;
 };
 
 type PitchValue = {
@@ -134,11 +141,11 @@ type FormInputs = {
   thinking: boolean;
 };
 
-const TASK_KINDS = ["idea", "pitch", "revision", "cards", "cardsRevision", "cardRevision", "sequence", "sequenceRevision", "piecesRevision", "music", "musicRevision", "review"] as const;
+const TASK_KINDS = ["idea", "pitch", "revision", "cards", "cardsRevision", "cardRevision", "sequence", "sequenceRevision", "piecesRevision", "music", "musicRevision", "review", "impactLine", "impactStyle", "impactMusic"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 /** `base`: fingerprint of what the writing was asked from (`taskBase`); if the draft no longer matches, its result is not taken.
  * `source`: fingerprint of the sources the written cards come from. `targets`: the pieces of the sequence asked to be rewritten. */
-export type PendingTask = { runUuid: string; kind: TaskKind; since: number; base?: string; source?: string; targets?: string[] };
+export type PendingTask = { runUuid: string; kind: TaskKind; since: number; base?: string; source?: string; targets?: string[]; impactKey?: string };
 
 export type FormDraft = {
   schema: typeof DRAFT_SCHEMA;
@@ -221,12 +228,16 @@ function readStyleValue(v: unknown): StyleChoisi | null {
 
 function readDocument<T>(v: unknown, read: (x: unknown) => T | null): Versioned<T> {
   const o = obj(v);
+  const impact = readImpactStamp(o.impact);
+  const previousImpact = readImpactStamp(o.previousImpact);
   return {
     current: read(o.current),
     previous: read(o.previous),
     revision: natural(o.revision) ?? 0,
     validatedRevision: natural(o.validatedRevision),
     sources: Object.fromEntries(Object.entries(obj(o.sources)).filter((e): e is [string, string] => typeof e[1] === "string")),
+    ...(impact ? { impact } : {}),
+    ...(previousImpact ? { previousImpact } : {}),
   };
 }
 
@@ -249,7 +260,7 @@ function readTasks(v: unknown): Record<string, PendingTask> {
     const o = obj(t);
     const known = (TASK_KINDS as readonly unknown[]).includes(o.kind);
     if (typeof o.runUuid !== "string" || typeof o.since !== "number" || !known) return [];
-    const marks = Object.fromEntries(["base", "source"].flatMap((k) => (typeof o[k] === "string" ? [[k, o[k]]] : [])));
+    const marks = Object.fromEntries(["base", "source", "impactKey"].flatMap((k) => (typeof o[k] === "string" ? [[k, o[k]]] : [])));
     const targets = Array.isArray(o.targets) ? { targets: o.targets.filter((x): x is string => typeof x === "string") } : {};
     return [[key, { runUuid: o.runUuid, kind: o.kind as TaskKind, since: o.since, ...marks, ...targets }]];
   });
@@ -315,11 +326,6 @@ export function validateDocument(draft: FormDraft, key: DocumentKey): FormDraft 
     const current = { ...(doc.current ?? emptyElements(source)), source };
     return withDocument(draft, key, { ...doc, current, sources: cardSources(current), validatedRevision: doc.revision });
   }
-  if (key === "sequence") {
-    const doc = draft.documents.sequence;
-    const current = rememberSequenceCast(doc.current, sequenceCast(draft), true);
-    return withDocument(draft, key, { ...doc, current, validatedRevision: doc.revision });
-  }
   const doc = draft.documents[key];
   return withDocument(draft, key, { ...doc, validatedRevision: doc.revision });
 }
@@ -372,7 +378,9 @@ export type DraftOp =
   | { type: "extrasPieces"; pieces: string[] }
   | { type: "musicChoice"; intention: IntentionMusique }
   | { type: "musicEdit"; patch: Partial<Pick<MusicValue, "fr" | "en">> }
-  | { type: "musicRevert" };
+  | { type: "musicRevert" }
+  | { type: "keepImpact"; document: Exclude<DocumentKey, "pitch">; key: string; token: string }
+  | { type: "impactRevert"; document: "style" | "review" };
 
 /** Typing opens ONE hand-made version (going back returns to the text as it was), then keeps writing in it. */
 function editPitch(doc: Versioned<PitchValue>, patch: PitchPatch): Versioned<PitchValue> {
@@ -392,6 +400,13 @@ const sameStyle = (a: StyleChoisi | null, b: StyleChoisi | null) => JSON.stringi
 const styleIdentity = (s: StyleChoisi | null) => (!s ? "" : s.source === "libre" ? "libre" : s.styleId);
 
 export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
+  if (op.type === "step" || op.type === "dropTask" || op.type === "keepImpact") return applyDraftOp(draft, op);
+  const before = seedImpact(draft);
+  const next = applyDraftOp(before, op);
+  return next === before ? draft : seedImpact(next);
+}
+
+function applyDraftOp(draft: FormDraft, op: DraftOp): FormDraft {
   switch (op.type) {
     case "inputs": {
       const inputs = readInputs({ ...draft.inputs, ...op.patch });
@@ -414,7 +429,9 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
       const style = op.style ? readStyleValue(op.style) : null;
       if (sameStyle(doc.current, style)) return draft;
       const previous = doc.current && styleIdentity(doc.current) !== styleIdentity(style) ? doc.current : doc.previous;
-      return withDocument(draft, "style", { ...doc, current: style, previous, revision: doc.revision + 1 });
+      const { impact, previousImpact, ...version } = doc;
+      const prior = previous === doc.current ? impact : previousImpact;
+      return withDocument(draft, "style", { ...version, current: style, previous, ...(prior ? { previousImpact: prior } : {}), revision: doc.revision + 1 });
     }
     case "step":
       return isReachable(draft, op.step) ? { ...draft, step: op.step } : draft;
@@ -456,7 +473,23 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
       return onMusic(draft, (doc) => editMusic(doc, op.patch));
     case "musicRevert":
       return onMusic(draft, revertMusic);
+    case "keepImpact":
+      return keepImpact(draft, op.document, op.key, op.token);
+    case "impactRevert":
+      if (isWriting(draft, op.document) || !draft.documents[op.document].previous) return draft;
+      if (op.document === "style") return withDocument(draft, "style", swapImpactVersion(draft.documents.style, null, {}));
+      return withDocument(draft, "review", swapImpactVersion(draft.documents.review, draft.documents.review.validatedRevision,
+        draft.documents.review.previous?.model ? { _: draft.documents.review.previous.model.source } : {}));
   }
+}
+
+function swapImpactVersion<T>(doc: Versioned<T>, validatedRevision: number | null, sources: Record<string, string>): Versioned<T> {
+  const { impact, previousImpact, ...version } = doc;
+  return {
+    ...version, current: doc.previous, previous: doc.current,
+    ...(previousImpact ? { impact: previousImpact } : {}), ...(impact ? { previousImpact: impact } : {}),
+    revision: doc.revision + 1, validatedRevision, sources,
+  };
 }
 
 // --- cards -------------------------------------------------------------------
@@ -473,16 +506,12 @@ export function cardSource(draft: FormDraft, document: CardDocument): string {
         ...scene, pieces: scene.pieces.map(({ source: _source, ...piece }) => piece),
       }));
       const cast = (draft.documents.cast.current?.cards ?? []).map((c) => c.fields);
-      return fingerprint(writingContext(draft), JSON.stringify(cast), JSON.stringify(sequence));
+      return fingerprint(writingContext(draft), JSON.stringify(cast), JSON.stringify(sequence, (key, value: unknown) => key === "impact" ? undefined : value));
     }
   }
 }
 
-export function elementsNeedRefresh(draft: FormDraft): boolean {
-  return draft.documents.elements.current?.source !== cardSource(draft, "elements");
-}
-
-export const elementsValidated = (draft: FormDraft): boolean => isValidated(draft.documents.elements) && !elementsNeedRefresh(draft);
+export const elementsValidated = (draft: FormDraft): boolean => isValidated(draft.documents.elements);
 
 /** A change of a card document: a new revision, and its sources mirroring the cards'. */
 function onCards(draft: FormDraft, key: CardDocument, change: (v: CardsVersions, spec: CardSpec) => CardsVersions): FormDraft {
@@ -490,12 +519,7 @@ function onCards(draft: FormDraft, key: CardDocument, change: (v: CardsVersions,
   const before: CardsVersions = { current: doc.current, previous: doc.previous };
   const after = change(before, CARD_SPECS[key]);
   if (after === before) return draft;
-  const updated = withDocument(draft, key, { ...doc, ...after, revision: doc.revision + 1, sources: cardSources(after.current) });
-  if (key !== "cast") return updated;
-  const sequence = draft.documents.sequence;
-  const current = rememberSequenceCast(sequence.current, sequenceCast(draft));
-  return current === sequence.current ? updated : withDocument(updated, "sequence", { ...sequence, current });
-
+  return withDocument(draft, key, { ...doc, ...after, revision: doc.revision + 1, sources: cardSources(after.current) });
 }
 
 // --- sequence ----------------------------------------------------------------
@@ -544,6 +568,7 @@ export function taskBase(draft: FormDraft, key: string, kind: TaskKind): string 
   if (key === "pitch") return fingerprint(String(draft.documents.pitch.revision), draft.inputs.idea);
   if (key === "music") return fingerprint(String(draft.documents.music.revision), musicSource(draft));
   if (key === "review") return reviewSource(draft);
+  if (key === "style") return fingerprint(String(draft.documents.style.revision), draft.documents.pitch.current?.text ?? "");
   if (key === "sequence") {
     const cast = (draft.documents.cast.current?.cards ?? []).map((c) => ["name", "role", "size", "movement", "weapons", "powers"].map((f) => c.fields[f]));
     return fingerprint(String(draft.documents.sequence.revision), writingContext(draft), JSON.stringify([cast, readSetCards(draft.documents.sets.current)]));
@@ -562,29 +587,70 @@ export function applyTask(draft: FormDraft, runUuid: string, result: unknown): F
   const found = Object.entries(draft.tasks).find(([, t]) => t.runUuid === runUuid);
   if (!found) return draft;
   const [key, task] = found;
+  draft = seedImpact(draft, key === "review" || key === "music" ? (item) => item.key === key : undefined);
   const done = { ...draft, tasks: withoutTask(draft.tasks, key) };
   if (task.base !== undefined && task.base !== taskBase(draft, key, task.kind)) return discardTask(done, runUuid);
+  if (task.kind === "impactStyle") {
+    const styleId = obj(result).styleId;
+    if (typeof styleId !== "string" || !task.targets?.includes(styleId)) return done;
+    const doc = done.documents.style;
+    return refreshImpact(withDocument(done, "style", {
+      ...doc, current: { source: "bibliotheque", styleId }, previous: doc.current, previousImpact: doc.impact,
+      revision: doc.revision + 1,
+    }), (item) => item.key === "style");
+  }
+  if (task.kind === "impactLine") {
+    const [action, rawIndex] = task.targets ?? [];
+    if (!action || rawIndex === undefined) return done;
+    const index = Number(rawIndex);
+    if (!Number.isInteger(index) || index < 0) return done;
+    const text = obj(result).text;
+    const silent = draft.inputs.language === SANS_DIALOGUE;
+    if (silent ? text !== null : typeof text !== "string" || !text.trim() || text.length > LINE_TEXT_MAX) return done;
+    const next = onSequence(done, (versions) => rewriteLine(versions, action, index, typeof text === "string" ? text.trim() : null));
+    return silent ? next : refreshImpact(next, (item) => item.key === lineImpactKey(action, index));
+  }
   if (key === "music") {
-    return onMusic(done, (doc) => applyMusic(doc, result, task.source ?? musicSource(draft)));
+    const source = task.source ?? musicSource(draft);
+    const next = onMusic(done, (doc) => {
+      if (task.kind !== "impactMusic") return applyMusic(doc, result, source);
+      if (obj(result).intention === "aucune" && doc.current?.intention === "aucune") {
+        return { ...doc, current: { ...doc.current, source }, previous: doc.current, revision: doc.revision + 1, sources: { _: source } };
+      }
+      const direction = applyMusic({ ...doc, current: { intention: "discrete", byHand: false, fr: "", en: "", source } }, result, source);
+      return direction.current?.fr ? { ...direction, previous: doc.current } : doc;
+    });
+    return next === done ? done : refreshImpact(next, (item) => item.key === "music");
   }
   if (key === "review") {
     const model = applyReview(result, task.base ?? reviewSource(draft));
     if (!model) return done;
     const doc = done.documents.review;
-    return withDocument(done, "review", { ...doc, current: { ...doc.current, model }, previous: doc.current, revision: doc.revision + 1, sources: { _: model.source } });
+    const { previousImpact: _prior, ...version } = doc;
+    return refreshImpact(withDocument(done, "review", {
+      ...version, current: { ...doc.current, model }, previous: doc.current, ...(doc.impact ? { previousImpact: doc.impact } : {}),
+      revision: doc.revision + 1, sources: { _: model.source },
+    }), (item) => item.key === "review");
   }
   if (key === "pitch") return applyPitchTask(draft, runUuid, result);
-  if (key === "sequence") return onSequence(done, (v) => {
-    const next = applySequence(v, result, { targets: task.targets, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) });
-    return next === v ? v : { ...next, current: rememberSequenceCast(next.current, sequenceCast(draft)) };
-  });
+  if (key === "sequence") return seedImpact(onSequence(done, (v) => {
+    if (task.impactKey?.startsWith("piece:") && readOutput(result).pieces.length !== 1) return v;
+    return applySequence(v, result, { targets: task.targets, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) });
+  }));
   const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key));
   if (!document) return done;
   const cardId = key.slice(document.length + 1) || undefined;
-  const writing = { cardId, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) };
-  return onCards(done, document, (v, spec) => document === "elements"
-    ? applyElements(v, result, draft.documents.sequence.current, { ...writing, refresh: task.kind === "cards" })
+  if (task.impactKey && cardId) {
+    const cards = document === "elements" ? elementCards(draft.documents.elements.current) : draft.documents[document].current?.cards ?? [];
+    const rank = cards.findIndex((card) => card.id === cardId) + 1;
+    const answer = obj(result).cards;
+    if (!rank || !Array.isArray(answer) || answer.length !== 1 || obj(answer[0]).number !== rank) return done;
+  }
+  const writing = { cardId, source: task.source ?? "", idPrefix: runUuid.slice(0, 8), acceptSource: Boolean(task.impactKey) };
+  const next = onCards(done, document, (v, spec) => document === "elements"
+    ? applyElements(v, result, draft.documents.sequence.current, { ...writing, refresh: task.kind === "cards", extrasOnly: task.impactKey === `elements:${EXTRAS_ID}` })
     : applyCards(v, spec, result, writing));
+  return next === done ? done : refreshImpact(next, (item) => item.kind === "card" && item.document === document && (!cardId || item.id === cardId) && (!task.impactKey || task.impactKey === item.key));
 }
 
 const discardTask = (draft: FormDraft, runUuid: string): FormDraft => ({ ...draft, discarded: [...draft.discarded, runUuid].slice(-DISCARDED_KEPT) });

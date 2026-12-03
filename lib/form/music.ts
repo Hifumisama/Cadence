@@ -3,12 +3,13 @@ import { INTENTIONS_MUSIQUE, MUSIQUE_AUCUNE, type IntentionMusique, type Musique
 import { fingerprint } from "./cards";
 import type { FormDraft, Versioned } from "./draft";
 import { placedPieces } from "./sequence";
+import { readImpactStamp, type ImpactStamp } from "./impact-stamp";
 
 export const SKILL_FORM_MUSIC = "form-music";
 export const MUSIC_TEXT_MAX = 500;
 
 type Direction = { fr: string; en: string };
-export type MusicValue = Direction & { intention: IntentionMusique; byHand: boolean; source: string };
+export type MusicValue = Direction & { intention: IntentionMusique; byHand: boolean; source: string; impact?: ImpactStamp };
 export type MusicAsk =
   | { kind: "music"; document: "music"; auto?: boolean }
   | { kind: "musicRevision"; document: "music"; change: string };
@@ -20,9 +21,10 @@ function text(value: unknown): string {
 
 export function readMusic(raw: unknown): MusicValue | null {
   if (!raw || typeof raw !== "object") return null;
-  const { intention, byHand, source, fr, en } = raw as Partial<MusicValue>;
+  const { intention, byHand, source, fr, en, impact: rawImpact } = raw as Partial<MusicValue>;
   if (!intention || !INTENTIONS_MUSIQUE.includes(intention)) return null;
-  return { intention, byHand: byHand === true, source: typeof source === "string" ? source : "", fr: intention === "aucune" ? "" : text(fr), en: intention === "aucune" ? "" : text(en) };
+  const impact = readImpactStamp(rawImpact);
+  return { intention, byHand: byHand === true, source: typeof source === "string" ? source : "", fr: intention === "aucune" ? "" : text(fr), en: intention === "aucune" ? "" : text(en), ...(impact ? { impact } : {}) };
 }
 
 /** Short narrative cues in film order, without the dialogue or the production directives. */

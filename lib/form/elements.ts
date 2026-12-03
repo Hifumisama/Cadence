@@ -103,14 +103,18 @@ export function applyElements(
   versions: CardsVersions,
   result: unknown,
   sequence: SequenceValue | null,
-  writing: CardsWriting & { refresh: boolean },
+  writing: CardsWriting & { refresh: boolean; extrasOnly?: boolean },
 ): CardsVersions {
   const output = record(result);
-  if (!Array.isArray(output.cards)) return versions;
   const placed = placedPieces(sequence);
   const idsFor = (numbers: unknown): string[] => Array.isArray(numbers)
     ? placed.filter(({ number }) => numbers.includes(number)).map(({ piece }) => piece.id)
     : [];
+  if (writing.extrasOnly) {
+    if (!versions.current || !Array.isArray(output.extras)) return versions;
+    return { current: extrasWithPieces(versions.current, idsFor(output.extras), writing.source), previous: versions.current };
+  }
+  if (!Array.isArray(output.cards)) return versions;
   const candidates = output.cards.flatMap((raw): ResultCard[] => {
     const card = record(raw);
     const name = typeof card.name === "string" ? card.name.trim().slice(0, 100) : "";

@@ -3,6 +3,7 @@ import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, sequenceSource, type FormDra
 import { imageKey } from "./images";
 import { findSet, sequenceSources, type SequenceValue } from "./sequence";
 import { musicSource } from "./music";
+import { followRenamedImpact, seedImpact } from "./impact";
 
 /** A card renamed: the code replaces the old name, as a whole word, in the texts of the draft (design notes, §5). Nothing becomes
  * stale for it: validations and the fingerprints of what was written from those texts follow. Pure. */
@@ -11,7 +12,7 @@ import { musicSource } from "./music";
 export type Rename = { from: string; to: string; set?: boolean };
 
 /** Keys of a loose document that hold identifiers and choices, never prose. A lot adding one lists it here. */
-const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "liaison", "link", "setId", "cardId", "intention", "handles", "clappedAt"]);
+const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "impact", "liaison", "link", "setId", "cardId", "intention", "handles", "clappedAt"]);
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -23,7 +24,7 @@ export function renamer(renames: readonly Rename[]): (text: string) => string {
   if (!wanted.size) return (text) => text;
   // The longest first: « Maya la Rouge » before « Maya ».
   const names = [...wanted.keys()].sort((a, b) => b.length - a.length).map(escape);
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:(que|de)([ \\t]+)|(qu|d)(['’]))?(${names.join("|")})(?![\\p{L}\\p{N}_])`, "giu");
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:([Qq]ue|[Dd]e)([ \\t]+)|([Qq]u|[Dd])(['’]))?(${names.join("|")})(?![\\p{L}\\p{N}_])`, "gu");
   return (text) => text.replace(pattern, (match, full, space, short, apostrophe, name) => {
     const renamed = wanted.get(name);
     if (!renamed) return match;
@@ -70,6 +71,7 @@ function rewrite<T>(doc: Versioned<T>, current: T): Versioned<T> {
 }
 
 export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): FormDraft {
+  draft = seedImpact(draft);
   const replace = renamer(renames);
   const documents: Record<string, Versioned<unknown>> = {};
   for (const key of DOCUMENT_KEYS) {
@@ -106,6 +108,7 @@ export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): For
     renamed = { ...renamed, documents: { ...renamed.documents, [document]: { ...doc, current, sources: cardSources(current) } } };
   }
   renamed = followSequence(draft, renamed);
+  renamed = followRenamedImpact(draft, renamed);
   const music = renamed.documents.music;
   if (!music.current || music.current.source !== musicSource(draft)) return renamed;
   const source = musicSource(renamed);

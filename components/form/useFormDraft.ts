@@ -6,6 +6,7 @@ import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstW
 import { strikeClap } from "@/app/p/[projectId]/formulaire/review-actions";
 import { applyOp, applyTask, documentOfTask, emptyDraft, isWriting, readDraft, startTask, type DocumentKey, type DraftOp, type FormDraft } from "@/lib/form/draft";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
+import { openImpact } from "@/lib/form/impact";
 import { editBatchBase, type EditBatch } from "@/lib/form/edit-batch";
 import type { SequenceEdit } from "@/lib/form/sequence";
 
@@ -314,7 +315,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
     if (runUuid) void cancelWriting(runUuid);
   };
 
-  return { projectId, draft, restored, synced, error, busy, followUps, revisionsDone, change, flush, ask, validate, save, clap, redraw, cancel };
+  return { projectId, draft, impacts: openImpact(draft), restored, synced, error, busy, followUps, revisionsDone, change, flush, ask, validate, save, clap, redraw, cancel };
 }
 
 export type FormHandle = ReturnType<typeof useFormDraft>;

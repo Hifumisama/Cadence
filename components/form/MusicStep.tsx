@@ -6,6 +6,7 @@ import { DOCUMENT_KEYS } from "@/lib/form/draft";
 import { MUSIC_TEXT_MAX, hasMusicDraft } from "@/lib/form/music";
 import { INTENTIONS_MUSIQUE, LIBELLES_INTENTION_MUSIQUE, type IntentionMusique } from "@/lib/projects/design";
 import { ChangeBox, Progress } from "./CardsStep";
+import { ImpactNotice } from "./ImpactNotice";
 import type { FormHandle } from "./useFormDraft";
 
 export function MusicStep({ form }: { form: FormHandle }) {
@@ -15,14 +16,15 @@ export function MusicStep({ form }: { form: FormHandle }) {
   const locked = form.busy || writing;
   const withScore = current != null && current.intention !== "aucune";
   const hasText = withScore && hasMusicDraft(current);
+  const needsInitialWriting = withScore && !hasText && !current.byHand;
 
   // The initial choice comes before any request. A failed or cancelled automatic request is retried by hand.
   const tried = useRef(writing);
   useEffect(() => {
-    if (tried.current || !form.synced || locked || !withScore || hasText) return;
+    if (tried.current || !form.synced || locked || !needsInitialWriting) return;
     tried.current = true;
     void ask({ kind: "music", document: "music", auto: true });
-  }, [ask, form.synced, locked, withScore, hasText]);
+  }, [ask, form.synced, locked, needsInitialWriting]);
 
   const act = `Acte ${String(DOCUMENT_KEYS.indexOf("music") + 1).padStart(2, "0")}`;
   return (
@@ -48,6 +50,7 @@ export function MusicStep({ form }: { form: FormHandle }) {
         </div>
 
         <Progress form={form} taskKey="music" writing={draft.tasks.music?.kind === "musicRevision" ? "La direction musicale est retouchée…" : "La direction musicale est en cours de rédaction…"} />
+        <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === "music")} />
 
         {withScore ? (
           <>

@@ -1,4 +1,5 @@
 import { assetCodeForName } from "../assets/asset-name";
+import { readImpactStamp, type ImpactStamp } from "./impact-stamp";
 
 /** The card block of the form: a document made of cards (the cast, later the sets and the elements). The model proposes them, the user
  * edits every field, asks for changes on one card or on all of them, adds, removes and goes back. Pure: the draft (draft.ts) gives
@@ -45,6 +46,7 @@ export type CardState = {
   fields: Record<string, string>;
   /** Fingerprint of the sources it was written from (P14). */
   source: string;
+  impact?: ImpactStamp;
   /** The user typed in this version: further typing stays in it. */
   byHand: boolean;
 };
@@ -87,11 +89,12 @@ const hasContent = (state: Pick<CardState, "fields">): boolean => Object.values(
 
 const sameFields = (a: Record<string, string>, b: Record<string, string>): boolean => Object.keys({ ...a, ...b }).every((k) => (a[k] ?? "").trim() === (b[k] ?? "").trim());
 
-const stateOf = ({ fields, source, byHand }: CardState): CardState => ({ fields, source, byHand });
+const stateOf = ({ fields, source, byHand, impact }: CardState): CardState => ({ fields, source, byHand, ...(impact ? { impact } : {}) });
 
 function readState(spec: CardSpec, v: unknown): CardState {
   const o = obj(v);
-  return { fields: readFields(spec, o.fields), source: str(o.source, 40), byHand: o.byHand === true };
+  const impact = readImpactStamp(o.impact);
+  return { fields: readFields(spec, o.fields), source: str(o.source, 40), byHand: o.byHand === true, ...(impact ? { impact } : {}) };
 }
 
 /** Tolerant reading of a stored list; null when there is none. */
@@ -194,6 +197,7 @@ export type CardsWriting = {
   source: string;
   /** Prefix of the ids of the new cards (unique per writing). */
   idPrefix: string;
+  acceptSource?: boolean;
 };
 
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase() && a.trim() !== "";
@@ -216,8 +220,11 @@ export function applyCards(v: CardsVersions, spec: CardSpec, result: unknown, wr
   if (writing.cardId) {
     const card = findCard(v.current, writing.cardId);
     if (!card) return v;
-    const next = rewritten(card, proposed[0]!.fields, writing.source);
-    const report: CardsReport = { notes, added: [], changed: next === card ? [] : [card.id], removed: [] };
+    const updated = rewritten(card, proposed[0]!.fields, writing.source);
+    const next = updated === card && writing.acceptSource
+      ? { ...card, source: writing.source, previous: stateOf(card) }
+      : updated;
+    const report: CardsReport = { notes, added: [], changed: updated === card ? [] : [card.id], removed: [] };
     return { ...v, current: { ...v.current!, cards: old.map((c) => (c === card ? next : c)), report } };
   }
 

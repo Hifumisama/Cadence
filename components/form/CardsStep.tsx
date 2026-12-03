@@ -9,9 +9,10 @@ import { canRevertCard, canRevertCards, type Card, type CardSpec } from "@/lib/f
 import { cardFindings } from "@/lib/form/cast-checks";
 import { elementCards, elementKind, EXTRAS_ID } from "@/lib/form/elements";
 import { imageKey } from "@/lib/form/images";
-import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, elementsNeedRefresh, elementsValidated, isValidated, type CardDocument } from "@/lib/form/draft";
+import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, elementsValidated, isValidated, type CardDocument } from "@/lib/form/draft";
 import { CardImage, useCardImages } from "./CardImage";
 import { ElementPieces, ExtrasPanel } from "./ElementPieces";
+import { ImpactNotice } from "./ImpactNotice";
 import type { FormHandle } from "./useFormDraft";
 
 /** The heading of each card step (French). */
@@ -40,7 +41,7 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
   const doc = draft.documents[document];
   const elements = document === "elements";
   const cards = elements ? elementCards(doc.current) : (doc.current?.cards ?? []);
-  const needsWriting = elements ? elementsNeedRefresh(draft) : cards.length === 0;
+  const needsWriting = doc.current == null;
   const writings = Object.keys(draft.tasks).filter((k) => k === document || k.startsWith(`${document}:`));
   const locked = form.busy || writings.length > 0;
   const report = doc.current?.report;
@@ -84,9 +85,6 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
         </div>
 
         <Progress form={form} taskKey={document} writing={spec.text.writing} />
-        {elements && needsWriting && doc.current && !locked ? (
-          <p className="cn-carte-alerte">La séquence ou les documents de départ ont changé. Vérifie à quels morceaux les cartes sont associées.</p>
-        ) : null}
         {unregistered ? (
           <div className="cn-pitch-pied">
             <button type="button" className="btn btn-gold" disabled={locked} onClick={() => void form.validate(document)}>Faire les images manquantes</button>
@@ -153,6 +151,7 @@ function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { 
           <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => change({ type: "cardRemove", document, id: card.id })}>Retirer</button>
         </span>
       </header>
+      <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === key)} />
       <CardImage form={form} itemKey={key} title={title} view={image} />
       {findings.length ? (
         <ul className="cn-carte-alerte">

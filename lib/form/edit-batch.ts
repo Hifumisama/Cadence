@@ -27,6 +27,8 @@ function editScope(op: DraftOp): EditScope | null {
     case "cardFirst":
     case "cardRevert":
     case "cardsRevert":
+    case "keepImpact":
+    case "impactRevert":
       return op.document;
     case "extrasPieces":
       return "elements";
@@ -48,11 +50,12 @@ function scopeSource(draft: FormDraft, scope: EditScope): string {
   const content = typeof value === "object" && "revision" in value
     ? [value.current, value.previous, isValidated(value)]
     : value;
-  return fingerprint(JSON.stringify(content, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
+  return fingerprint(JSON.stringify(content, (key, v: unknown) => {
+    if (key === "impact") return undefined;
+    return v && typeof v === "object" && !Array.isArray(v)
       ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
-      : v,
-  ));
+      : v;
+  }));
 }
 
 function scopes(ops: DraftOp[]): EditScope[] {

@@ -5,7 +5,6 @@ import { cardFindings } from "./cast-checks";
 import { elementsValidated, type FormDraft } from "./draft";
 import { elementCards, elementPlacements } from "./elements";
 import { matchingSets, placedPieces, readSetCards } from "./sequence";
-import { sequenceCast } from "./sequence-cast";
 import { sequenceFindings } from "./sequence-checks";
 import { sequenceToScreenplay } from "./sequence-plans";
 
@@ -56,12 +55,13 @@ export function reviewContext(draft: FormDraft) {
   } satisfies EntreeRelecture & Record<string, unknown>;
 }
 
-export const reviewSource = (draft: FormDraft): string => fingerprint(JSON.stringify(reviewContext(draft)));
+/** A size changes the images only (design notes, §5): the model reads it, a finished review does not go stale for it. */
+export const reviewSource = (draft: FormDraft): string => fingerprint(JSON.stringify(reviewContext(draft), (key, value: unknown) => key === "taille" ? undefined : value));
 
 export function reviewCodeFindings(draft: FormDraft): string[] {
   const value = draft.documents.sequence.current;
   const characters = characterNames(draft);
-  const findings = sequenceFindings(value, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters, cast: sequenceCast(draft) });
+  const findings = sequenceFindings(value, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters });
   const sets = readSetCards(draft.documents.sets.current);
   const cast = draft.documents.cast.current?.cards ?? [];
   return [

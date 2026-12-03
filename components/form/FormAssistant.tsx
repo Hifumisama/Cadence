@@ -14,7 +14,8 @@ import { LIBELLES_INTENTION_MUSIQUE, luminositeAmbiance } from "@/lib/projects/d
 import { reviewSource } from "@/lib/form/review";
 import { placedPieces, totalSeconds } from "@/lib/form/sequence";
 import { etatInitial, minutesSecondes, teinteAmbiance } from "@/lib/projects/design-ui";
-import { CardsStep } from "./CardsStep";
+import { CardsStep, Progress } from "./CardsStep";
+import { ImpactNotice } from "./ImpactNotice";
 import { PitchStep } from "./PitchStep";
 import { MusicStep } from "./MusicStep";
 import { ReviewStep } from "./ReviewStep";
@@ -54,6 +55,7 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
     if (Object.keys(draft.tasks).some((k) => k.split(":")[0] === key)) return "en cours";
     if (!doc.current) return "—";
     if (doc.validatedRevision != null && !stepValidated(key)) return "à revalider";
+    if (form.impacts.some((flag) => flag.document === key)) return "à revoir";
     if (key === "pitch") {
       const pitch = draft.documents.pitch.current;
       return pitch?.text.trim() ? pitch.title.trim() || "Écrit" : "—";
@@ -151,5 +153,15 @@ function StyleStep({ form, styles }: { form: FormHandle; styles: StyleVue[] }) {
     },
     [change],
   );
-  return <SceneStyle acte="Acte 02" etat={{ ...etatInitial(), style: draft.documents.style.current }} maj={update} styles={styles} />;
+  return (
+    <>
+      <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === "style")} />
+      <Progress form={form} taskKey="style" writing="Le scénariste choisit un style pour le pitch actuel…" />
+      {draft.documents.style.previous ? (
+        <button type="button" className="btn btn-ghost" disabled={form.busy || Boolean(draft.tasks.style)}
+          onClick={() => change({ type: "impactRevert", document: "style" })}>Version précédente</button>
+      ) : null}
+      <SceneStyle acte="Acte 02" etat={{ ...etatInitial(), style: draft.documents.style.current }} maj={update} styles={styles} />
+    </>
+  );
 }

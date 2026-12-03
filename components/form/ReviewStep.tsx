@@ -122,6 +122,25 @@ export function ReviewStep({ form, styles }: { form: FormHandle; styles: StyleVu
             {count ? <p>{count} plan{count > 1 ? "s" : ""} prévu{count > 1 ? "s" : ""}, {minutesSecondes(totalSeconds(sequence))} au total.</p> : null}
           </section>
 
+          {form.impacts.length ? (
+            <section aria-labelledby="clap-impact">
+              <h2 id="clap-impact">Points à revoir ({form.impacts.length})</h2>
+              <p>Tu peux clapper avec ces points ouverts.</p>
+              <ul>
+                {form.impacts.map(({ key, document, label, reasons }) => (
+                  <li key={key} className="is-stale">
+                    <b>{label}</b>
+                    <span>{reasons.join(" ")}</span>
+                    {document === "review" ? null : (
+                      <button type="button" className="cn-lien" disabled={!isReachable(draft, document)}
+                        onClick={() => change({ type: "step", step: document })}>Revoir</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {cards.length ? (
             <section>
               <h2>Les images</h2>

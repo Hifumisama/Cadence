@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { canRequestReview } from "@/lib/form/draft";
 import { reviewCodeFindings, reviewPieceLabels, reviewSource } from "@/lib/form/review";
 import { Progress } from "./CardsStep";
+import { ImpactNotice } from "./ImpactNotice";
 import type { FormHandle } from "./useFormDraft";
 
 export function ReviewPanel({ form }: { form: FormHandle }) {
@@ -21,6 +22,7 @@ export function ReviewPanel({ form }: { form: FormHandle }) {
       <h2 id="form-review-heading">Relecture de la séquence</h2>
       <p>Les signalements restent des repères. Tu peux clapper avec des points ouverts.</p>
       <div className="cn-cartes-bilan">
+        <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === "review")} />
         <b>Contrôles du formulaire</b>
         {code.length
           ? <ul>{code.map((message, index) => <li key={index}>{message}</li>)}</ul>
@@ -33,6 +35,10 @@ export function ReviewPanel({ form }: { form: FormHandle }) {
             onClick={() => void ask({ kind: "review", document: "review" })}>
             {review ? "Relancer la relecture" : "Lancer la relecture"}
           </button>
+          {draft.documents.review.previous?.model ? (
+            <button type="button" className="btn btn-ghost" disabled={form.busy || writing}
+              onClick={() => form.change({ type: "impactRevert", document: "review" })}>Version précédente</button>
+          ) : null}
         </div>
         <Progress form={form} taskKey="review" writing="Le modèle relit la séquence…" />
         {!ready && !writing ? <p>Valide les étapes précédentes pour lancer la relecture.</p> : null}

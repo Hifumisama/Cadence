@@ -30,11 +30,12 @@ import {
   type SequencePiece,
   type SequenceScene,
 } from "@/lib/form/sequence";
-import { sequenceCast } from "@/lib/form/sequence-cast";
 import { sequenceFindings } from "@/lib/form/sequence-checks";
+import { lineImpactKey, pieceImpactKey } from "@/lib/form/impact";
 import { SANS_DIALOGUE } from "@/lib/projects/design";
 import { minutesSecondes } from "@/lib/projects/design-ui";
 import { ChangeBox, Progress } from "./CardsStep";
+import { ImpactNotice } from "./ImpactNotice";
 import type { FormHandle } from "./useFormDraft";
 
 /** Not `crypto.randomUUID`: the application is also opened over plain HTTP on the local network. */
@@ -58,18 +59,18 @@ export function SequenceStep({ form }: { form: FormHandle }) {
   const castCards = draft.documents.cast.current?.cards;
   const characters = useMemo(() => (castCards ?? []).map((c) => c.fields.name?.trim() ?? "").filter(Boolean), [castCards]);
   const sets = useMemo(() => readSetCards(draft.documents.sets.current), [draft.documents.sets]);
-  const findings = useMemo(() => sequenceFindings(value, { targetSeconds: durationSeconds, language, characters, cast: sequenceCast(draft) }), [value, durationSeconds, language, characters, draft]);
+  const findings = useMemo(() => sequenceFindings(value, { targetSeconds: durationSeconds, language, characters }), [value, durationSeconds, language, characters]);
 
   const [ticked, setTicked] = useState<string[]>([]);
   const chosen = placed.filter((p) => ticked.includes(p.piece.id));
   const tick = (id: string, on: boolean) => setTicked((t) => (on ? [...t, id] : t.filter((x) => x !== id)));
 
   // Once per arrival: a writing cancelled or failed here is not started again.
-  const toWrite = useRef(placed.length === 0 && !writing);
+  const toWrite = useRef(value == null && !writing);
   useEffect(() => {
     if (!toWrite.current || !form.synced || form.busy) return;
     toWrite.current = false;
-    if (!placed.length && !writing) void ask({ kind: "sequence", document: "sequence", auto: true });
+    if (value == null && !writing) void ask({ kind: "sequence", document: "sequence", auto: true });
   });
 
   const edit: Edit = (e) => change({ type: "sequenceEdit", edit: e });
@@ -106,6 +107,7 @@ export function SequenceStep({ form }: { form: FormHandle }) {
         </div>
 
         <Progress form={form} taskKey="sequence" writing={draft.tasks.sequence?.kind === "sequence" ? "Le scénariste écrit la séquence…" : "Le scénariste retouche la séquence…"} />
+        <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === "sequence")} />
 
         {report && (report.notes.length || added.length || changed.length || report.removed.length) ? (
           <div className="cn-cartes-bilan" role="status">
@@ -145,6 +147,7 @@ export function SequenceStep({ form }: { form: FormHandle }) {
             {scene.pieces.map((piece, k) => (
               <PiecePanel
                 key={piece.id}
+                form={form}
                 piece={piece}
                 number={placed.find((p) => p.piece.id === piece.id)!.number}
                 opens={k === 0}
@@ -219,6 +222,7 @@ function ScenePanel({ scene, rank, missingSet, edit, locked, children }: { scene
 }
 
 type PieceProps = {
+  form: FormHandle;
   piece: SequencePiece;
   number: number;
   /** The first piece of its scene: always a cut. */
@@ -234,7 +238,7 @@ type PieceProps = {
   locked: boolean;
 };
 
-function PiecePanel({ piece, number, opens, next, characters, silent, warnings, ticked, onTick, edit, locked }: PieceProps) {
+function PiecePanel({ form, piece, number, opens, next, characters, silent, warnings, ticked, onTick, edit, locked }: PieceProps) {
   const patch = (p: Partial<Pick<SequencePiece, "title" | "seconds" | "link" | "start" | "directive">>) => edit({ kind: "piece", piece: piece.id, patch: p });
   const cut = opens || piece.link === "coupe";
   return (
@@ -256,6 +260,7 @@ function PiecePanel({ piece, number, opens, next, characters, silent, warnings, 
           {warnings ? <span className="cn-seq-manquant">à vérifier ({warnings})</span> : null}
           <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "pieceRemove", piece: piece.id })}>Retirer</button>
         </header>
+        <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === pieceImpactKey(piece.id))} />
 
         {cut ? (
           <label className="cn-seq-depart">
@@ -265,7 +270,7 @@ function PiecePanel({ piece, number, opens, next, characters, silent, warnings, 
         ) : null}
 
         {piece.actions.map((action, i) => (
-          <ActionRow key={action.id} action={action} first={i === 0} characters={characters} silent={silent} edit={edit} locked={locked} />
+          <ActionRow key={action.id} form={form} action={action} first={i === 0} characters={characters} silent={silent} edit={edit} locked={locked} />
         ))}
 
         <div className="cn-seq-pied">
@@ -306,7 +311,7 @@ function PiecePanel({ piece, number, opens, next, characters, silent, warnings, 
   );
 }
 
-function ActionRow({ action, first, characters, silent, edit, locked }: { action: SequenceAction; first: boolean; characters: string[]; silent: boolean; edit: Edit; locked: boolean }) {
+function ActionRow({ form, action, first, characters, silent, edit, locked }: { form: FormHandle; action: SequenceAction; first: boolean; characters: string[]; silent: boolean; edit: Edit; locked: boolean }) {
   const speakers = [...characters, VOICE_OVER_NAME];
   return (
     <div className="cn-seq-action">
@@ -317,15 +322,18 @@ function ActionRow({ action, first, characters, silent, edit, locked }: { action
         <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "actionRemove", action: action.id })} aria-label="Retirer l’action">✕</button>
       </span>
       {action.lines.map((line, index) => (
-        <div key={index} className="cn-seq-replique">
-          <select className="field" aria-label="Qui parle" value={line.name} disabled={locked} onChange={(e) => edit({ kind: "line", action: action.id, index, patch: { name: e.target.value.slice(0, LINE_NAME_MAX) } })}>
-            {speakers.includes(line.name) ? null : <option value={line.name}>{line.name || "?"} (inconnu)</option>}
-            {speakers.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <span aria-hidden="true">«</span>
-          <input className="field" aria-label="Réplique" maxLength={LINE_TEXT_MAX} value={line.text} disabled={locked} onChange={(e) => edit({ kind: "line", action: action.id, index, patch: { text: e.target.value } })} />
-          <span aria-hidden="true">»</span>
-          <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "lineRemove", action: action.id, index })} aria-label="Retirer la réplique">✕</button>
+        <div key={index}>
+          <div className="cn-seq-replique">
+            <select className="field" aria-label="Qui parle" value={line.name} disabled={locked} onChange={(e) => edit({ kind: "line", action: action.id, index, patch: { name: e.target.value.slice(0, LINE_NAME_MAX) } })}>
+              {speakers.includes(line.name) ? null : <option value={line.name}>{line.name || "?"} (inconnu)</option>}
+              {speakers.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <span aria-hidden="true">«</span>
+            <input className="field" aria-label="Réplique" maxLength={LINE_TEXT_MAX} value={line.text} disabled={locked} onChange={(e) => edit({ kind: "line", action: action.id, index, patch: { text: e.target.value } })} />
+            <span aria-hidden="true">»</span>
+            <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => edit({ kind: "lineRemove", action: action.id, index })} aria-label="Retirer la réplique">✕</button>
+          </div>
+          <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === lineImpactKey(action.id, index))} />
         </div>
       ))}
     </div>

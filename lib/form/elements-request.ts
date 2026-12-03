@@ -25,7 +25,7 @@ export function buildElementsRequest(draft: FormDraft, ask: ElementsAsk, visualS
     morceaux: placedPieces(sequence.current).map(({ number, scene, piece }) => ({
       number, scène: scene.title, décor: scene.set, titre: piece.title,
       auDépart: piece.link === "coupe" ? piece.start : "",
-      actions: piece.actions.map((action) => ({ texte: action.text, répliques: action.lines })),
+      actions: piece.actions.map((action) => ({ texte: action.text, répliques: action.lines.map(({ name, text }) => ({ name, text })) })),
       présents: piece.cast, consigne: piece.directive,
     })),
     cartesExistantes: cards.map(({ fields }, i) => ({ ...fields, kind: elementKind(fields), number: i + 1, pieces: pieceNumbers(fields) })),

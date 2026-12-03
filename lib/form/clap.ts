@@ -6,9 +6,9 @@ import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, elementsValidated, isValid
 import { cardToElementBrief, elementCards, elementPlacements } from "./elements";
 import { musicForProduction } from "./music";
 import { matchingSets, readSetCards, sequenceProblem, type SetCard } from "./sequence";
-import { sequenceCast } from "./sequence-cast";
 import { sequenceFindings } from "./sequence-checks";
 import { cardToPlaceBrief } from "./sets";
+import { openImpact } from "./impact";
 
 /** « Relecture et clap »: what is validated and missing, and the brief the validated documents make together. Pure, and used by the
  * screen; each plan's reference images are chosen in clap-references.ts, the database side is clap-db.ts. No model is called. */
@@ -52,11 +52,11 @@ export function clapWarnings(draft: FormDraft): string[] {
       return [`${label} : la scène « ${scene.title.trim() || "sans titre"} » se passe dans « ${scene.set.trim()} ». Ses plans n'auront pas d'image de décor.`];
     })
     : ["Aucun décor validé : les plans n'auront pas d'image de décor."];
-  const findings = sequenceFindings(sequence, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters: characterNames(draft), cast: sequenceCast(draft) });
+  const findings = sequenceFindings(sequence, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters: characterNames(draft) });
   const unused = elementsValidated(draft) ? elementCards(draft.documents.elements.current)
     .filter((card) => elementPlacements(sequence, card.fields).length === 0)
     .map((card) => `« ${card.fields.name} » : aucun morceau associé.`) : [];
-  return [...missing, ...findings.map((f) => f.message), ...unused];
+  return [...openImpact(draft).map(({ label, reasons }) => `À revoir · ${label} : ${reasons.join(" ")}`), ...missing, ...findings.map((f) => f.message), ...unused];
 }
 
 // --- the brief ---------------------------------------------------------------

@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { planifierReferences, RETENTION_VFX } from "../h3ir/references-write";
 import { briefFromDraft, clapProblem, clapWarnings } from "./clap";
 import { chooseReferences, pieceElementSubjects, planSubjects } from "./clap-references";
-import { applyOp, applyTask, cardSource, cardStepProblem, elementsNeedRefresh, emptyDraft, isReachable, readDraft, startTask, taskBase, validateDocument, type FormDraft } from "./draft";
+import { applyOp, applyTask, cardSource, cardStepProblem, elementsValidated, emptyDraft, isReachable, readDraft, startTask, taskBase, validateDocument, type FormDraft } from "./draft";
+import { openImpact } from "./impact";
 import { buildElementsRequest } from "./elements-request";
 import { elementCards, elementPieceIds, EXTRAS_ID, extrasCard } from "./elements";
 import { imageSource } from "./image-source";
@@ -73,8 +74,8 @@ test("refresh appends proposals and preserves previously edited items, even when
   const edited = validateDocument(applyOp(draft, {
     type: "sequenceEdit", edit: { kind: "action", action: "part-a-action", text: "Maya traverse seule la halle." },
   }), "sequence");
-  assert.equal(elementsNeedRefresh(edited), true);
-  assert.match(clapProblem(edited)!, /Objets et effets/);
+  assert.ok(openImpact(edited).some((flag) => flag.kind === "card" && flag.id === original.id));
+  assert.doesNotMatch(clapProblem(edited) ?? "", /Objets et effets/);
 
   const revised = extract(edited, { cards: [vfx], extras: [], changes: [] }, "second-run");
   const cards = elementCards(revised.documents.elements.current);
@@ -84,7 +85,7 @@ test("refresh appends proposals and preserves previously edited items, even when
   assert.equal(cards[1]!.fields.name, "Lueur");
   assert.deepEqual(elementPieceIds(cards[1]!.fields), ["part-b"]);
   assert.equal(extrasCard(revised.documents.elements.current), undefined);
-  assert.equal(elementsNeedRefresh(revised), false);
+  assert.equal(openImpact(revised).some(({ document }) => document === "elements"), false);
   assert.equal(revised.documents.elements.previous, before);
   assert.match(clapWarnings(validateDocument(revised, "elements")).join("\n"), /Lanterne.*aucun morceau/);
 });
@@ -105,7 +106,7 @@ test("six element cards plus one shared extras asset; an empty sequence inventor
   assert.equal(cardStepProblem(original, "elements"), null);
   const empty = validateDocument(original, "elements");
   assert.deepEqual(briefFromDraft(empty, style).contenu.elements, []);
-  assert.equal(elementsNeedRefresh(empty), false);
+  assert.equal(elementsValidated(empty), true);
   const six = Array.from({ length: 6 }, (_, index) => ({ ...prop, name: "Objet " + index }));
   const withExtras = extract(film(), { cards: six, extras: [1, 2], changes: [] });
   const over = extract(withExtras, { cards: [{ ...vfx, name: "Effet supplémentaire" }], extras: [1, 2], changes: [] }, "over-limit");

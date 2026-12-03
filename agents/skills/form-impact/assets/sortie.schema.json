@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    { "type": "object", "properties": { "text": { "type": ["string", "null"], "maxLength": 300 } }, "required": ["text"], "additionalProperties": false },
+    { "type": "object", "properties": { "styleId": { "type": "string" } }, "required": ["styleId"], "additionalProperties": false },
+    { "type": "object", "properties": { "fr": { "type": "string", "maxLength": 500 }, "en": { "type": "string", "maxLength": 500 } }, "required": ["fr", "en"], "additionalProperties": false },
+    { "type": "object", "properties": { "intention": { "const": "aucune" } }, "required": ["intention"], "additionalProperties": false }
+  ]
+}

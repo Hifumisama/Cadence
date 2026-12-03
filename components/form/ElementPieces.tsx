@@ -6,6 +6,7 @@ import { imageKey } from "@/lib/form/images";
 import { placedPieces, type SequenceValue } from "@/lib/form/sequence";
 import { CardImage } from "./CardImage";
 import type { FormHandle } from "./useFormDraft";
+import { ImpactNotice } from "./ImpactNotice";
 
 export function ElementPieces({ sequence, fields, empty, locked, onChange }: {
   sequence: SequenceValue | null;
@@ -47,6 +48,7 @@ export function ExtrasPanel({ form, locked, view }: { form: FormHandle; locked: 
   return (
     <section className="cn-carte" aria-label={EXTRAS_NAME}>
       <header className="cn-carte-tete"><h2>{EXTRAS_NAME}</h2></header>
+      <ImpactNotice form={form} flag={form.impacts.find((flag) => flag.key === `elements:${EXTRAS_ID}`)} />
       <ElementPieces sequence={sequence} fields={fields} empty="Aucun figurant repéré" locked={locked} onChange={(pieces) => change({ type: "extrasPieces", pieces })} />
       {used ? <>
         <p className="cn-image-etat">Une image de groupe réunit des figurants différents et sert aux morceaux cochés.</p>
