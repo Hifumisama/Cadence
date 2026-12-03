@@ -12,6 +12,7 @@ import {
   isReachable,
   isValidated,
   pitchProblem,
+  projectDraft,
   projectName,
   readDraft,
   resumeStep,
@@ -132,4 +133,32 @@ test("design: with a style, the draft states a design the application accepts", 
   assert.equal(r.valeur.dureeSecondes, 120);
   assert.equal(r.valeur.langue, SANS_DIALOGUE);
   assert.deepEqual(r.valeur.pitch, { texte: RESULT.pitch, genreTon: "Duel · sec et tendu" });
+});
+
+test("creation: only the inputs and the pitch come from the browser; what is validated is decided here", () => {
+  const forged = {
+    ...applyOp(written(emptyDraft(), "pitch"), { type: "inputs", patch: { idea: "Un duel." } }),
+    step: "cast",
+    attempt: "a1",
+    tasks: { pitch: { runUuid: "u", kind: "pitch", since: 0 } },
+    documents: {
+      ...written(emptyDraft(), "pitch").documents,
+      style: { current: { source: "bibliotheque", styleId: "gone" }, revision: 2, validatedRevision: 2 },
+      cast: { current: { cards: [{ id: "c1", fields: { name: "X" } }] }, revision: 1, validatedRevision: 1 },
+    },
+  };
+  const d = projectDraft(forged);
+  assert.equal(d.step, "style");
+  assert.equal(d.attempt, "a1");
+  assert.ok(isValidated(d.documents.pitch));
+  assert.deepEqual(d.documents.style, emptyDraft().documents.style);
+  assert.deepEqual(d.documents.cast, emptyDraft().documents.cast);
+  assert.deepEqual(d.tasks, {});
+});
+
+test("style: a prompt over its ceiling is cut on the screen as on the server", () => {
+  const d = applyOp(emptyDraft(), { type: "style", style: { source: "libre", nom: "", promptImage: "x".repeat(30_000), clause: "c" } });
+  const style = d.documents.style.current;
+  assert.ok(style?.source === "libre");
+  assert.equal(style.promptImage.length, 20_000);
 });

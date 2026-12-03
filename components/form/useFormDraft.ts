@@ -23,6 +23,9 @@ function queued(ops: DraftOp[], op: DraftOp): DraftOp[] {
   return [...ops, op];
 }
 
+/** Not `crypto.randomUUID`: the application is also opened over plain HTTP on the local network. */
+const newAttempt = (): string => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+
 const SAVE_FAILED = "L’enregistrement a échoué : tes dernières modifications ne sont pas encore sauvées.";
 
 export function useFormDraft(projectId: number | null, initial: FormDraft | null) {
@@ -42,6 +45,8 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   const saving = useRef<Promise<boolean>>(Promise.resolve(true));
   const timer = useRef<number | undefined>(undefined);
   const created = useRef(false);
+  /** A save is on its way to the server: leaving now could lose it. */
+  const sending = useRef(false);
 
   const show = useCallback((next: FormDraft) => {
     latest.current = next;
@@ -56,10 +61,18 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
       const ops = queue.current;
       if (!ops.length) return true;
       queue.current = [];
+      sending.current = true;
       const r = await saveDraft(projectId, ops).catch(() => ({ ok: false as const, erreur: SAVE_FAILED }));
+      sending.current = false;
       if (!r.ok) {
-        queue.current = [...ops, ...queue.current];
         setError(r.erreur);
+        if (!("refused" in r)) {
+          queue.current = [...ops, ...queue.current];
+          return false;
+        }
+        // Refused for good: dropped, and the screen goes back to what is saved.
+        const saved = await loadDraft(projectId).catch(() => null);
+        if (saved?.ok && !queue.current.length) show(saved.snapshot.draft);
         return false;
       }
       if (!queue.current.length) show(r.snapshot.draft);
@@ -114,7 +127,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   // Leaving with unsaved typing: send it, and let the browser ask for confirmation.
   useEffect(() => {
     const leaving = (e: BeforeUnloadEvent) => {
-      if (!queue.current.length) return;
+      if (!queue.current.length && !sending.current) return;
       void flush();
       e.preventDefault();
     };
@@ -203,6 +216,15 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
   const validate = (step: "pitch" | "style" | "cast") =>
     attempt(async () => {
       if (projectId == null) {
+        // Kept in the session before asking: after a lost answer or a reload, asking again gives the same project.
+        if (!latest.current.attempt) {
+          show({ ...latest.current, attempt: newAttempt() });
+          try {
+            window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(latest.current));
+          } catch {
+            /* storage unavailable */
+          }
+        }
         const r = await createFormProject(latest.current);
         if (!r.ok) return r.erreur;
         created.current = true;

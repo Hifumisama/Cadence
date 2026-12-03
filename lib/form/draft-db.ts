@@ -3,6 +3,7 @@ import { agentConversations, agentRuns, formulaires, projects } from "../../db/s
 import type { Db } from "../agents/appliers/common";
 import { FREE_STYLE_IMAGE_PATTERN, resoudreStyle, validerConception, type Conception } from "../projects/design";
 import { ecrireConception, lireConception, poserStyleDuProjet } from "../projects/design-db";
+import { insertFilm } from "../projects/insert-film";
 import { fichierApercuStyle } from "../styles/library";
 import { listerStyles } from "../styles/styles-db";
 import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
@@ -45,45 +46,73 @@ export async function updateForm(db: Db, projectId: number, change: (draft: Form
   throw new Error("Le brouillon change trop vite : réessaie.");
 }
 
+/** Creates the project of a draft, in one transaction: the project, its episode, its form and its empty conversation. The same attempt
+ * asked again (double click, lost answer) gives the project already made. */
+export async function createFormProject(db: Db, draft: FormDraft): Promise<number> {
+  return db.transaction(async (tx) => {
+    if (draft.attempt) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${draft.attempt}))`);
+      const [made] = await tx.select({ projectId: formulaires.projectId }).from(formulaires).where(sql`${formulaires.contenu} ->> 'attempt' = ${draft.attempt}`);
+      if (made) return made.projectId;
+    }
+    const projectId = await insertFilm(tx, projectName(draft));
+    await createForm(tx, projectId, draft);
+    return projectId;
+  });
+}
+
+/** A validation: the draft's row is held while the project, its design and its brief are written, so that they all tell the same draft.
+ * Validations of a project go one at a time, and a save made meanwhile is applied after them. All or nothing. */
+export async function transactForm(db: Db, projectId: number, work: (tx: Db, draft: FormDraft) => Promise<FormDraft>): Promise<FormSnapshot> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(formulaires).where(eq(formulaires.projectId, projectId)).for("update");
+    if (!row) throw new Error("Ce projet n'a pas de formulaire.");
+    if (row.statut !== "en_cours") throw new Error("Ce formulaire est terminé : il ne change plus.");
+    const before = readDraft(row.contenu);
+    const draft = await work(tx, before);
+    if (draft === before) return { draft, version: row.version, status: "en_cours" };
+    await tx.update(formulaires).set({ contenu: draft, version: row.version + 1, updatedAt: new Date() }).where(eq(formulaires.id, row.id));
+    return { draft, version: row.version + 1, status: "en_cours" };
+  });
+}
+
 /** Validation of the pitch step: the project takes the title; once the style has been validated, its design follows the pitch. */
 export async function validatePitch(db: Db, projectId: number): Promise<FormSnapshot> {
-  const snapshot = await updateForm(db, projectId, (draft) => {
-    const problem = pitchProblem(draft);
+  return transactForm(db, projectId, async (tx, before) => {
+    const problem = pitchProblem(before);
     if (problem) throw new Error(problem);
-    return { ...validateDocument(draft, "pitch"), step: "style" };
+    const draft: FormDraft = { ...validateDocument(before, "pitch"), step: "style" };
+    await tx.update(projects).set({ nom: projectName(draft) }).where(eq(projects.id, projectId));
+    await followPitch(tx, projectId, draft);
+    return draft;
   });
-  await db.update(projects).set({ nom: projectName(snapshot.draft) }).where(eq(projects.id, projectId));
-  // The design exists once the style has been validated: it then follows the pitch, and keeps its style (changed only by its step).
+}
+
+/** The design exists once the style has been validated: it then follows the pitch, and keeps its style (changed only by its step). */
+async function followPitch(db: Db, projectId: number, draft: FormDraft): Promise<void> {
   const design = await lireConception(db, projectId);
-  if (design) {
-    const own = design.style.source === "bibliotheque" ? [{ id: design.style.styleId }] : [];
-    await ecrireConception(db, projectId, checkedDesign({ ...designFromDraft(snapshot.draft), style: design.style }, own));
-  }
-  return snapshot;
+  if (!design) return;
+  const own = design.style.source === "bibliotheque" ? [{ id: design.style.styleId }] : [];
+  await ecrireConception(db, projectId, checkedDesign({ ...designFromDraft(draft), style: design.style }, own));
 }
 
 /** Validation of the style step: the project's design is written (P1: it requires a style), and the style set in its partial brief. */
 export async function validateStyle(db: Db, projectId: number): Promise<FormSnapshot> {
   const library = await listerStyles();
-  const form = await readForm(db, projectId);
-  if (!form) throw new Error("Ce projet n'a pas de formulaire.");
-  const problem = styleProblem(form.draft, (id) => library.some((s) => s.id === id));
-  if (problem) throw new Error(problem);
-
-  const design = checkedDesign(designFromDraft(form.draft), library);
-  const chosen = design.style;
-  if (chosen.source === "libre" && chosen.image && !FREE_STYLE_IMAGE_PATTERN.test(chosen.image)) throw new Error("Image de style invalide : dépose-la à nouveau.");
-  const resolved = resoudreStyle(design, library);
-  if (!resolved.ok) throw new Error(resolved.erreur);
-  // For a library style, the image is its showcase (if generated), relative to the `styles/` folder.
-  const image = chosen.source === "libre" ? chosen.image : fichierApercuStyle(chosen.styleId);
-  const set = await poserStyleDuProjet(db, projectId, { ...resolved.style, ...(image ? { image } : {}) });
-  if (!set.ok) throw new Error(set.erreur);
-  await ecrireConception(db, projectId, design);
-
-  return updateForm(db, projectId, (draft) => {
-    if (draft.documents.style.revision !== form.draft.documents.style.revision) throw new Error("Le style a changé entre-temps : valide à nouveau.");
-    return { ...validateDocument(draft, "style"), step: "cast" };
+  return transactForm(db, projectId, async (tx, before) => {
+    const problem = styleProblem(before, (id) => library.some((s) => s.id === id));
+    if (problem) throw new Error(problem);
+    const design = checkedDesign(designFromDraft(before), library);
+    const chosen = design.style;
+    if (chosen.source === "libre" && chosen.image && !FREE_STYLE_IMAGE_PATTERN.test(chosen.image)) throw new Error("Image de style invalide : dépose-la à nouveau.");
+    const resolved = resoudreStyle(design, library);
+    if (!resolved.ok) throw new Error(resolved.erreur);
+    // For a library style, the image is its showcase (if generated), relative to the `styles/` folder.
+    const image = chosen.source === "libre" ? chosen.image : fichierApercuStyle(chosen.styleId);
+    const set = await poserStyleDuProjet(tx, projectId, { ...resolved.style, ...(image ? { image } : {}) });
+    if (!set.ok) throw new Error(set.erreur);
+    await ecrireConception(tx, projectId, design);
+    return { ...validateDocument(before, "style"), step: "cast" };
   });
 }
 

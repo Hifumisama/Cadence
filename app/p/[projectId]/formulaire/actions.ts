@@ -4,9 +4,8 @@ import { randomInt } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { creerProjetSansRedirection } from "@/app/projects/actions";
 import { db } from "@/db";
-import { agentRuns, projects } from "@/db/schema";
+import { agentRuns } from "@/db/schema";
 import { creerRun, etatTache } from "@/lib/agents/runs";
 import {
   CARD_DOCUMENTS,
@@ -22,15 +21,14 @@ import {
   isValidated,
   isWriting,
   pitchProblem,
-  projectName,
+  projectDraft,
   readDraft,
   startTask,
   taskBase,
-  validateDocument,
   type FormDraft,
   type PendingTask,
 } from "@/lib/form/draft";
-import { createForm, readForm, settleTasks, updateForm, validateCards, validatePitch, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
+import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validatePitch, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
 import { SKILL_FORM_CAST, buildCastRequest } from "@/lib/form/cast-request";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
 import { SKILL_FORM_PITCH, SKILL_PITCH_IDEA, buildPitchRequest, type PitchRequest } from "@/lib/form/pitch-request";
@@ -66,7 +64,8 @@ const opSchema = z.discriminatedUnion("type", [
     style: z
       .discriminatedUnion("source", [
         z.object({ source: z.literal("bibliotheque"), styleId: z.string().max(120) }),
-        z.object({ source: z.literal("libre"), nom: z.string().max(120), promptImage: z.string().max(20_000), clause: z.string().max(20_000), image: z.string().max(120).optional() }),
+        // The prompts are cut to their ceiling by the reducer: a long paste never blocks the saves.
+        z.object({ source: z.literal("libre"), nom: z.string().max(120), promptImage: z.string().max(1_000_000), clause: z.string().max(1_000_000), image: z.string().max(120).optional() }),
       ])
       .nullable(),
   }),
@@ -77,9 +76,10 @@ const opSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cardsRevert"), document: z.enum(CARD_DOCUMENTS) }),
 ]);
 
-export async function saveDraft(projectId: number, ops: unknown[]): Promise<Saved> {
+/** `refused`: these changes will never be accepted; the screen drops them instead of sending them again. */
+export async function saveDraft(projectId: number, ops: unknown[]): Promise<Saved | (Failure & { refused: true })> {
   const v = verifier(z.object({ projectId: idSchema, ops: z.array(opSchema).max(200) }), { projectId, ops });
-  if (!v.ok) return v;
+  if (!v.ok) return { ...v, refused: true };
   try {
     // A task only leaves a saved draft once its run is over: the server checks it, whatever the screen asks.
     const edits = v.data.ops.filter((op) => op.type !== "dropTask");
@@ -203,26 +203,27 @@ export async function readWriting(runUuid: string): Promise<{ ok: true; followUp
   return { ok: true, followUp: { statut: run.statut === "annulee" ? "annulee" : "echoue", erreur: run.erreur ?? "" } };
 }
 
+/** Only a writing of the form: another run of the application is never cancelled from here. */
 export async function cancelWriting(runUuid: string): Promise<void> {
   const v = verifier(uuidSchema, runUuid);
-  if (v.ok) await demanderAnnulation(`llm:${v.data}`);
+  if (!v.ok) return;
+  const [run] = await db.select({ but: agentRuns.but }).from(agentRuns).where(eq(agentRuns.uuid, v.data));
+  if (run?.but === "formulaire") await demanderAnnulation(`llm:${v.data}`);
 }
 
-/** First validation of the pitch: the project is created (with its episode), then the form's draft and the empty project
- * conversation. All or nothing: on failure the project is deleted (the other tables follow by cascade). */
+/** First validation of the pitch: the project is created with its form (lib/form/draft-db.ts). Only the pitch and its inputs are taken
+ * from the browser. */
 export async function createFormProject(raw: unknown): Promise<{ ok: true; projectId: number } | Failure> {
-  const draft = readDraft(raw);
-  const problem = pitchProblem(draft);
+  const read = readDraft(raw);
+  const problem = pitchProblem(read);
   if (problem) return { ok: false, erreur: problem };
-  const { projectId } = await creerProjetSansRedirection({ nom: projectName(draft) });
   try {
-    await db.transaction((tx) => createForm(tx, projectId, { ...validateDocument(draft, "pitch"), step: "style", tasks: {} }));
+    const projectId = await insertFormProject(db, projectDraft(raw));
+    revalidatePath("/", "layout");
+    return { ok: true, projectId };
   } catch (e) {
-    await db.delete(projects).where(eq(projects.id, projectId));
     return failure(e);
   }
-  revalidatePath("/", "layout");
-  return { ok: true, projectId };
 }
 
 export async function validateStep(projectId: number, step: "pitch" | "style" | "cast"): Promise<Saved> {

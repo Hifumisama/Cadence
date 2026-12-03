@@ -37,6 +37,8 @@ export const TONE_MAX = 80;
 export const GENRE_MAX = 60;
 export const IDEA_MAX = 600;
 export const CHANGE_MAX = 600;
+const STYLE_PROMPT_MAX = 20_000;
+const ATTEMPT_MAX = 40;
 export const UNTITLED = "Sans titre";
 const GENRE_TONE_MAX = 120; // the ceiling of `conception.pitch.genreTon`
 
@@ -130,6 +132,8 @@ export type FormDraft = {
   tasks: Record<string, PendingTask>;
   /** The last writings whose result was not taken, the draft having changed meanwhile: the screen says so. */
   discarded: string[];
+  /** Identifier of the project's creation, chosen by the screen: asking twice makes one project. */
+  attempt?: string;
 };
 
 const emptyDocument = <T>(): Versioned<T> => ({ current: null, previous: null, revision: 0, validatedRevision: null, sources: {} });
@@ -187,7 +191,7 @@ function readStyleValue(v: unknown): StyleChoisi | null {
   if (o.source === "bibliotheque" && typeof o.styleId === "string") return { source: "bibliotheque", styleId: str(o.styleId, 120) };
   if (o.source !== "libre") return null;
   const image = str(o.image, 120);
-  return { source: "libre", nom: str(o.nom, 120), promptImage: str(o.promptImage, 20_000), clause: str(o.clause, 20_000), ...(image ? { image } : {}) };
+  return { source: "libre", nom: str(o.nom, 120), promptImage: str(o.promptImage, STYLE_PROMPT_MAX), clause: str(o.clause, STYLE_PROMPT_MAX), ...(image ? { image } : {}) };
 }
 
 const readLoose = (v: unknown): LooseValue | null => (isObj(v) ? obj(v) : null);
@@ -248,7 +252,23 @@ export function readDraft(raw: unknown): FormDraft {
     },
     tasks: readTasks(o.tasks),
     discarded: (Array.isArray(o.discarded) ? o.discarded : []).filter((x): x is string => typeof x === "string").slice(-DISCARDED_KEPT),
+    ...(typeof o.attempt === "string" && o.attempt ? { attempt: o.attempt.slice(0, ATTEMPT_MAX) } : {}),
   };
+}
+
+/** The draft a new project starts with, from what the browser held before it existed: the inputs and the pitch, nothing else. What is
+ * validated is decided by the server, and the later documents start empty. */
+export function projectDraft(raw: unknown): FormDraft {
+  const read = readDraft(raw);
+  const { current, previous, revision } = read.documents.pitch;
+  const start = emptyDraft();
+  const kept: FormDraft = {
+    ...start,
+    inputs: read.inputs,
+    documents: { ...start.documents, pitch: { ...start.documents.pitch, current, previous, revision } },
+    ...(read.attempt ? { attempt: read.attempt } : {}),
+  };
+  return { ...validateDocument(kept, "pitch"), step: "style" };
 }
 
 // --- documents ---------------------------------------------------------------
@@ -324,9 +344,11 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
     }
     case "style": {
       const doc = draft.documents.style;
-      if (sameStyle(doc.current, op.style)) return draft;
-      const previous = doc.current && styleIdentity(doc.current) !== styleIdentity(op.style) ? doc.current : doc.previous;
-      return withDocument(draft, "style", { ...doc, current: op.style, previous, revision: doc.revision + 1 });
+      // Cut to the ceilings here, so that the screen shows what is saved.
+      const style = op.style ? readStyleValue(op.style) : null;
+      if (sameStyle(doc.current, style)) return draft;
+      const previous = doc.current && styleIdentity(doc.current) !== styleIdentity(style) ? doc.current : doc.previous;
+      return withDocument(draft, "style", { ...doc, current: style, previous, revision: doc.revision + 1 });
     }
     case "step":
       return isReachable(draft, op.step) ? { ...draft, step: op.step } : draft;

@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { MEDIA_ROOT, TAILLE_MAX_UPLOAD_ASSET, cheminPosterMedia, type PosterCible } from "@/lib/media";
+import { insertFilm } from "@/lib/projects/insert-film";
 import { inventaireProjet, supprimerProjetComplet } from "@/lib/projects/project-deletion";
 import { z } from "zod";
 import { exiger, idSchema, texteSchema } from "@/lib/validation/args";
@@ -17,12 +18,10 @@ const nomSchema = z.string().trim().min(1).max(255);
 /** Creates the project (a film) and its single episode WITHOUT redirecting: « Créer avec l'agent » then opens the agent popup on the empty project. */
 export async function creerProjetSansRedirection(valeurs: { nom: string }): Promise<{ projectId: number }> {
   exiger(z.object({ nom: nomSchema }), valeurs);
-  const [projet] = await db.insert(projects).values({ nom: valeurs.nom }).returning();
-  if (!projet) throw new Error("Échec de création du projet.");
-  await db.insert(episodes).values({ projectId: projet.id, numero: 1, titre: "" });
+  const projectId = await db.transaction((tx) => insertFilm(tx, valeurs.nom));
 
   revalidatePath("/", "layout");
-  return { projectId: projet.id };
+  return { projectId };
 }
 
 async function enregistrerPoster(cible: PosterCible, id: number, fichier: File): Promise<string> {
