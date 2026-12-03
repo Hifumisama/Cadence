@@ -1,42 +1,15 @@
 import { domaineAliberer, type DomaineGpu } from "../lib/renders/gpu";
 
-/** Freeing VRAM on a domain change (see lib/renders/gpu.ts): before an
- * LLM task we ask ComfyUI to unload its models; before a
- * ComfyUI task, llama-swap to unload its own.
- *
- * "Au mieux" (best effort): a failure is logged, NEVER prevents the task and never blocks
- * the worker (bounded delay). The "dernier domaine utilisé" state lives in memory
- * of the worker (worker/index.ts): at startup it is unknown, so the first
- * domain change unloads the other side out of caution. */
-
 export type Liberateurs = {
-  /** POST /free on ComfyUI. */
-  comfyui: () => Promise<boolean>;
-  /** GET /unload on llama-swap. */
-  llm: () => Promise<{ ok: boolean; detail: string }>;
+  comfyui: (signal: AbortSignal) => Promise<boolean>;
+  llm: (signal: AbortSignal) => Promise<{ ok: boolean; detail: string }>;
 };
 
 const DELAI_MAX_MS = 40_000;
 
-function avecDelai<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`délai de ${Math.round(ms / 1000)} s dépassé`)), ms);
-    t.unref?.();
-    p.then(
-      (v) => {
-        clearTimeout(t);
-        resolve(v);
-      },
-      (e) => {
-        clearTimeout(t);
-        reject(e);
-      },
-    );
-  });
-}
+export class GpuReleaseError extends Error {}
 
-/** Frees the other domain if needed; returns the unloaded domain (or null).
- * Never throws. */
+/** Keep release failures distinct from accepted requests and from a turn that needs no release. */
 export async function libererAvant(
   dernier: DomaineGpu | null,
   prochain: DomaineGpu,
@@ -47,17 +20,29 @@ export async function libererAvant(
   const aLiberer = domaineAliberer(dernier, prochain);
   if (!aLiberer) return null;
   const qui = aLiberer === "comfyui" ? "ComfyUI" : "llama-swap";
-  const contexte = dernier == null ? "démarrage, domaine précédent inconnu" : `${dernier} → ${prochain}`;
+  const contexte = dernier == null ? "domaine précédent inconnu" : `${dernier} → ${prochain}`;
+  const controller = new AbortController();
+  const message = `délai de ${delaiMs} ms dépassé`;
+  let timeout: ReturnType<typeof setTimeout>;
+  const elapsed = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => {
+      reject(new Error(message));
+      controller.abort();
+    }, delaiMs);
+  });
   try {
-    if (aLiberer === "comfyui") {
-      const ok = await avecDelai(lib.comfyui(), delaiMs);
-      journal(`[worker] GPU (${contexte}) : mémoire ${qui} ${ok ? "libérée" : "NON libérée (refusée), on continue"}`);
-    } else {
-      const r = await avecDelai(lib.llm(), delaiMs);
-      journal(`[worker] GPU (${contexte}) : modèles ${qui} ${r.ok ? "déchargés" : "NON déchargés"} (${r.detail})${r.ok ? "" : ", on continue"}`);
-    }
+    const release = aLiberer === "comfyui"
+      ? lib.comfyui(controller.signal).then((ok) => ({ ok, detail: "requête acceptée par ComfyUI" }))
+      : lib.llm(controller.signal);
+    const result = await Promise.race([release, elapsed]);
+    if (!result.ok) throw new Error(`déchargement refusé ou non confirmé (${result.detail})`);
+    journal(`[worker] GPU (${contexte}) : ${result.detail} (${qui})`);
+    return aLiberer;
   } catch (e) {
-    journal(`[worker] GPU (${contexte}) : libération ${qui} impossible (${(e as Error).message}), on continue`);
+    const reason = `[worker] GPU (${contexte}) : libération ${qui} impossible (${(e as Error).message})`;
+    journal(reason);
+    throw new GpuReleaseError(reason);
+  } finally {
+    clearTimeout(timeout!);
   }
-  return aLiberer;
 }

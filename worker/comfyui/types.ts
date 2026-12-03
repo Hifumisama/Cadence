@@ -79,10 +79,6 @@ export interface ComfyUIClient {
    * rejects. */
   retirerDeLaFile(promptId: string): Promise<boolean>;
 
-  /** POST /free {"unload_models": true, "free_memory": true}: ComfyUI unloads its
-   * models from VRAM. The worker calls it before an LLM call (same GPU, see
-   * lib/renders/gpu.ts). « Au mieux » (best effort): never rejects, `false` if the server did not
-   * accept it. No effect while ComfyUI runs a prompt (the request is handled
-   * between two prompts): the worker only does it when it is idle. */
-  libererMemoire(): Promise<boolean>;
+  /** Requests model release. ComfyUI acknowledges the request before processing it between prompts. */
+  libererMemoire(signal?: AbortSignal): Promise<boolean>;
 }

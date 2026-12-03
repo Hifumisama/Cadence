@@ -67,9 +67,10 @@ export async function listerModeles(url: string, fetchFn: Fetch = fetch): Promis
 }
 
 /** Unloads all models (`GET /unload`). Harmless when nothing is loaded. */
-export async function decharger(url: string, fetchFn: Fetch = fetch): Promise<{ ok: boolean; detail: string }> {
+export async function decharger(url: string, fetchFn: Fetch = fetch, signal?: AbortSignal): Promise<{ ok: boolean; detail: string }> {
   try {
-    const res = await fetchFn(`${url}/unload`, { signal: AbortSignal.timeout(TIMEOUT_DECHARGE_MS) });
+    const timeout = AbortSignal.timeout(TIMEOUT_DECHARGE_MS);
+    const res = await fetchFn(`${url}/unload`, { signal: signal ? AbortSignal.any([timeout, signal]) : timeout });
     const corps = (await res.text().catch(() => "")).trim().slice(0, 200);
     return { ok: res.ok, detail: `${res.status}${corps ? ` ${corps}` : ""}` };
   } catch (e) {

@@ -39,24 +39,27 @@ test("libererAvant : ComfyUI → LLM appelle /free ; LLM → ComfyUI appelle /un
   assert.equal(journal.length, 2);
 });
 
-test("libererAvant : un échec ou une exception est journalisé et ne lève jamais", async () => {
+test("libererAvant : un refus ou une exception empêche le changement de domaine", async () => {
   const journal: string[] = [];
   const refus = faux({ comfyui: async () => false });
   assert.equal(await libererAvant("llm", "llm", refus.lib, (m) => journal.push(m)), null);
-  assert.equal(await libererAvant("comfyui", "llm", refus.lib, (m) => journal.push(m)), "comfyui");
+  await assert.rejects(libererAvant("comfyui", "llm", refus.lib, (m) => journal.push(m)), /refusé/);
   const plante = faux({ llm: async () => { throw new Error("boum"); } });
   assert.equal(await libererAvant("comfyui", "comfyui", plante.lib, (m) => journal.push(m)), null);
-  assert.equal(await libererAvant("llm", "comfyui", plante.lib, (m) => journal.push(m)), "llm");
-  assert.ok(journal.some((m) => /NON libérée/.test(m)));
+  await assert.rejects(libererAvant("llm", "comfyui", plante.lib, (m) => journal.push(m)), /boum/);
+  assert.ok(journal.some((m) => /refusé/.test(m)));
   assert.ok(journal.some((m) => /impossible \(boum\)/.test(m)));
 });
 
 test("libererAvant : un serveur qui ne répond pas ne bloque pas le worker (délai borné)", async () => {
-  const lent = faux({ comfyui: () => new Promise(() => undefined) });
+  let aborted = false;
+  const lent = { ...faux().lib, comfyui: (signal: AbortSignal) => new Promise<boolean>(() => {
+    signal.addEventListener("abort", () => { aborted = true; });
+  }) };
   const journal: string[] = [];
   const debut = Date.now();
-  await libererAvant("llm", "llm", lent.lib, (m) => journal.push(m), 50);
-  assert.equal(await libererAvant("comfyui", "llm", lent.lib, (m) => journal.push(m), 50), "comfyui");
+  await assert.rejects(libererAvant("comfyui", "llm", lent, (m) => journal.push(m), 50), /délai/);
+  assert.ok(aborted);
   assert.ok(Date.now() - debut < 2000);
   assert.ok(journal.some((m) => /délai/.test(m)));
 });

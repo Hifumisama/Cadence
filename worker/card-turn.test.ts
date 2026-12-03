@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newCardState, takeCard, type CardState, type Turn } from "./card-turn";
+import { newCardState, takeCard, type Turn } from "./card-turn";
 import { VerrouGpu } from "./gpu-lock";
 
 /** A card with its lock; releases and works are written down in order. */
-function card(state: CardState = { comfyMayBeLoaded: false, formModelMayBeLoaded: false }) {
+function card(state = { ...newCardState(), mayBeLoaded: { comfyui: false, llm: false } }) {
+  let now = 0;
   const lock = new VerrouGpu();
   const steps: string[] = [];
   const release = {
@@ -12,12 +13,12 @@ function card(state: CardState = { comfyMayBeLoaded: false, formModelMayBeLoaded
     llm: async () => (steps.push("unload LLM"), { ok: true, detail: "200" }),
   };
   const run = (kind: Turn["kind"], writing: Turn["writing"], name: string, work: () => Promise<void> = async () => {}, upscale = false) =>
-    takeCard({ lock, state, kind, id: 1, writing, upscale, release, log: () => {}, record: () => {} }, async () => {
+    takeCard({ lock, state, kind, id: 1, writing, upscale, release, log: () => {}, record: () => {}, now: () => now }, async () => {
       steps.push(`${name} starts`);
       await work();
       steps.push(`${name} ends`);
     });
-  return { state, steps, run };
+  return { state, steps, run, release, advance: (ms: number) => { now += ms; } };
 }
 
 const gate = () => {
@@ -27,18 +28,20 @@ const gate = () => {
 };
 const tick = () => new Promise((r) => setImmediate(r));
 
-test("card: ordinary tasks share it, nothing is released", async () => {
+test("card: ordinary writing and images also take separate turns", async () => {
   const { steps, run } = card();
   const first = gate();
   const a = run("llm", null, "llm", () => first.wait);
-  await run("image", null, "image");
+  const b = run("image", null, "image");
+  await tick();
+  assert.deepEqual(steps, ["llm starts"]);
   first.open();
-  await a;
-  assert.deepEqual(steps, ["llm starts", "image starts", "image ends", "llm ends"]);
+  await Promise.all([a, b]);
+  assert.deepEqual(steps, ["llm starts", "llm ends", "unload LLM", "image starts", "image ends"]);
 });
 
 test("card: while the form's model writes, an image waits; then the text model is unloaded for it", async () => {
-  const { steps, run, state } = card({ comfyMayBeLoaded: true, formModelMayBeLoaded: false });
+  const { steps, run, state } = card({ ...newCardState(), mayBeLoaded: { comfyui: true, llm: false } });
   const writing = gate();
   const a = run("llm", "form", "writing", () => writing.wait);
   const b = run("image", null, "image");
@@ -47,7 +50,7 @@ test("card: while the form's model writes, an image waits; then the text model i
   writing.open();
   await Promise.all([a, b]);
   assert.deepEqual(steps, ["free ComfyUI", "writing starts", "writing ends", "unload LLM", "image starts", "image ends"]);
-  assert.deepEqual(state, { comfyMayBeLoaded: true, formModelMayBeLoaded: false });
+  assert.deepEqual(state.mayBeLoaded, { comfyui: true, llm: false });
 });
 
 test("card: two writings of the form run together; the next one after an image releases ComfyUI again", async () => {
@@ -64,13 +67,13 @@ test("card: two writings of the form run together; the next one after an image r
   assert.deepEqual(steps, ["free ComfyUI", "third starts", "third ends"]);
 });
 
-test("card: an image that was waiting for a shared turn still swaps when a form writing went first", async () => {
+test("card: an image waits for the earlier form request and swaps before starting", async () => {
   const { steps, run } = card();
   const writing = gate();
   const ordinary = gate();
   const a = run("llm", null, "ordinary", () => ordinary.wait);
   const b = run("llm", "form", "writing", () => writing.wait); // waits for the ordinary call
-  const c = run("image", null, "image"); // asked to share, queued behind the writing
+  const c = run("image", null, "image"); // queued behind the writing
   await tick();
   ordinary.open();
   await tick();
@@ -86,8 +89,61 @@ test("card: at startup what is loaded is unknown; the installer releases ComfyUI
   steps.length = 0;
   await run("llm", "creation", "installer");
   await run("image", null, "after");
-  assert.deepEqual(steps, ["free ComfyUI", "installer starts", "installer ends", "after starts", "after ends"]);
+  assert.deepEqual(steps, ["free ComfyUI", "installer starts", "installer ends", "unload LLM", "after starts", "after ends"]);
   steps.length = 0;
   await run("video", null, "upscale", async () => {}, true);
-  assert.equal(steps[0], "unload LLM");
+  assert.equal(steps[0], "upscale starts");
+  await run("llm", null, "next");
+  assert.ok(steps.includes("free ComfyUI"));
+});
+
+test("card: a compatible form request cannot overtake production waiting on the same GPU", async () => {
+  const { steps, run } = card();
+  const active = gate();
+  const first = run("llm", "form", "first", () => active.wait);
+  await tick();
+  const video = run("video", null, "video");
+  const third = run("llm", "form", "third");
+  await tick();
+  assert.deepEqual(steps, ["first starts"]);
+  active.open();
+  await Promise.all([first, video, third]);
+  assert.deepEqual(steps, ["first starts", "first ends", "unload LLM", "video starts", "video ends", "free ComfyUI", "third starts", "third ends"]);
+});
+
+test("card: failed unload blocks the other domain and can be retried after a delay", async () => {
+  const { steps, run, release, state, advance } = card();
+  await run("llm", "form", "writing");
+  let attempts = 0;
+  release.llm = async () => ({ ok: ++attempts > 1, detail: "Déchargement" });
+  await assert.rejects(run("image", null, "blocked"), /refusé/);
+  assert.equal(state.mayBeLoaded.llm, true);
+  await assert.rejects(run("image", null, "early"), /relance/);
+  assert.equal(attempts, 1);
+  advance(5_001);
+  await run("image", null, "retry");
+  assert.equal(attempts, 2);
+  assert.deepEqual(steps, ["writing starts", "writing ends", "retry starts", "retry ends"]);
+
+  release.comfyui = async () => false;
+  await assert.rejects(run("llm", "form", "blocked"), /refusé/);
+  assert.equal(state.mayBeLoaded.comfyui, true);
+});
+
+test("card: simultaneous writers wait for one required unload", async () => {
+  const { steps, run, release } = card(newCardState());
+  const pending = gate();
+  let requests = 0;
+  release.comfyui = async () => {
+    requests += 1;
+    await pending.wait;
+    return true;
+  };
+  const writes = [run("llm", "form", "first"), run("llm", "form", "second")];
+  await tick();
+  assert.deepEqual(steps, []);
+  assert.equal(requests, 1);
+  pending.open();
+  await Promise.all(writes);
+  assert.equal(steps.length, 4);
 });

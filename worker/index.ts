@@ -32,6 +32,7 @@ import {
 } from "./comfyui/mappingThreeSteps";
 import type { Suivi, SubmissionInput } from "./comfyui/types";
 import { creerRelaisJob } from "./progress";
+import { GpuReleaseError } from "./gpu";
 import { VerrouGpu } from "./gpu-lock";
 import { demarrerSondeVram, journaliserTache, noterEvenement } from "./log";
 import { prochaineGenerationEnAttente, traiterGenerationImage } from "./images";
@@ -376,7 +377,7 @@ const carte = newCardState();
 
 const urlLlm = () => configLlm().url;
 
-/** The tasks that do not fit next to the other lane (the upscale goes up to 13 GB) take the exclusive lock. */
+/** Runnable tasks from all lanes wait here for the GPU. */
 const verrou = new VerrouGpu();
 
 const journalLiberation = (message: string) => {
@@ -386,9 +387,8 @@ const journalLiberation = (message: string) => {
 
 export type Voie = "comfyui" | "llm";
 
-/** One task per call on the given lane: one loop per lane, ComfyUI and LLM work at the same time (the card's VRAM accommodates them together; only the upscale and the creation of a project take the card alone). The choice (image, then LLM, then video; FIFO; no preemption; same domain on a
- * tie) lives in scheduler.ts. An unreachable domain does not block the other: its tasks stay pending,
- * we take what can run. Returns `true` if a task was processed. */
+/** Selects one task on this lane, then takes a GPU turn. A task stays pending if its service or the required unload is unavailable.
+ * Returns `true` when a task was processed. */
 async function traiterProchaineTache(voie: Voie): Promise<boolean> {
   const avecComfyui = voie === "comfyui";
   const avecLlm = voie === "llm";
@@ -445,7 +445,7 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
 
   noterEvenement("choix", { genre: choix.genre, id: choix.id, voie, enAttente: candidates.map((c) => `${c.genre}:${c.id}`) });
   return await takeCard(
-    { lock: verrou, state: carte, kind: choix.genre, id: choix.id, writing, upscale, release: { comfyui: () => client.libererMemoire(), llm: () => decharger(urlLlm()) }, log: journalLiberation, record: noterEvenement },
+    { lock: verrou, state: carte, kind: choix.genre, id: choix.id, writing, upscale, release: { comfyui: (signal) => client.libererMemoire(signal), llm: (signal) => decharger(urlLlm(), fetch, signal) }, log: journalLiberation, record: noterEvenement },
     () =>
       journaliserTache(choix.genre, choix.id, domaine, async () =>
         choix.genre === "image"
@@ -455,6 +455,9 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
             : await traiterJob(job!),
       ),
   );
+  } catch (error) {
+    if (error instanceof GpuReleaseError) return false;
+    throw error;
   } finally {
     if (runBrut) budgetContexte.liberer(runBrut.id, parti);
   }
@@ -520,18 +523,6 @@ async function boucle() {
         } catch (err) {
           console.error("[worker] Installateur :", err);
         }
-        // The film form: a writing that failed or was cancelled leaves its draft, screen open or not.
-        try {
-          await settleForms(db);
-        } catch (err) {
-          console.error("[worker] Formulaires :", err);
-        }
-        // The film form's images (P7): prompts that arrived are applied, then the images launched, screen open or not.
-        try {
-          if (await pilotForms(db)) fait = true;
-        } catch (err) {
-          console.error("[worker] Images des formulaires :", err);
-        }
         // The requests (iterate a clip…): at most one transition per request in progress. As long as there are some, we come back quickly: each
         // step that finishes must launch the next one without waiting for the long interval (no visible gap between two steps).
         let demandesActives = 0;
@@ -543,6 +534,23 @@ async function boucle() {
           console.error("[worker] Demandes :", err);
         }
         await new Promise((r) => setTimeout(r, fait ? PAUSE_ENTRE_TACHES_MS : demandesActives > 0 ? INTERVALLE_DEMANDES_MS : INTERVALLE_MS));
+      }
+    })(),
+    // Form transactions run independently so a locked draft cannot delay production requests.
+    (async () => {
+      while (true) {
+        try {
+          await settleForms(db);
+        } catch (err) {
+          console.error("[worker] Formulaires :", err);
+        }
+        let moved = false;
+        try {
+          moved = await pilotForms(db);
+        } catch (err) {
+          console.error("[worker] Images des formulaires :", err);
+        }
+        await new Promise((resolve) => setTimeout(resolve, moved ? PAUSE_ENTRE_TACHES_MS : INTERVALLE_MS));
       }
     })(),
     // The episode exports (Montage page): ffmpeg on the processor, never the GPU. Their own loop: a long encoding delays

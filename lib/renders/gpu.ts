@@ -1,14 +1,4 @@
-/** (Revised 2026-10-16: the two domains coexist in VRAM on 16 GB, the worker has one loop per lane; the `WORKER_VOIES=serie` mode
- * was removed on 2026-10-20; what follows describes its original operation.)
- *
- * The GPU as a single resource — pure rules (no database nor network), shared
- * by the worker's scheduler, the reading of tasks (lib/tasks/tasks.ts) and the tests.
- *
- * ComfyUI (images, video) and the local LLM (llama.cpp behind llama-swap) run
- * on the SAME machine and do not fit together in VRAM: the worker therefore does
- * only one thing at a time, all kinds combined, and frees the other side when
- * it changes domain (worker/gpu.ts). See docs/FRICTIONS.md (« Ressource GPU
- * unique »). */
+/** GPU domain and scheduling rules shared by the worker and the task display. */
 
 export type GenreTache = "image" | "llm" | "video";
 

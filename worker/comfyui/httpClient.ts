@@ -160,13 +160,14 @@ export class HttpComfyUIClient implements ComfyUIClient {
     }
   }
 
-  async libererMemoire(): Promise<boolean> {
+  async libererMemoire(signal?: AbortSignal): Promise<boolean> {
+    const timeout = AbortSignal.timeout(10_000);
     try {
       const res = await fetch(`${this.baseUrl}/free`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ unload_models: true, free_memory: true }),
-        signal: AbortSignal.timeout(10_000),
+        signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       });
       return res.ok;
     } catch {
