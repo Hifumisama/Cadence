@@ -23,23 +23,26 @@ import {
   pitchProblem,
   projectDraft,
   readDraft,
+  sequenceSource,
   startTask,
   taskBase,
   type FormDraft,
   type PendingTask,
 } from "@/lib/form/draft";
-import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validatePitch, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
+import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validatePitch, validateSequence, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
 import { readImageViews, redoImage, syncRegistry, type ImageView } from "@/lib/form/images-db";
 import { SKILL_FORM_CAST, buildCastRequest } from "@/lib/form/cast-request";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
+import { SKILL_FORM_SEQUENCE, buildSequenceRequest, type SequenceRequest } from "@/lib/form/sequence-request";
 import { SKILL_FORM_PITCH, SKILL_PITCH_IDEA, buildPitchRequest, type PitchRequest } from "@/lib/form/pitch-request";
 import { PITCH_MAX_LENGTH, PITCH_MODEL, reasoningOptions } from "@/lib/pitch/pitch";
 import { GENRES } from "@/lib/projects/design";
 import { listerStyles } from "@/lib/styles/styles-db";
 import { demanderAnnulation } from "@/lib/tasks/cancellation-db";
 import { idSchema, uuidSchema, verifier } from "@/lib/validation/args";
+import { sequenceAskSchemas, sequenceOpSchemas } from "./sequence-schemas";
 
-/** Actions of the film form (pitch, style and the card steps). Each returns `{ ok: true, … } | { ok: false, erreur }`: never an exception for a
+/** Actions of the film form (pitch, style, the card steps and the sequence). Each returns `{ ok: true, … } | { ok: false, erreur }`: never an exception for a
  * business case. Before the first validation of the pitch there is no project: the draft then comes from the browser session. */
 
 type Failure = { ok: false; erreur: string };
@@ -75,6 +78,7 @@ const opSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cardEdit"), document: z.enum(CARD_DOCUMENTS), id: z.string().min(1).max(40), patch: z.record(z.string().max(40), z.string().max(2000)) }),
   z.object({ type: z.enum(["cardAdd", "cardRemove", "cardFirst", "cardRevert"]), document: z.enum(CARD_DOCUMENTS), id: z.string().min(1).max(40) }),
   z.object({ type: z.literal("cardsRevert"), document: z.enum(CARD_DOCUMENTS) }),
+  ...sequenceOpSchemas,
 ]);
 
 /** `refused`: these changes will never be accepted; the screen drops them instead of sending them again. */
@@ -108,6 +112,7 @@ const askSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("cards"), document: z.enum(CARD_DOCUMENTS), auto: z.boolean().optional() }),
   z.object({ kind: z.literal("cardsRevision"), document: z.enum(CARD_DOCUMENTS), change: changeSchema }),
   z.object({ kind: z.literal("cardRevision"), document: z.enum(CARD_DOCUMENTS), card: z.string().min(1).max(40), change: changeSchema }),
+  ...sequenceAskSchemas(changeSchema),
 ]);
 
 /** The style the user validated, if any. */
@@ -117,9 +122,10 @@ async function chosenStyle(draft: FormDraft) {
 }
 
 /** The request as the draft states it, with the style once the user has chosen one (background only for the pitch). */
-async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<PitchRequest> {
+async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<PitchRequest | SequenceRequest> {
   const style = await chosenStyle(draft);
   const name = style ? style.nom || "Style libre" : "";
+  if (ask.kind === "sequence" || ask.kind === "sequenceRevision" || ask.kind === "piecesRevision") return buildSequenceRequest(draft, ask, name ? { visualStyle: name } : {});
   if (ask.kind === "cards" || ask.kind === "cardsRevision" || ask.kind === "cardRevision") return buildCastRequest(draft, ask, name ? { visualStyle: name } : {});
   return buildPitchRequest(draft, ask, {
     ...(style ? { visualStyle: `${name}${style.clause ? ` (${style.clause})` : ""}` } : {}),
@@ -129,22 +135,25 @@ async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<PitchRequ
 
 /** Posts the writing in the worker's queue (the graphics card is shared with the renders). Without a conversation: nothing of it is read
  * as the author's words, and the screen shows its progress itself. */
-async function postWriting(d: Parameters<typeof creerRun>[0], request: Extract<PitchRequest, { ok: true }>, projectId: number | null) {
+type Writing = Extract<PitchRequest | SequenceRequest, { ok: true }>;
+
+async function postWriting(d: Parameters<typeof creerRun>[0], request: Writing, projectId: number | null) {
   const run = await creerRun(d, {
     skill: request.skill,
     entree: [{ role: "user", content: request.input }],
     but: "formulaire",
     projectId,
     conversationId: null,
-    options: { modele: PITCH_MODEL, ...reasoningOptions(request.thinking) },
+    options: { modele: PITCH_MODEL, ...reasoningOptions(request.thinking), ...("maxTokens" in request && request.maxTokens ? { maxTokens: request.maxTokens } : {}) },
   });
   return run.uuid;
 }
 
 /** The task as the draft records it, with the state it was asked from (`draft`: the one the request was built on). */
-function taskOf(runUuid: string, request: Extract<PitchRequest, { ok: true }>, draft: FormDraft, ask: FormAsk): PendingTask {
-  const source = "document" in ask ? { source: cardSource(draft, ask.document) } : {};
-  return { runUuid, kind: request.kind, since: Date.now(), base: taskBase(draft, taskKeyOf(ask), request.kind), ...source };
+function taskOf(runUuid: string, request: Writing, draft: FormDraft, ask: FormAsk): PendingTask {
+  const source = !("document" in ask) ? {} : { source: ask.document === "sequence" ? sequenceSource(draft) : cardSource(draft, ask.document) };
+  const targets = "targets" in request && request.targets ? { targets: request.targets } : {};
+  return { runUuid, kind: request.kind, since: Date.now(), base: taskBase(draft, taskKeyOf(ask), request.kind), ...source, ...targets };
 }
 
 /** A writing before the project exists: the screen keeps the task and applies its result to its own draft. */
@@ -169,6 +178,7 @@ export async function requestWriting(projectId: number, ask: unknown): Promise<S
     const asked = v.data.ask;
     const document = "document" in asked ? asked.document : "pitch";
     if (asked.kind === "cards" && asked.auto && (isWriting(form.draft, document) || form.draft.documents[asked.document].current?.cards.length)) return { ok: true, snapshot: form };
+    if (asked.kind === "sequence" && asked.auto && (isWriting(form.draft, document) || form.draft.documents.sequence.current?.scenes.length)) return { ok: true, snapshot: form };
     if (isWriting(form.draft, document)) return { ok: false, erreur: "Le scénariste écrit déjà." };
     if (!isReachable(form.draft, document)) return { ok: false, erreur: "Valide d’abord les étapes précédentes." };
     const request = await writingRequest(form.draft, asked);
@@ -197,7 +207,7 @@ export async function readWriting(runUuid: string): Promise<{ ok: true; followUp
   const v = verifier(uuidSchema, runUuid);
   if (!v.ok) return v;
   const [run] = await db.select().from(agentRuns).where(eq(agentRuns.uuid, v.data));
-  if (!run || run.but !== "formulaire" || ![SKILL_FORM_PITCH, SKILL_PITCH_IDEA, SKILL_FORM_CAST].includes(run.skill)) return { ok: false, erreur: "Cette demande n’existe plus." };
+  if (!run || run.but !== "formulaire" || ![SKILL_FORM_PITCH, SKILL_PITCH_IDEA, SKILL_FORM_CAST, SKILL_FORM_SEQUENCE].includes(run.skill)) return { ok: false, erreur: "Cette demande n’existe plus." };
   if (run.statut === "termine") return { ok: true, followUp: { statut: "termine", result: run.resultat } };
   if (run.statut === "en_attente") return { ok: true, followUp: { statut: "en_attente", rang: (await etatTache(run.id))?.positionFile ?? null } };
   if (run.statut === "en_cours") return { ok: true, followUp: { statut: "en_cours" } };
@@ -227,12 +237,13 @@ export async function createFormProject(raw: unknown): Promise<{ ok: true; proje
   }
 }
 
-export async function validateStep(projectId: number, step: "pitch" | "style" | "cast"): Promise<Saved> {
-  const v = verifier(z.object({ projectId: idSchema, step: z.enum(["pitch", "style", ...CARD_DOCUMENTS]) }), { projectId, step });
+export async function validateStep(projectId: number, step: "pitch" | "style" | "cast" | "sequence"): Promise<Saved> {
+  const v = verifier(z.object({ projectId: idSchema, step: z.enum(["pitch", "style", "sequence", ...CARD_DOCUMENTS]) }), { projectId, step });
   if (!v.ok) return v;
   try {
     const { step: asked, projectId: id } = v.data;
-    const snapshot = await (asked === "pitch" ? validatePitch(db, id) : asked === "style" ? validateStyle(db, id) : validateCards(db, id, asked, syncRegistry));
+    const validation = asked === "pitch" ? validatePitch : asked === "style" ? validateStyle : asked === "sequence" ? validateSequence : null;
+    const snapshot = await (validation ? validation(db, id) : validateCards(db, id, asked as (typeof CARD_DOCUMENTS)[number], syncRegistry));
     revalidatePath("/", "layout");
     return { ok: true, snapshot };
   } catch (e) {

@@ -26,6 +26,18 @@ import {
 } from "./cards";
 import { CAST_SPEC } from "./cast";
 import { readImageEntries, type Images } from "./images";
+import {
+  applySequence,
+  editSequence,
+  readSequence,
+  readSetCards,
+  revertSequence,
+  sequenceProblem,
+  sequenceSources,
+  type SequenceEdit,
+  type SequenceValue,
+  type SequenceVersions,
+} from "./sequence";
 
 /** The draft of a film created through the form (`formulaires.contenu`; before the project exists, the browser session holds it).
  * Pure: shape, tolerant reading, edits, versions. THE CONTRACT of the form's lots: .scratch/formulaire-test/contracts.md. */
@@ -59,7 +71,7 @@ export const STEP_LABELS: Record<DocumentKey, string> = {
 };
 
 /** The steps that work; the others are shown as coming. A lot that delivers a step adds it here. */
-export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast"];
+export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast", "sequence"];
 
 /** The documents made of cards (cards.ts). A lot adding one lists it here, with its spec. */
 export const CARD_DOCUMENTS = ["cast"] as const;
@@ -98,7 +110,7 @@ type Documents = {
   style: Versioned<StyleChoisi>;
   cast: Versioned<CardsValue>;
   sets: Versioned<LooseValue>;
-  sequence: Versioned<LooseValue>;
+  sequence: Versioned<SequenceValue>;
   elements: Versioned<LooseValue>;
   music: Versioned<LooseValue>;
   review: Versioned<LooseValue>;
@@ -117,11 +129,11 @@ type FormInputs = {
   thinking: boolean;
 };
 
-const TASK_KINDS = ["idea", "pitch", "revision", "cards", "cardsRevision", "cardRevision"] as const;
+const TASK_KINDS = ["idea", "pitch", "revision", "cards", "cardsRevision", "cardRevision", "sequence", "sequenceRevision", "piecesRevision"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 /** `base`: fingerprint of what the writing was asked from (`taskBase`); if the draft no longer matches, its result is not taken.
- * `source`: fingerprint of the sources the written cards come from. */
-export type PendingTask = { runUuid: string; kind: TaskKind; since: number; base?: string; source?: string };
+ * `source`: fingerprint of the sources the written cards come from. `targets`: the pieces of the sequence asked to be rewritten. */
+export type PendingTask = { runUuid: string; kind: TaskKind; since: number; base?: string; source?: string; targets?: string[] };
 
 export type FormDraft = {
   schema: typeof DRAFT_SCHEMA;
@@ -231,7 +243,8 @@ function readTasks(v: unknown): Record<string, PendingTask> {
     const known = (TASK_KINDS as readonly unknown[]).includes(o.kind);
     if (typeof o.runUuid !== "string" || typeof o.since !== "number" || !known) return [];
     const marks = Object.fromEntries(["base", "source"].flatMap((k) => (typeof o[k] === "string" ? [[k, o[k]]] : [])));
-    return [[key, { runUuid: o.runUuid, kind: o.kind as TaskKind, since: o.since, ...marks }]];
+    const targets = Array.isArray(o.targets) ? { targets: o.targets.filter((x): x is string => typeof x === "string") } : {};
+    return [[key, { runUuid: o.runUuid, kind: o.kind as TaskKind, since: o.since, ...marks, ...targets }]];
   });
   return Object.fromEntries(read);
 }
@@ -249,7 +262,7 @@ export function readDraft(raw: unknown): FormDraft {
       style: readDocument(d.style, readStyleValue),
       cast: readDocument(d.cast, (v) => readCards(CAST_SPEC, v)),
       sets: readDocument(d.sets, readLoose),
-      sequence: readDocument(d.sequence, readLoose),
+      sequence: readDocument(d.sequence, readSequence),
       elements: readDocument(d.elements, readLoose),
       music: readDocument(d.music, readLoose),
       review: readDocument(d.review, readLoose),
@@ -292,7 +305,17 @@ export const canRevertPitch = (draft: FormDraft): boolean => Boolean(draft.docum
 
 /** Each step opens once the ones it is written from are validated. */
 export const isReachable = (draft: FormDraft, step: DocumentKey): boolean =>
-  step === "pitch" || (AVAILABLE_STEPS.includes(step) && isValidated(draft.documents.pitch) && (step === "style" || isValidated(draft.documents.style)));
+  step === "pitch" ||
+  (AVAILABLE_STEPS.includes(step) &&
+    isValidated(draft.documents.pitch) &&
+    (step === "style" || isValidated(draft.documents.style)) &&
+    (step !== "sequence" || sequenceSubjectsValidated(draft)));
+
+/** The sequence is written from the cast, and from the sets once their step works (P8). */
+const sequenceSubjectsValidated = (draft: FormDraft): boolean => isValidated(draft.documents.cast) && (!AVAILABLE_STEPS.includes("sets") || isValidated(draft.documents.sets));
+
+/** The step that follows among those that work, if any. */
+export const nextAvailableStep = (step: DocumentKey): DocumentKey | undefined => DOCUMENT_KEYS.slice(DOCUMENT_KEYS.indexOf(step) + 1).find((k) => AVAILABLE_STEPS.includes(k));
 
 export const resumeStep = (draft: FormDraft): DocumentKey => (isReachable(draft, draft.step) ? draft.step : "pitch");
 
@@ -311,7 +334,9 @@ export type DraftOp =
   | { type: "dropTask"; key: string; runUuid: string }
   | { type: "cardEdit"; document: CardDocument; id: string; patch: Record<string, string> }
   | { type: "cardAdd" | "cardRemove" | "cardFirst" | "cardRevert"; document: CardDocument; id: string }
-  | { type: "cardsRevert"; document: CardDocument };
+  | { type: "cardsRevert"; document: CardDocument }
+  | { type: "sequenceEdit"; edit: SequenceEdit }
+  | { type: "sequenceRevert" };
 
 /** Typing opens ONE hand-made version (going back returns to the text as it was), then keeps writing in it. */
 function editPitch(doc: Versioned<PitchValue>, patch: PitchPatch): Versioned<PitchValue> {
@@ -371,6 +396,10 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
       return onCards(draft, op.document, (v) => revertCard(v, op.id));
     case "cardsRevert":
       return onCards(draft, op.document, (v) => revertCards(v));
+    case "sequenceEdit":
+      return onSequence(draft, (v) => editSequence(v, op.edit, sequenceSource(draft)));
+    case "sequenceRevert":
+      return onSequence(draft, revertSequence);
   }
 }
 
@@ -394,6 +423,22 @@ function onCards(draft: FormDraft, key: CardDocument, change: (v: CardsVersions,
   return withDocument(draft, key, { ...doc, ...after, revision: doc.revision + 1, sources: cardSources(after.current) });
 }
 
+// --- sequence ----------------------------------------------------------------
+
+/** The fingerprint of what the sequence is written from as a whole (P14): genre and style do not make it stale (design notes, §5). */
+export function sequenceSource({ inputs, documents }: FormDraft): string {
+  return fingerprint(documents.pitch.current?.text ?? "", documents.pitch.current?.tone ?? "", String(inputs.durationSeconds), inputs.language);
+}
+
+/** A change of the sequence: a new revision, and its sources mirroring the pieces'. */
+function onSequence(draft: FormDraft, change: (v: SequenceVersions) => SequenceVersions): FormDraft {
+  const doc = draft.documents.sequence;
+  const before: SequenceVersions = { current: doc.current, previous: doc.previous };
+  const after = change(before);
+  if (after === before) return draft;
+  return withDocument(draft, "sequence", { ...doc, ...after, revision: doc.revision + 1, sources: sequenceSources(after.current) });
+}
+
 // --- tasks -------------------------------------------------------------------
 
 const withoutTask = (tasks: FormDraft["tasks"], key: string) => Object.fromEntries(Object.entries(tasks).filter(([k]) => k !== key));
@@ -414,6 +459,10 @@ const writingContext = ({ inputs, documents }: FormDraft): string =>
 export function taskBase(draft: FormDraft, key: string, kind: TaskKind): string {
   if (kind === "idea") return fingerprint(draft.inputs.idea, draft.inputs.genre);
   if (key === "pitch") return fingerprint(String(draft.documents.pitch.revision), draft.inputs.idea);
+  if (key === "sequence") {
+    const cast = (draft.documents.cast.current?.cards ?? []).map((c) => ["name", "role", "size", "movement", "weapons", "powers"].map((f) => c.fields[f]));
+    return fingerprint(String(draft.documents.sequence.revision), writingContext(draft), JSON.stringify([cast, readSetCards(draft.documents.sets.current)]));
+  }
   const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key))!;
   const doc = draft.documents[document];
   const cardId = key.slice(document.length + 1);
@@ -429,6 +478,7 @@ export function applyTask(draft: FormDraft, runUuid: string, result: unknown): F
   const done = { ...draft, tasks: withoutTask(draft.tasks, key) };
   if (task.base !== undefined && task.base !== taskBase(draft, key, task.kind)) return { ...done, discarded: [...draft.discarded, runUuid].slice(-DISCARDED_KEPT) };
   if (key === "pitch") return applyPitchTask(draft, runUuid, result);
+  if (key === "sequence") return onSequence(done, (v) => applySequence(v, result, { targets: task.targets, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) }));
   const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key));
   if (!document) return done;
   const cardId = key.slice(document.length + 1) || undefined;
@@ -485,6 +535,12 @@ export function cardStepProblem(draft: FormDraft, document: CardDocument): strin
   if (isWriting(draft, document)) return "Le scénariste écrit encore.";
   if (!isReachable(draft, document)) return "Valide d'abord les étapes précédentes.";
   return cardsProblem(CARD_SPECS[document], draft.documents[document].current);
+}
+
+export function sequenceStepProblem(draft: FormDraft): string | null {
+  if (isWriting(draft, "sequence")) return "Le scénariste écrit encore.";
+  if (!isReachable(draft, "sequence")) return "Valide d'abord les étapes précédentes.";
+  return sequenceProblem(draft.documents.sequence.current);
 }
 
 export const projectName = (draft: FormDraft): string => draft.documents.pitch.current?.title.trim() || UNTITLED;

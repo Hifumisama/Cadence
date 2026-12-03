@@ -1,4 +1,6 @@
 import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerStructureScenario } from "../agents/screenplay-checks";
+import { controlSequenceOutput, readSequenceInput } from "../form/sequence-checks";
+import { SKILL_FORM_SEQUENCE } from "../form/sequence-request";
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
 import { immobiliteDansNotes } from "../agents/sheet";
@@ -29,6 +31,11 @@ export function controleurPourSkill(skill: string, entree: unknown): Controleur 
     const ctx: EntreeSkillReferencesPlan = { ...e, assetsProposesParLeLot: e.assetsProposesParLeLot ?? [] };
     const codes = [...ctx.candidats.map((c) => c.code), ...ctx.assetsProposesParLeLot.map((a) => a.code)];
     return (json) => problemesReferencesPlan(corrigerCodesReferencesPlan(json as SortieReferencesPlan, codes).sortie, ctx);
+  }
+  if (skill === SKILL_FORM_SEQUENCE) {
+    // Boundaries, durations, known names, stillness and repeats (lib/form/sequence-checks.ts); the same are shown on the screen.
+    const input = readSequenceInput(entree);
+    return input ? (json) => controlSequenceOutput(json, input) : undefined;
   }
   if (skill === "iteration-plan") {
     // The input is the one the worker sends (text, actual duration included), never the contact sheet of images.

@@ -1,5 +1,6 @@
 import { cardSources, type CardsValue } from "./cards";
-import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, type FormDraft, type Versioned } from "./draft";
+import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, sequenceSource, type FormDraft, type Versioned } from "./draft";
+import { sequenceSources, type SequenceValue } from "./sequence";
 
 /** A card renamed: the code replaces the old name, as a whole word, in the texts of the draft (design notes, §5). Nothing becomes
  * stale for it: validations and the fingerprints of what was written from those texts follow. Pure. */
@@ -7,7 +8,7 @@ import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, type FormDraft, type Version
 export type Rename = { from: string; to: string };
 
 /** Keys of a loose document that hold identifiers and choices, never prose. A lot adding one lists it here. */
-const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "liaison", "setId", "cardId"]);
+const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "liaison", "link", "setId", "cardId"]);
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -76,5 +77,20 @@ export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): For
     const current = { ...doc.current, source: follow(doc.current.source), cards: doc.current.cards.map((c) => ({ ...c, source: follow(c.source) })) };
     renamed = { ...renamed, documents: { ...renamed.documents, [document]: { ...doc, current, sources: cardSources(current) } } };
   }
-  return renamed;
+  return followSequence(draft, renamed);
+}
+
+/** The same for the sequence: what was up to date with the pitch before the rename stays so, piece by piece. */
+function followSequence(draft: FormDraft, renamed: FormDraft): FormDraft {
+  const before = sequenceSource(draft);
+  const after = sequenceSource(renamed);
+  const doc = renamed.documents.sequence;
+  if (before === after || !doc.current) return renamed;
+  const follow = (source: string) => (source === before ? after : source);
+  const current: SequenceValue = {
+    ...doc.current,
+    source: follow(doc.current.source),
+    scenes: doc.current.scenes.map((scene) => ({ ...scene, pieces: scene.pieces.map((p) => ({ ...p, source: follow(p.source) })) })),
+  };
+  return { ...renamed, documents: { ...renamed.documents, sequence: { ...doc, current, sources: sequenceSources(current) } } };
 }

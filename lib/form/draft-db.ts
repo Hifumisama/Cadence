@@ -6,7 +6,7 @@ import { ecrireConception, lireConception, poserStyleDuProjet } from "../project
 import { insertFilm } from "../projects/insert-film";
 import { fichierApercuStyle } from "../styles/library";
 import { listerStyles } from "../styles/styles-db";
-import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
+import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, sequenceStepProblem, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
 
 /** Database access for the form's drafts (`formulaires`: one per project). */
 
@@ -132,6 +132,15 @@ export async function validateCards(db: Db, projectId: number, document: CardDoc
 }
 
 type RegistrySync = (db: Db, projectId: number, draft: FormDraft, document: CardDocument) => Promise<FormDraft>;
+
+/** Validation of the sequence step: kept as validated in the draft. The plans are written at the clap. */
+export async function validateSequence(db: Db, projectId: number): Promise<FormSnapshot> {
+  return updateForm(db, projectId, (draft) => {
+    const problem = sequenceStepProblem(draft);
+    if (problem) throw new Error(problem);
+    return validateDocument(draft, "sequence");
+  });
+}
 
 /** A design as the application accepts it. `styles`: the library, or the design's own style (which may have left the library since). */
 function checkedDesign(raw: Record<string, unknown>, styles: readonly { id: string }[]): Conception {
