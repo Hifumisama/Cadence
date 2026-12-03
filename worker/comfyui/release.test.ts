@@ -58,3 +58,25 @@ test("ComfyUI release removes its waiting marker when it gives up", async () => 
   assert.equal(await confirmMemoryRelease("http://comfy.invalid", controller.signal, request, 0), false);
   assert.deepEqual(removed, { delete: ["7"] });
 });
+
+test("ComfyUI release is not confirmed while a render left by a restarted worker still draws", async () => {
+  // ComfyUI runs one prompt at a time, in order: the markers wait behind the render.
+  let rendering = 3;
+  const markers: string[] = [];
+  const request: typeof fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path === "/prompt") {
+      markers.push(JSON.parse(String(init?.body)).prompt["1"].inputs.value);
+      return Response.json({ prompt_id: String(markers.length) });
+    }
+    if (path === "/free") return Response.json({});
+    if (rendering > 0) {
+      rendering--;
+      return Response.json({});
+    }
+    const id = path.split("/").at(-1)!;
+    return Response.json({ [id]: { status: { completed: true, status_str: "success" }, outputs: { "2": { text: [markers[Number(id) - 1]] } } } });
+  };
+  assert.equal(await confirmMemoryRelease("http://comfy.invalid", AbortSignal.timeout(1000), request, 0), true);
+  assert.equal(rendering, 0);
+});
