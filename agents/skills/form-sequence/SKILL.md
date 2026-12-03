@@ -16,6 +16,7 @@ A JSON object:
 - `mode`: `creation`, `retouche_sequence` or `retouche_morceaux`.
 - `pitch`, and when given `genre`, `ton`, `styleVisuel`.
 - `dureeCibleSecondes`, `dureeMaxSecondes`, `langueDialogues` (a language, or « Sans dialogue »).
+- `morceauxAttendus`, when given: how many pieces a film of this duration takes.
 - `personnages`: name, role, size, way of moving, weapons, powers. They are the only characters.
 - `decors`: name and fixed landmarks of each set. May be empty.
 - In the rework modes: `sequenceActuelle` (same shape as your answer, each piece with its `number`), `retouche` (the change asked), and in `retouche_morceaux`, `morceauxARetoucher` (piece numbers).
@@ -23,7 +24,7 @@ A JSON object:
 ## Work in this order
 1. Write the story as a complete screenplay: scenes, then actions in order. Every beat of the pitch has its actions.
 2. Cut each scene into pieces and give each a duration.
-3. Add up the durations. The total is at least `dureeCibleSecondes` and at most `dureeMaxSecondes`. Add or merge pieces until it fits. A 60 s film is about 8 pieces, a 180 s film about 22 to 26.
+3. Count the pieces, then add up their durations. Write about `morceauxAttendus` pieces (8 for 60 s, 15 for 120 s, 23 for 180 s): far fewer cannot reach the duration. If pieces are missing, go back to step 1 and write more actions. The total is at least `dureeCibleSecondes` and at most `dureeMaxSecondes`. Never say in `changes` that the duration is reached without having added up the pieces.
 
 ## Scenes
 - A scene holds one place and one moment. A short film often needs 2 to 5 scenes.

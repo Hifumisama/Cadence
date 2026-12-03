@@ -1,7 +1,7 @@
 import { bornesDuree } from "../agents/conversion";
 import type { FormDraft, TaskKind } from "./draft";
 import { placedPieces, readSetCards, type SequenceOutput, type SequenceValue } from "./sequence";
-import type { SequenceInput, SequenceMode } from "./sequence-checks";
+import { expectedPieces, type SequenceInput, type SequenceMode } from "./sequence-checks";
 
 /** What a writing of the sequence step sends to the model (French keys, as JSON). Pure. Reasoning is for the creation only. */
 
@@ -77,6 +77,8 @@ export function buildSequenceRequest(draft: FormDraft, ask: SequenceAsk, context
       ...(context.visualStyle ? { styleVisuel: context.visualStyle } : {}),
       dureeCibleSecondes: inputs.durationSeconds,
       dureeMaxSecondes: bornesDuree(inputs.durationSeconds).haut,
+      // Counted by the code: without reasoning, the model cut too few pieces to reach the duration (real run 3).
+      ...(mode === "retouche_morceaux" ? {} : { morceauxAttendus: expectedPieces(inputs.durationSeconds) }),
       langueDialogues: inputs.language,
       ...subjects,
       ...extra,

@@ -4,6 +4,7 @@ import { SANS_DIALOGUE } from "../projects/design";
 import {
   PIECE_MAX_SECONDS,
   PIECE_MIN_SECONDS,
+  PIECES_MAX,
   applySequence,
   isVoiceOverSpeaker,
   nameKey,
@@ -31,6 +32,8 @@ export type SequenceInput = {
   styleVisuel?: string;
   dureeCibleSecondes: number;
   dureeMaxSecondes: number;
+  /** How many pieces a whole sequence of this duration takes (absent when only chosen pieces are rewritten). */
+  morceauxAttendus?: number;
   langueDialogues: string;
   personnages: { nom: string; role: string; taille: string; facon_de_bouger: string; armes: string; pouvoirs: string }[];
   decors: { nom: string; reperes: string }[];
@@ -67,6 +70,18 @@ export type Finding = { pieceId?: string; message: string };
 
 const pieceLabel = (number: number, title: string) => `Morceau ${number} « ${title.trim() || "sans titre"} »`;
 
+const PIECE_USUAL_SECONDS = 8;
+
+export const expectedPieces = (targetSeconds: number): number => Math.min(PIECES_MAX, Math.ceil(targetSeconds / PIECE_USUAL_SECONDS));
+
+/** A film too short: when pieces are missing, say how many, since lengthening the ones there cannot be enough or barely. */
+function shortAdvice(count: number, targetSeconds: number, low: number): string {
+  const missing = expectedPieces(targetSeconds) - count;
+  if (missing <= 0) return "ajoute les actions que l'histoire réclame, ou donne plus de durée aux morceaux qui portent l'enjeu.";
+  const ceiling = count * PIECE_MAX_SECONDS < low ? ` Même tous à ${PIECE_MAX_SECONDS} s, ${count} morceaux ne font que ${count * PIECE_MAX_SECONDS} s.` : "";
+  return `il manque environ ${missing} morceau(x) : écris de nouvelles actions que l'histoire réclame et découpe-les en morceaux de plus (environ ${expectedPieces(targetSeconds)} au total).${ceiling}`;
+}
+
 function durationFinding(value: SequenceValue, targetSeconds: number): string | null {
   const total = totalSeconds(value);
   const count = placedPieces(value).length;
@@ -75,7 +90,7 @@ function durationFinding(value: SequenceValue, targetSeconds: number): string | 
   const advice =
     total > haut
       ? `Trop long de ${total - haut} s au moins : fusionne les morceaux d'une même unité d'action ou retire ce qui ne sert pas l'histoire.`
-      : `Trop court de ${bas - total} s au moins : ajoute les actions que l'histoire réclame, ou donne plus de durée aux morceaux qui portent l'enjeu.`;
+      : `Trop court de ${bas - total} s au moins : ${shortAdvice(count, targetSeconds, bas)}`;
   return `Durée totale : ${total} s en ${count} morceaux, pour ${targetSeconds} s visées : le total doit tenir entre ${bas} et ${haut} s. ${advice}`;
 }
 

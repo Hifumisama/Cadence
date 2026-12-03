@@ -337,6 +337,15 @@ test("executerSkill : sortie invalide puis corrigée au renvoi (usage cumulé, e
   assert.equal(traces[0]!.renvois, 1);
 });
 
+test("executerSkill : après un renvoi réussi, la trace garde la raison du renvoi", async () => {
+  let appel = 0;
+  const s = await demarrer((_c, res) => reponseJson(res, ++appel === 1 ? '{"titre":"T","n":0}' : '{"titre":"T","n":2}'));
+  const { traces, enregistrer } = enregistreur();
+  await executerSkill("demo", "e", { racine, fournisseur: fournisseur(s.url), enregistrer, env: {} });
+  assert.equal(traces[0]!.statut, "ok");
+  assert.ok(traces[0]!.erreursValidation!.length > 0);
+});
+
 test("executerSkill : invalide deux fois → échec explicite, rien de « réparé », trace « invalide »", async () => {
   const s = await demarrer((_c, res) => reponseJson(res, '{"titre":"T","n":0}'));
   const { traces, enregistrer } = enregistreur();

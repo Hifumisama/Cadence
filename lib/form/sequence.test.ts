@@ -478,3 +478,10 @@ test("rename: the sequence takes the new name, keeps its links, stays validated 
   assert.ok(placedPieces(next).every((p) => p.piece.source === sequenceSource(renamed)));
   assert.equal(renamed.documents.sequence.sources._, sequenceSource(renamed));
 });
+
+test("sequence: a film far too short is told how many pieces are missing", () => {
+  const short = input({ dureeCibleSecondes: 120, dureeMaxSecondes: 144 });
+  const found = controlSequenceOutput(answer(), short).join("\n");
+  assert.match(found, /il manque environ 12 morceau\(x\)/);
+  assert.match(found, /Même tous à 10 s, 3 morceaux ne font que 30 s/);
+});

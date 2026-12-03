@@ -149,7 +149,7 @@ export async function executerSkill(
       if (a.ok) {
         statut = "ok";
         json = a.json;
-        erreursValidation = null;
+        // `erreursValidation` is kept: after a resend, the trace says why the first answer was sent back.
         return {
           json: a.json,
           reponse: rep,
