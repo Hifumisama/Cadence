@@ -32,7 +32,7 @@ export async function libererAvant(
   });
   try {
     const release = aLiberer === "comfyui"
-      ? lib.comfyui(controller.signal).then((ok) => ({ ok, detail: "requête acceptée par ComfyUI" }))
+      ? lib.comfyui(controller.signal).then((ok) => ({ ok, detail: ok ? "déchargement confirmé par la file ComfyUI" : "déchargement ComfyUI non confirmé" }))
       : lib.llm(controller.signal);
     const result = await Promise.race([release, elapsed]);
     if (!result.ok) throw new Error(`déchargement refusé ou non confirmé (${result.detail})`);

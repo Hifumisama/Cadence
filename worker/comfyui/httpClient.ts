@@ -7,6 +7,7 @@ import { etatDansLaFile, type EtatDansLaFile } from "../../lib/tasks/cancellatio
 
 import { cheminSortieDistant, premierFichierSortie, type FichierSortie } from "./output";
 import { ouvrirSuiviWs, type EtatHistorique } from "./wsTracking";
+import { confirmMemoryRelease } from "./release";
 
 /** Maximum delays of the calls that move data: a frozen ComfyUI must not block the worker forever. */
 const DELAI_ENVOI_MS = 120_000;
@@ -161,18 +162,8 @@ export class HttpComfyUIClient implements ComfyUIClient {
   }
 
   async libererMemoire(signal?: AbortSignal): Promise<boolean> {
-    const timeout = AbortSignal.timeout(10_000);
-    try {
-      const res = await fetch(`${this.baseUrl}/free`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unload_models: true, free_memory: true }),
-        signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-      });
-      return res.ok;
-    } catch {
-      return false;
-    }
+    const timeout = AbortSignal.timeout(35_000);
+    return confirmMemoryRelease(this.baseUrl, signal ? AbortSignal.any([timeout, signal]) : timeout);
   }
 
   async fetchOutput(cheminSortieDistant: string, cheminLocalCible: string): Promise<void> {
