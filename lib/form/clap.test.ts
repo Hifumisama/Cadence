@@ -18,7 +18,7 @@ const answer = {
   changes: [],
 };
 
-/** Pitch, style, cast, sets and sequence validated. */
+/** Pitch, style, cast, sets, sequence and an empty element list validated. */
 function ready(): FormDraft {
   const base = emptyDraft();
   const card = (id: string, name: string) => ({ id, fields: { name, role: "l'héroïne", appearance: "manteau rouge", recognisable: "un bâton", voice: "grave", size: "1 m 70" } });
@@ -34,12 +34,13 @@ function ready(): FormDraft {
       sequence: { ...base.documents.sequence, current: applySequence({ current: null, previous: null }, answer, { source: "s", idPrefix: "w" }).current },
     },
   };
-  for (const key of ["pitch", "style", "cast", "sets", "sequence"] as const) draft = validateDocument(draft, key);
+  for (const key of ["pitch", "style", "cast", "sets", "sequence", "elements"] as const) draft = validateDocument(draft, key);
   return draft;
 }
 
-test("review: it follows the sequence, and opens once the pitch and the style are validated", () => {
-  assert.equal(nextAvailableStep("sequence"), "review");
+test("review: it follows the elements, and opens once the pitch and the style are validated", () => {
+  assert.equal(nextAvailableStep("sequence"), "elements");
+  assert.equal(nextAvailableStep("elements"), "review");
   assert.equal(isReachable(emptyDraft(), "review"), false);
   assert.equal(isReachable(ready(), "review"), true);
 });
@@ -47,7 +48,7 @@ test("review: it follows the sequence, and opens once the pitch and the style ar
 test("review: what is validated and missing, and what holds the clap back", () => {
   const draft = ready();
   assert.equal(clapProblem(draft), null);
-  assert.deepEqual(reviewSteps(draft).filter((s) => s.state === "validated").map((s) => s.key), ["pitch", "style", "cast", "sets", "sequence"]);
+  assert.deepEqual(reviewSteps(draft).filter((s) => s.state === "validated").map((s) => s.key), ["pitch", "style", "cast", "sets", "sequence", "elements"]);
   assert.ok(reviewSteps(draft).some((s) => s.key === "music" && s.state === "coming"));
   const touched = applyOp(draft, { type: "cardEdit", document: "cast", id: "c1", patch: { voice: "claire" } });
   assert.equal(reviewSteps(touched).find((s) => s.key === "cast")!.state, "stale");

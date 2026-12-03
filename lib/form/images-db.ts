@@ -39,6 +39,7 @@ async function askPrompt(db: Db, projectId: number, draft: FormDraft, assetId: n
       // Drawn anew from the card: the prompt of an earlier try would bring its traits back.
       asset: { ...input.asset, methodeGeneration: "generation", promptActuel: "" },
       detailsDuBrief: item.details,
+      ...(item.assetType === "oth" ? { consigne: item.description } : {}),
       briefExtrait: { ...input.briefExtrait, ...briefExtract(draft) },
     },
     but: "formulaire",
@@ -131,10 +132,15 @@ export async function syncRegistry(db: Db, projectId: number, before: FormDraft,
   const images: Images = { ...before.images };
 
   // Entries without their card: taken over by a card of the same name (a card remade by hand), otherwise removed.
-  const orphans = Object.keys(images).filter((k) => documentOfImage(k) === document && !wanted.has(k));
+  const replaced = items.filter((item) => {
+    const entry = images[item.key];
+    const asset = entry && byId.get(entry.assetId);
+    return asset && asset.type !== item.assetType;
+  }).map((item) => item.key);
+  const orphans = Object.keys(images).filter((k) => documentOfImage(k) === document && (!wanted.has(k) || replaced.includes(k)));
   for (const item of items) {
     if (images[item.key]) continue;
-    const old = orphans.find((k) => images[k] && sameName(images[k].name, item.name));
+    const old = orphans.find((k) => images[k] && byId.get(images[k].assetId)?.type === item.assetType && sameName(images[k].name, item.name));
     if (!old) continue;
     images[item.key] = images[old]!;
     delete images[old];
@@ -196,8 +202,9 @@ export async function redoImage(db: Db, projectId: number, key: string): Promise
     const item = registryItem(draft, key);
     if (!entry || !item) throw new Error("Valide d’abord les cartes : cette image n’a pas encore sa place au registre.");
     if (!isReachable(draft, documentOfImage(key) as CardDocument)) throw new Error("Valide d’abord les étapes précédentes.");
-    const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, entry.assetId), eq(assets.projectId, projectId)));
+    const [asset] = await tx.select({ id: assets.id, type: assets.type }).from(assets).where(and(eq(assets.id, entry.assetId), eq(assets.projectId, projectId)));
     if (!asset) throw new Error("Cet asset n’existe plus : revalide les cartes.");
+    if (asset.type !== item.assetType) throw new Error("Valide le nouveau type de la carte avant de refaire son image.");
     await giveUp(tx, entry.job);
     await tx.update(assets).set({ description: item.description }).where(eq(assets.id, asset.id));
     const job = await askPrompt(tx, projectId, draft, asset.id, item);

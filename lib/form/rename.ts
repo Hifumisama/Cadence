@@ -73,7 +73,7 @@ export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): For
     const names = cards === "sets" && !renames.some((r) => r.set);
     const value = doc.current as CardsValue;
     const next = value.cards.map((card) => {
-      const fields = Object.fromEntries(Object.entries(card.fields).map(([f, v]) => [f, f === "name" && !names ? v : replace(v)]));
+      const fields = Object.fromEntries(Object.entries(card.fields).map(([f, v]) => [f, (f === "name" && !names) || f === "kind" || f === "pieces" ? v : replace(v)]));
       return Object.entries(fields).some(([f, v]) => v !== card.fields[f]) ? { ...card, fields } : card;
     });
     documents[key] = next.some((c, i) => c !== value.cards[i]) ? rewrite(doc, { ...value, cards: next }) : doc;

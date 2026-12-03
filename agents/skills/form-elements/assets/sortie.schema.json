@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Visual elements and background extras of a validated sequence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cards",
+    "extras",
+    "changes"
+  ],
+  "properties": {
+    "cards": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "kind",
+          "name",
+          "appearance",
+          "size",
+          "extent",
+          "behaviour",
+          "pieces"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "prop",
+              "vfx"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "appearance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "extent": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "behaviour": {
+            "type": "string",
+            "maxLength": 340
+          },
+          "pieces": {
+            "type": "array",
+            "maxItems": 48,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48
+            }
+          }
+        }
+      }
+    },
+    "extras": {
+      "type": "array",
+      "maxItems": 48,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 48
+      }
+    },
+    "changes": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    }
+  }
+}

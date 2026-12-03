@@ -228,7 +228,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
     });
 
   /** Validates the step on screen. The first validation of the pitch creates the project. */
-  const validate = (step: "pitch" | "style" | "cast" | "sets" | "sequence") =>
+  const validate = (step: "pitch" | "style" | "cast" | "sets" | "sequence" | "elements") =>
     attempt(async () => {
       if (projectId == null) {
         // Kept in the session before asking: after a lost answer or a reload, asking again gives the same project.

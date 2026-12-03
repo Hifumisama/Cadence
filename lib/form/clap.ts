@@ -2,7 +2,8 @@ import { sansClesAbandonnees } from "../agents/brief";
 import type { BriefContenu, StatutChamp } from "../agents/types";
 import { RYTHME_PAR_DEFAUT } from "../projects/design";
 import { cardToCharacterBrief } from "./cast";
-import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, isValidated, projectName, type DocumentKey, type FormDraft } from "./draft";
+import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, elementsValidated, isValidated, projectName, type DocumentKey, type FormDraft } from "./draft";
+import { cardToElementBrief, elementCards, elementPlacements } from "./elements";
 import { findSet, readSetCards, sequenceProblem, type SetCard } from "./sequence";
 import { sequenceFindings } from "./sequence-checks";
 import { cardToPlaceBrief } from "./sets";
@@ -17,7 +18,8 @@ export type ReviewedStep = { key: DocumentKey; label: string; state: "validated"
 export function reviewSteps(draft: FormDraft): ReviewedStep[] {
   return DOCUMENT_KEYS.filter((k) => k !== "review").map((key) => {
     const doc = draft.documents[key];
-    const state = !AVAILABLE_STEPS.includes(key) ? "coming" : isValidated(doc) ? "validated" : doc.validatedRevision != null ? "stale" : "missing";
+    const validated = key === "elements" ? elementsValidated(draft) : isValidated(doc);
+    const state = !AVAILABLE_STEPS.includes(key) ? "coming" : validated ? "validated" : doc.validatedRevision != null ? "stale" : "missing";
     return { key, label: STEP_LABELS[key], state };
   });
 }
@@ -43,13 +45,18 @@ export function clapWarnings(draft: FormDraft): string[] {
     ? sequence.scenes.filter((s) => s.pieces.length && !findSet(s.set, sets)).map((s) => `Décor manquant : la scène « ${s.title.trim() || "sans titre"} » se passe dans « ${s.set.trim()} ». Ses plans n'auront pas d'image de décor.`)
     : ["Aucun décor validé : les plans n'auront pas d'image de décor."];
   const findings = sequenceFindings(sequence, { targetSeconds: draft.inputs.durationSeconds, language: draft.inputs.language, characters: characterNames(draft) });
-  return [...missing, ...findings.map((f) => f.message)];
+  const unused = elementsValidated(draft) ? elementCards(draft.documents.elements.current)
+    .filter((card) => elementPlacements(sequence, card.fields).length === 0)
+    .map((card) => `« ${card.fields.name} » : aucun morceau associé.`) : [];
+  return [...missing, ...findings.map((f) => f.message), ...unused];
 }
 
 // --- the brief ---------------------------------------------------------------
 
-/** Objects and effects (`brief.elements`): their step is not written yet (lot 8). */
-const elementsBrief = (_draft: FormDraft): NonNullable<BriefContenu["elements"]> => [];
+/** Objects and effects kept by the author. Placement belongs to the sequence and the crowd has its own registry image. */
+export const elementsBrief = (draft: FormDraft): BriefContenu["elements"] => elementsValidated(draft)
+  ? elementCards(draft.documents.elements.current).map((card) => cardToElementBrief(card.fields))
+  : undefined;
 
 /** The brief as the union of the validated documents: a document not validated says nothing. `style`: the one the style step set in the
  * project's brief. */
@@ -72,7 +79,7 @@ export function briefFromDraft(draft: FormDraft, style: BriefContenu["style"]): 
     episodes: [{ titre: title, resume: arc }],
     personnages: isValidated(documents.cast) ? (documents.cast.current?.cards ?? []).map((c) => cardToCharacterBrief(c.fields)) : [],
     lieux: isValidated(documents.sets) ? (documents.sets.current?.cards ?? []).map((c) => cardToPlaceBrief(c.fields)) : [],
-    ...(elements.length ? { elements } : {}),
+    ...(elements ? { elements } : {}),
     inventions: (pitch?.additions ?? []).map((a) => `${a.ingredient} : ${a.added}`),
     questionsOuvertes: [],
   });

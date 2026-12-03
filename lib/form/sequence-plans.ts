@@ -39,6 +39,7 @@ export function pieceDescription(scene: SequenceScene, piece: SequencePiece, ope
 
 /** What the clap needs about a plan besides its text: where it is set and who is seen in it (its references). */
 export type PlanSubjects = {
+  pieceId: string;
   title: string;
   sceneTitle: string;
   /** The scene's place, as the sequence says it. */
@@ -71,6 +72,7 @@ export function sequenceToScreenplay(
           const title = uniqueTitle(oneLine(piece.title) || `Morceau ${number}`, planTitles);
           planTitles.push(title);
           plans.push({
+            pieceId: piece.id,
             title,
             sceneTitle,
             set,

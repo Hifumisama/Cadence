@@ -7,20 +7,26 @@ import { EnteteScene } from "@/components/design/Scenes";
 import type { ImageView } from "@/lib/form/images-db";
 import { canRevertCard, canRevertCards, type Card, type CardSpec } from "@/lib/form/cards";
 import { cardFindings } from "@/lib/form/cast-checks";
+import { elementCards, elementKind, EXTRAS_ID } from "@/lib/form/elements";
 import { imageKey } from "@/lib/form/images";
-import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, isValidated, type CardDocument } from "@/lib/form/draft";
+import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, elementsNeedRefresh, elementsValidated, isValidated, type CardDocument } from "@/lib/form/draft";
 import { CardImage, useCardImages } from "./CardImage";
+import { ElementPieces, ExtrasPanel } from "./ElementPieces";
 import type { FormHandle } from "./useFormDraft";
 
 /** The heading of each card step (French). */
 const HEADINGS: Record<CardDocument, { title: ReactNode; sub: string }> = {
   cast: {
     title: <>Tes <em>personnages</em></>,
-    sub: "Quatre au plus, le premier est le héros. Chaque carte décrit ce qui se voit au début du film : retouche-la à la main ou en le demandant. Les figurants viendront à la production.",
+    sub: "Quatre au plus, le premier est le héros. Chaque carte décrit ce qui se voit au début du film : retouche-la à la main ou en le demandant.",
   },
   sets: {
     title: <>Tes <em>décors</em></>,
     sub: "Quatre au plus. Chaque carte décrit un lieu vide, tel qu’on le voit : son image resservira à tous les plans qui s’y passent.",
+  },
+  elements: {
+    title: <>Tes <em>objets et effets</em></>,
+    sub: "Six cartes au plus pour les objets et effets visibles qui auront besoin d’une référence. Vérifie les morceaux associés à chaque carte.",
   },
 };
 
@@ -32,20 +38,23 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
   const { draft, change, ask } = form;
   const spec = CARD_SPECS[document];
   const doc = draft.documents[document];
-  const cards = doc.current?.cards ?? [];
+  const elements = document === "elements";
+  const cards = elements ? elementCards(doc.current) : (doc.current?.cards ?? []);
+  const needsWriting = elements ? elementsNeedRefresh(draft) : cards.length === 0;
   const writings = Object.keys(draft.tasks).filter((k) => k === document || k.startsWith(`${document}:`));
   const locked = form.busy || writings.length > 0;
   const report = doc.current?.report;
   const images = useCardImages(form);
   /** Validated cards that never got their place in the registry: validating again gives them their image. */
-  const unregistered = isValidated(doc) && cards.some((c) => !draft.images[imageKey(document, c.id)]);
+  const validated = elements ? elementsValidated(draft) : isValidated(doc);
+  const unregistered = validated && (doc.current?.cards ?? []).some((c) => !draft.images[imageKey(document, c.id)]);
 
   // Once per arrival: a writing cancelled or failed here is not started again.
-  const toWrite = useRef(cards.length === 0 && writings.length === 0);
+  const toWrite = useRef(needsWriting && writings.length === 0);
   useEffect(() => {
     if (!toWrite.current || !form.synced || form.busy) return;
     toWrite.current = false;
-    if (!cards.length && !writings.length) void ask({ kind: "cards", document, auto: true });
+    if (needsWriting && !writings.length) void ask({ kind: "cards", document, auto: true });
   });
 
   const names = (ids: string[]) => cards.filter((c) => ids.includes(c.id)).map((c) => c.fields.name || "Sans nom");
@@ -59,13 +68,13 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
       <EnteteScene acte={act} titre={HEADINGS[document].title} sous={HEADINGS[document].sub} />
       <div className="cn-pitch cn-cartes">
         <div className="cn-pitch-reglages">
-          <label className="cn-pitch-champ">
+          {elements ? null : <label className="cn-pitch-champ">
             <span>Réflexion pour la création</span>
             <select className="field" value={thinking ? "oui" : "non"} disabled={locked} onChange={(e) => change({ type: "inputs", patch: { thinking: e.target.value === "oui" } })}>
               <option value="oui">Avec (plus lent)</option>
               <option value="non">Sans (plus rapide)</option>
             </select>
-          </label>
+          </label>}
           <button type="button" className={cards.length ? "btn btn-ghost" : "btn btn-gold"} disabled={locked} onClick={() => void ask({ kind: "cards", document })}>
             {cards.length ? spec.text.proposeAgain : spec.text.propose}
           </button>
@@ -75,6 +84,9 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
         </div>
 
         <Progress form={form} taskKey={document} writing={spec.text.writing} />
+        {elements && needsWriting && doc.current && !locked ? (
+          <p className="cn-carte-alerte">La séquence ou les documents de départ ont changé. Vérifie à quels morceaux les cartes sont associées.</p>
+        ) : null}
         {unregistered ? (
           <div className="cn-pitch-pied">
             <button type="button" className="btn btn-gold" disabled={locked} onClick={() => void form.validate(document)}>Faire les images manquantes</button>
@@ -112,6 +124,8 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
           <span>{cards.length} sur {spec.maxCards}</span>
         </div>
 
+        {elements ? <ExtrasPanel form={form} locked={locked} view={images[imageKey("elements", EXTRAS_ID)]} /> : null}
+
         {cards.length ? (
           <ChangeBox form={form} taskKey={document} label={spec.text.changeAll} placeholder={spec.text.changeAllPlaceholder} locked={locked} onAsk={(text) => void ask({ kind: "cardsRevision", document, change: text })} />
         ) : null}
@@ -125,6 +139,7 @@ function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { 
   const key = `${document}:${card.id}`;
   const title = card.fields.name?.trim() || `${spec.text.card} ${rank + 1}`;
   const others = (form.draft.documents[document].current?.cards ?? []).filter((c) => c.id !== card.id).map((c) => c.fields);
+  const kind = elementKind(card.fields);
   const findings = document === "cast" ? cardFindings(card.fields, others, card.previous?.fields.appearance) : [];
   return (
     <section className="cn-carte" aria-label={title}>
@@ -146,6 +161,18 @@ function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { 
       ) : null}
       <div className="cn-carte-champs">
         {spec.fields.map((f) => {
+          if (document === "elements") {
+            if (f.key === "pieces" || (kind === "vfx" && f.key === "size") || (kind === "prop" && ["extent", "behaviour"].includes(f.key))) return null;
+            if (f.key === "kind") return (
+              <label key={f.key} className="cn-pitch-champ">
+                <span>{f.label}</span>
+                <select className="field" value={kind} disabled={locked} onChange={(e) => change({ type: "cardEdit", document, id: card.id, patch: { kind: e.target.value } })}>
+                  <option value="prop">Objet</option>
+                  <option value="vfx">Effet</option>
+                </select>
+              </label>
+            );
+          }
           const value = card.fields[f.key] ?? "";
           const warning = f.warning?.(value);
           const props = {
@@ -165,6 +192,10 @@ function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { 
           );
         })}
       </div>
+      {document === "elements" ? (
+        <ElementPieces sequence={form.draft.documents.sequence.current} fields={card.fields} empty="Inutilisé · aucun morceau associé" locked={locked}
+          onChange={(pieces) => change({ type: "cardEdit", document, id: card.id, patch: { pieces: JSON.stringify(pieces) } })} />
+      ) : null}
       <Progress form={form} taskKey={key} writing="Le scénariste retouche cette carte…" />
       <ChangeBox form={form} taskKey={key} label={spec.text.changeOne} placeholder={spec.text.changeOnePlaceholder} locked={locked} onAsk={(text) => void ask({ kind: "cardRevision", document, card: card.id, change: text })} />
     </section>

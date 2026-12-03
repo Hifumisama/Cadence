@@ -12,7 +12,7 @@ import { ecrireReferencesPlan } from "../h3ir/references-write";
 import { resoudreStyle } from "../projects/design";
 import { lireConception } from "../projects/design-db";
 import { listerStyles } from "../styles/styles-db";
-import { briefFromDraft, clapProblem, clapWarnings } from "./clap";
+import { briefFromDraft, clapProblem, clapWarnings, elementsBrief } from "./clap";
 import { chooseReferences, planSubjects } from "./clap-references";
 import { TITLE_MAX, isReachable, isValidated, projectName, type FormDraft } from "./draft";
 import { readForm, settleTasks, transactForm, type FormSnapshot } from "./draft-db";
@@ -25,12 +25,20 @@ import { sequenceToScreenplay } from "./sequence-plans";
 type WrittenBrief = { contenu: BriefContenu; statuts: Record<string, StatutChamp>; validated: boolean };
 
 /** Writes the project's brief as a draft, from the validated documents (P3: the title and the poster read it). A brief already
- * validated (from its page) is left as it is. */
-async function writeBrief(db: Db, projectId: number, draft: FormDraft): Promise<WrittenBrief> {
-  const read = async () => (await db.select().from(briefs).where(eq(briefs.projectId, projectId)))[0];
+ * validated from its page receives only the elements of the validated form at the clap. */
+async function writeBrief(db: Db, projectId: number, draft: FormDraft, clapping = false): Promise<WrittenBrief> {
+  const read = async () => (await db.select().from(briefs).where(eq(briefs.projectId, projectId)).for("update"))[0];
   const existing = await read();
   const before = existing?.contenu as BriefContenu | undefined;
-  if (existing?.statut === "valide") return { contenu: before!, statuts: existing.statuts as Record<string, StatutChamp>, validated: true };
+  if (existing?.statut === "valide") {
+    const statuts = existing.statuts as Record<string, StatutChamp>;
+    const elements = clapping ? elementsBrief(draft) : undefined;
+    if (!elements) return { contenu: before!, statuts, validated: true };
+    const contenu = { ...before!, elements };
+    const nextStatuts: Record<string, StatutChamp> = { ...statuts, elements: "fourni" };
+    await db.update(briefs).set({ contenu, statuts: nextStatuts, version: existing.version + 1, updatedAt: new Date() }).where(eq(briefs.id, existing.id));
+    return { contenu, statuts: nextStatuts, validated: true };
+  }
   let style = before?.style;
   if (!style?.nom) {
     const design = await lireConception(db, projectId);
@@ -87,7 +95,7 @@ async function materialise(tx: Db, projectId: number, draft: FormDraft): Promise
   const [plan] = await t.select({ id: plans.id }).from(plans).where(eq(plans.episodeId, episode.id)).limit(1);
   if (scene || plan) throw new Error("Le film a déjà des scènes ou des plans : supprime-les avant le clap, pour qu’ils ne se mêlent pas à la séquence.");
 
-  const brief = await writeBrief(t, projectId, draft);
+  const brief = await writeBrief(t, projectId, draft, true);
   // The poster reads the project's conversation sheet, which stops following the brief once it is validated: kept now.
   const [conversation] = await t.select().from(agentConversations).where(and(eq(agentConversations.projectId, projectId), eq(agentConversations.portee, "projet")));
   if (conversation && !brief.validated) await t.update(agentConversations).set({ fiche: await ficheCourante(t, conversation) }).where(eq(agentConversations.id, conversation.id));
@@ -110,7 +118,7 @@ async function materialise(tx: Db, projectId: number, draft: FormDraft): Promise
   for (const subject of subjects) {
     const line = lines.find((l) => l.titre === subject.title);
     if (!line) throw new Error(`Le plan « ${subject.title} » n’a pas été écrit.`);
-    const chosen = chooseReferences(planSubjects(subject), draft.images, registry);
+    const chosen = chooseReferences(planSubjects(subject, draft.documents.elements.current), draft.images, registry);
     chosen.missing.forEach((name) => missing.add(name));
     if (chosen.codes.length) await ecrireReferencesPlan(t, line.id, chosen.codes);
   }

@@ -35,7 +35,7 @@ test("draft: empty, one document per step, survives its own serialisation", () =
   assert.deepEqual(readDraft(JSON.parse(JSON.stringify(d))), d);
 });
 
-test("draft: unreadable values fall back to the start, loose later documents are kept", () => {
+test("draft: unreadable values fall back to the start, incomplete element cards are normalised", () => {
   assert.deepEqual(readDraft(null), emptyDraft());
   const d = readDraft({
     step: "nowhere",
@@ -47,7 +47,9 @@ test("draft: unreadable values fall back to the start, loose later documents are
   assert.equal(d.inputs.durationSeconds, 120);
   assert.equal(d.inputs.language, "Français");
   assert.equal(d.inputs.thinking, false);
-  assert.deepEqual(d.documents.elements.current, { cards: [{ id: "c1" }] });
+  assert.equal(d.documents.elements.current?.cards[0]?.id, "c1");
+  assert.equal(d.documents.elements.current?.cards[0]?.fields.name, "");
+  assert.equal(d.documents.elements.current?.cards[0]?.previous, null);
   assert.deepEqual(d.documents.elements.sources, { c1: "abc" });
   assert.ok(isValidated(d.documents.elements));
   assert.deepEqual(d.tasks, {});

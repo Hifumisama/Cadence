@@ -1,4 +1,5 @@
 import { findCard, fingerprint, type Card } from "./cards";
+import { EXTRAS_DESCRIPTION, EXTRAS_ID, elementKind } from "./elements";
 import { CARD_DOCUMENTS, type CardDocument, type FormDraft } from "./draft";
 
 /** What a card's image is drawn from. Pure, and used by the screen: nothing of the server comes with it. A lot adding a card document
@@ -13,6 +14,12 @@ export function cardImageSource(draft: FormDraft, document: CardDocument, card: 
     // Everything but the name is drawn.
     case "sets":
       return fingerprint(card.fields.appearance ?? "", card.fields.light ?? "", card.fields.landmarks ?? "", style);
+    case "elements": {
+      if (card.id === EXTRAS_ID) return fingerprint(EXTRAS_DESCRIPTION, style);
+      const kind = elementKind(card.fields);
+      const shape = kind === "vfx" ? [card.fields.extent, card.fields.behaviour] : [card.fields.size];
+      return fingerprint(kind, card.fields.appearance ?? "", ...shape.map((text) => text ?? ""), style);
+    }
   }
 }
 
