@@ -5,7 +5,7 @@
  * in case of doubt, missing assets, prompts, images), then it is compiled. `refusReferences` says why a clip is not yet compilable (this is what
  * the preparation resolves). */
 
-import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
+import { MAX_REFS_VISUELLES } from "../clips/clip-checks";
 
 /** Ceiling of reference images of an Open H3 IR brief (the same as lib/h3ir/brief.ts). */
 const MAX_IMAGES_H3IR = MAX_REFS_VISUELLES;

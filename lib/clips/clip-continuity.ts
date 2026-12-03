@@ -1,13 +1,11 @@
 import { binaires, executerProcessus, mesurerDuree, type OptionsPlanche } from "../renders/contact-sheet";
-import type { PromptSection } from "./clip-checks";
+import { MAX_REFS_VISUELLES, type PromptSection } from "./clip-checks";
 
 /** Continuity image (2026-10-14): when a clip is in « suite » link (lib/clips/clip-link.ts), the LAST image of the previous clip's render is attached
  * to the generation as `<Picture N>` = first frame of the first shot (H3 format, `keyframe completion`). It is EPHEMERAL: extracted at each
  * generation (never in the asset registry, where it would be stale as soon as a clip changes), and the sheet's prompt is not modified: the code
  * adds the lines that declare it to the SUBMITTED prompt only (`jobs.prompt_utilise` keeps that of the sheet; `jobs.raccord_job_id` keeps
  * the attempt the image comes from). Pure except `extraireDerniereImage`. */
-
-export const MAX_REFS_VISUELLES = 6;
 
 /** The clip cannot receive its continuity for lack of room: its visual refs (images + videos) are already at the ceiling. */
 export const raccordSansPlace = (nbRefsVisuelles: number): boolean => nbRefsVisuelles >= MAX_REFS_VISUELLES;

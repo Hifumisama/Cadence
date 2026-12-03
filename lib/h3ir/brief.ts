@@ -1,8 +1,7 @@
 import { normalizeName } from "../assets/asset-name";
 import { libelleAsset, slugifyCode } from "../assets/assetCode";
 import { LANGUE_AUTO } from "./engine-language";
-import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
-import { SHOT_MIN_FICHE_SECONDES } from "../clips/clip-checks";
+import { MAX_REFS_VISUELLES, SHOT_MIN_FICHE_SECONDES } from "../clips/clip-checks";
 import { estCreativite, type Creativite } from "./settings";
 
 /** A clip's Open H3 IR brief (step 1 of the integration plan, docs/PLAN_INTEGRATION_OPEN_H3_IR.md): the Cadence → `BriefIn` mapping, the

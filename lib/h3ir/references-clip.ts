@@ -1,7 +1,7 @@
 import { libelleAsset } from "../assets/assetCode";
 import { correspondances } from "../agents/similar-codes";
 import { sansConsigneAuteur, sansEtatDeFin } from "../clips/intent";
-import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
+import { MAX_REFS_VISUELLES } from "../clips/clip-checks";
 import { ROLE_PAR_TYPE, estVoixOff, separerDescription, trouverPersonnage } from "./brief";
 
 /** The choice of a clip's references (step 5 of Open H3 IR, docs/PLAN_INTEGRATION_OPEN_H3_IR.md): which registry assets a new clip sends to the

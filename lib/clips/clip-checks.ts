@@ -57,6 +57,10 @@ export function verifierCoherenceRefs(
 
   return { labelsOrphelins, refsNonCitees };
 }
+
+/** Ceiling of a clip's visual references (images + videos). */
+export const MAX_REFS_VISUELLES = 6;
+
 /** Shot floor of the SHEET CHECKS (`controlerStructure`, page header of the clip), for all sheets: that of the model and of Open H3 IR
  * (`MIN_SHOT_MS` = 1200, h3ir/shots.py:42). An Open H3 IR sheet may have a shot of 1.2 to 1.5 s without it being a fault (decision of 2026-11-02). */
 export const SHOT_MIN_FICHE_SECONDES = 1.2;

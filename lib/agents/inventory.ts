@@ -1,7 +1,7 @@
 import { construireCode, slugifyCode } from "../assets/assetCode";
 import type { ChangementBrut } from "./changes";
 import { correspondances } from "./similar-codes";
-import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
+import { MAX_REFS_VISUELLES } from "../clips/clip-checks";
 import { TYPES_MANQUANTS, suffixeDeCode } from "./conversion";
 import { cleNouvelAsset } from "./sheets";
 import type { Avertissement } from "./types";
