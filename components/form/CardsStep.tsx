@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { EnteteScene } from "@/components/design/Scenes";
 import type { ImageView } from "@/lib/form/images-db";
 import { canRevertCard, canRevertCards, type Card, type CardSpec } from "@/lib/form/cards";
+import { cardFindings } from "@/lib/form/cast-checks";
 import { imageKey } from "@/lib/form/images";
 import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, isValidated, type CardDocument } from "@/lib/form/draft";
 import { CardImage, useCardImages } from "./CardImage";
@@ -119,6 +120,8 @@ function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { 
   const { change, ask } = form;
   const key = `${document}:${card.id}`;
   const title = card.fields.name?.trim() || `${spec.text.card} ${rank + 1}`;
+  const others = (form.draft.documents[document].current?.cards ?? []).filter((c) => c.id !== card.id).map((c) => c.fields);
+  const findings = document === "cast" ? cardFindings(card.fields, others, card.previous?.fields.appearance) : [];
   return (
     <section className="cn-carte" aria-label={title}>
       <header className="cn-carte-tete">
@@ -132,6 +135,11 @@ function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { 
         </span>
       </header>
       <CardImage form={form} itemKey={key} title={title} view={image} />
+      {findings.length ? (
+        <ul className="cn-carte-alerte">
+          {findings.map((f) => <li key={f}>{f}</li>)}
+        </ul>
+      ) : null}
       <div className="cn-carte-champs">
         {spec.fields.map((f) => {
           const value = card.fields[f.key] ?? "";

@@ -25,6 +25,7 @@ import {
   type CardsVersions,
 } from "./cards";
 import { CAST_SPEC } from "./cast";
+import { keptAdditions } from "./additions";
 import { readImageEntries, type Images } from "./images";
 import {
   applySequence,
@@ -506,7 +507,8 @@ export function applyPitchTask(draft: FormDraft, runUuid: string, result: unknow
   const keepTitle = task.kind === "pitch" && before?.titleByHand === true;
   const current = readPitchValue({
     text: str(r.pitch, PITCH_MAX_LENGTH).trim(),
-    additions: r.additions,
+    // After a requested change, the former additions the pitch still says are kept even if the model dropped them.
+    additions: task.kind === "revision" && before ? keptAdditions(before.additions, Array.isArray(r.additions) ? r.additions : [], str(r.pitch, PITCH_MAX_LENGTH)) : r.additions,
     tone: keepTone ? before.tone : str(r.tone, TONE_MAX).trim(),
     title: keepTitle ? before.title : str(r.title, TITLE_MAX).trim(),
     byHand: false,

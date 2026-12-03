@@ -1,5 +1,6 @@
 import { minutesSecondes } from "../projects/design-ui";
 import { CAST_SPEC } from "./cast";
+import { cardFindings } from "./cast-checks";
 import { findCard, type Card } from "./cards";
 import type { FormDraft, TaskKind } from "./draft";
 
@@ -44,4 +45,40 @@ export function buildCastRequest(draft: FormDraft, ask: CastAsk, context: { visu
   }
   // A change must stay quick: no reasoning.
   return { ok: true, skill: SKILL_FORM_CAST, input: lines.join("\n"), thinking: false, kind: ask.kind };
+}
+
+// --- the answer's check ------------------------------------------------------
+
+/** The cards of a request, by number, read back from the message it was sent as. */
+function requestedCards(input: string): Map<number, Record<string, string>> {
+  const cards = new Map<number, Record<string, string>>();
+  let current: Record<string, string> | null = null;
+  for (const line of input.split(/\r?\n/)) {
+    const head = /^Carte (\d+)$/.exec(line);
+    if (head) {
+      current = {};
+      cards.set(Number(head[1]), current);
+      continue;
+    }
+    const field = /^- (\w+) : (.*)$/.exec(line);
+    if (current && field) current[field[1]!] = field[2]!;
+    else if (!line) current = null;
+  }
+  return cards;
+}
+
+/** The contradictions of a rewritten cast (cast-checks.ts), for the one resend to the model. `entry`: the stored input of the task. */
+export function controlCastOutput(entry: unknown): ((json: unknown) => string[]) | undefined {
+  const content = Array.isArray(entry) ? (entry[0] as { content?: unknown } | undefined)?.content : entry;
+  if (typeof content !== "string") return undefined;
+  const before = requestedCards(content);
+  return (json) => {
+    const written = ((json as { cards?: unknown })?.cards ?? []) as (Record<string, string> & { number?: number })[];
+    if (!Array.isArray(written)) return [];
+    const one = /^Mode : retouche d'une seule carte$/m.test(content);
+    // The cast as it will be: a single card among the others as they were, or the whole list returned.
+    const others = (card: Record<string, string> & { number?: number }) =>
+      one ? [...before].filter(([number]) => number !== Number(card.number)).map(([, fields]) => fields) : written.filter((c) => c !== card);
+    return written.flatMap((card) => cardFindings(card, others(card), before.get(Number(card.number))?.appearance).map((finding) => `${card.name ?? "Carte"} : ${finding}`));
+  };
 }

@@ -46,6 +46,8 @@ The words « pensée », « intérieur », « monologue » and « voix off » in
 - « retouche de toute la distribution »: apply the requested change. Return the full cast in order, every card, including the unchanged ones. You may add, remove or reorder cards. `number` is the card's number in the current cast, or 0 for a new character. Copy unchanged fields word for word. `changes` lists what you changed, one short sentence each.
 - « retouche d'une seule carte »: return one card only, the one named by « Carte à modifier », with its `number`. Change what is requested and what depends on it. Copy the other fields word for word. `changes` lists what you changed. Do not rewrite the other characters.
 
+After a rework, reread every field of each changed card: a field that cites what the change removed or replaced (a garment, an object, a hairstyle) depends on it and must be rewritten, and a comparison of size (« une tête de moins que sa mère ») must be true given the other character's size.
+
 ## French quality
 - Write directly in natural French. Do not translate English phrasing.
 - Short sentences, present tense, concrete words.

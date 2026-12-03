@@ -1,6 +1,7 @@
 import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerStructureScenario } from "../agents/screenplay-checks";
 import { controlSequenceOutput, readSequenceInput } from "../form/sequence-checks";
 import { SKILL_FORM_SEQUENCE } from "../form/sequence-request";
+import { SKILL_FORM_CAST, controlCastOutput } from "../form/cast-request";
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
 import { immobiliteDansNotes } from "../agents/sheet";
@@ -36,6 +37,10 @@ export function controleurPourSkill(skill: string, entree: unknown): Controleur 
     // Boundaries, durations, known names, stillness and repeats (lib/form/sequence-checks.ts); the same are shown on the screen.
     const input = readSequenceInput(entree);
     return input ? (json) => controlSequenceOutput(json, input) : undefined;
+  }
+  if (skill === SKILL_FORM_CAST) {
+    // A card whose fields contradict each other or another card (lib/form/cast-checks.ts); the same is said under the card.
+    return controlCastOutput(entree);
   }
   if (skill === "iteration-plan") {
     // The input is the one the worker sends (text, actual duration included), never the contact sheet of images.
