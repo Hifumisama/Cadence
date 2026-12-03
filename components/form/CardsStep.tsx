@@ -4,8 +4,11 @@ import "../design/pitch.css";
 import "./form.css";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EnteteScene } from "@/components/design/Scenes";
+import type { ImageView } from "@/lib/form/images-db";
 import { canRevertCard, canRevertCards, type Card, type CardSpec } from "@/lib/form/cards";
-import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, type CardDocument } from "@/lib/form/draft";
+import { imageKey } from "@/lib/form/images";
+import { CARD_SPECS, CHANGE_MAX, DOCUMENT_KEYS, isValidated, type CardDocument } from "@/lib/form/draft";
+import { CardImage, useCardImages } from "./CardImage";
 import type { FormHandle } from "./useFormDraft";
 
 /** The heading of each card step (French). */
@@ -19,7 +22,7 @@ const HEADINGS: Record<CardDocument, { title: ReactNode; sub: string }> = {
 /** Not `crypto.randomUUID`: the application is also opened over plain HTTP on the local network. */
 const newCardId = (): string => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
-/** A step made of cards. Arriving on it while it is empty starts the writing. */
+/** A step made of cards, each with its image. Arriving on it while it is empty starts the writing. */
 export function CardsStep({ form, document }: { form: FormHandle; document: CardDocument }) {
   const { draft, change, ask } = form;
   const spec = CARD_SPECS[document];
@@ -28,6 +31,9 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
   const writings = Object.keys(draft.tasks).filter((k) => k === document || k.startsWith(`${document}:`));
   const locked = form.busy || writings.length > 0;
   const report = doc.current?.report;
+  const images = useCardImages(form);
+  /** Validated cards that never got their place in the registry: validating again gives them their image. */
+  const unregistered = isValidated(doc) && cards.some((c) => !draft.images[imageKey(document, c.id)]);
 
   // Once per arrival: a writing cancelled or failed here is not started again.
   const toWrite = useRef(cards.length === 0 && writings.length === 0);
@@ -64,6 +70,11 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
         </div>
 
         <Progress form={form} taskKey={document} writing={spec.text.writing} />
+        {unregistered ? (
+          <div className="cn-pitch-pied">
+            <button type="button" className="btn btn-gold" disabled={locked} onClick={() => void form.validate(document)}>Faire les images manquantes</button>
+          </div>
+        ) : null}
 
         {report && (added.length || changed.length || report.removed.length || report.notes.length) ? (
           <div className="cn-cartes-bilan" role="status">
@@ -84,6 +95,7 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
             card={card}
             rank={i}
             locked={locked}
+            image={images[imageKey(document, card.id)]}
             mark={report?.added.includes(card.id) ? "Nouveau" : report?.changed.includes(card.id) ? "Modifié" : ""}
           />
         ))}
@@ -103,7 +115,7 @@ export function CardsStep({ form, document }: { form: FormHandle; document: Card
   );
 }
 
-function CardPanel({ form, document, spec, card, rank, locked, mark }: { form: FormHandle; document: CardDocument; spec: CardSpec; card: Card; rank: number; locked: boolean; mark: string }) {
+function CardPanel({ form, document, spec, card, rank, locked, mark, image }: { form: FormHandle; document: CardDocument; spec: CardSpec; card: Card; rank: number; locked: boolean; mark: string; image: ImageView | undefined }) {
   const { change, ask } = form;
   const key = `${document}:${card.id}`;
   const title = card.fields.name?.trim() || `${spec.text.card} ${rank + 1}`;
@@ -119,6 +131,7 @@ function CardPanel({ form, document, spec, card, rank, locked, mark }: { form: F
           <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => change({ type: "cardRemove", document, id: card.id })}>Retirer</button>
         </span>
       </header>
+      <CardImage form={form} itemKey={key} title={title} view={image} />
       <div className="cn-carte-champs">
         {spec.fields.map((f) => {
           const value = card.fields[f.key] ?? "";

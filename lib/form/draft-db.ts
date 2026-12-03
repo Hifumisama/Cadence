@@ -22,7 +22,7 @@ export async function readForm(db: Db, projectId: number): Promise<FormSnapshot 
 
 /** The draft of a project just created from the form, with the project's conversation, left empty: the later steps (poster, clap)
  * post their tasks on it, and with no message nothing is read as the author's words. */
-export async function createForm(db: Db, projectId: number, draft: FormDraft): Promise<void> {
+async function createForm(db: Db, projectId: number, draft: FormDraft): Promise<void> {
   await db.insert(formulaires).values({ projectId, contenu: draft });
   await db.insert(agentConversations).values({ projectId, portee: "projet", profondeur: "complete", etape: "conversation" }).onConflictDoNothing();
 }
@@ -116,14 +116,22 @@ export async function validateStyle(db: Db, projectId: number): Promise<FormSnap
   });
 }
 
-/** Validation of a card step: the document is kept as validated in the draft. Nothing else is written (no asset, no image). */
-export async function validateCards(db: Db, projectId: number, document: CardDocument): Promise<FormSnapshot> {
-  return updateForm(db, projectId, (draft) => {
-    const problem = cardStepProblem(draft, document);
+/** Validation of a card step: the document is kept as validated, and the registry follows its cards (`sync`: images-db.ts), which
+ * asks for the missing images. A rename may reach the pitch: the project and its design follow. */
+export async function validateCards(db: Db, projectId: number, document: CardDocument, sync: RegistrySync): Promise<FormSnapshot> {
+  return transactForm(db, projectId, async (tx, before) => {
+    const problem = cardStepProblem(before, document);
     if (problem) throw new Error(problem);
-    return validateDocument(draft, document);
+    const draft = await sync(tx, projectId, validateDocument(before, document), document);
+    if (draft.documents.pitch.revision !== before.documents.pitch.revision) {
+      await tx.update(projects).set({ nom: projectName(draft) }).where(eq(projects.id, projectId));
+      await followPitch(tx, projectId, draft);
+    }
+    return draft;
   });
 }
+
+type RegistrySync = (db: Db, projectId: number, draft: FormDraft, document: CardDocument) => Promise<FormDraft>;
 
 /** A design as the application accepts it. `styles`: the library, or the design's own style (which may have left the library since). */
 function checkedDesign(raw: Record<string, unknown>, styles: readonly { id: string }[]): Conception {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstWriting, requestWriting, saveDraft, validateStep, type TaskFollowUp } from "@/app/p/[projectId]/formulaire/actions";
+import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstWriting, requestImage, requestWriting, saveDraft, validateStep, type TaskFollowUp } from "@/app/p/[projectId]/formulaire/actions";
 import { applyOp, applyTask, documentOfTask, emptyDraft, isWriting, readDraft, startTask, type DocumentKey, type DraftOp, type FormDraft } from "@/lib/form/draft";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
 
@@ -243,12 +243,23 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
       return null;
     });
 
+  /** A new image for one card, from the card as it is saved. */
+  const redraw = (key: string) =>
+    attempt(async () => {
+      if (projectId == null) return null;
+      if (!(await flush())) return SAVE_FAILED;
+      const r = await requestImage(projectId, key);
+      if (!r.ok) return r.erreur;
+      show(r.snapshot.draft);
+      return null;
+    });
+
   const cancel = (key: string) => {
     const runUuid = latest.current.tasks[key]?.runUuid;
     if (runUuid) void cancelWriting(runUuid);
   };
 
-  return { draft, restored, synced, error, busy, followUps, revisionsDone, change, flush, ask, validate, cancel };
+  return { projectId, draft, restored, synced, error, busy, followUps, revisionsDone, change, flush, ask, validate, redraw, cancel };
 }
 
 export type FormHandle = ReturnType<typeof useFormDraft>;

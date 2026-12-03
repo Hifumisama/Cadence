@@ -25,6 +25,7 @@ import {
   type CardsVersions,
 } from "./cards";
 import { CAST_SPEC } from "./cast";
+import { readImageEntries, type Images } from "./images";
 
 /** The draft of a film created through the form (`formulaires.contenu`; before the project exists, the browser session holds it).
  * Pure: shape, tolerant reading, edits, versions. THE CONTRACT of the form's lots: .scratch/formulaire-test/contracts.md. */
@@ -134,6 +135,8 @@ export type FormDraft = {
   discarded: string[];
   /** Identifier of the project's creation, chosen by the screen: asking twice makes one project. */
   attempt?: string;
+  /** The registry asset and image of each card that has one (images.ts): written by the server only, never by an operation. */
+  images: Images;
 };
 
 const emptyDocument = <T>(): Versioned<T> => ({ current: null, previous: null, revision: 0, validatedRevision: null, sources: {} });
@@ -157,6 +160,7 @@ export function emptyDraft(): FormDraft {
     },
     tasks: {},
     discarded: [],
+    images: {},
   };
 }
 
@@ -253,6 +257,7 @@ export function readDraft(raw: unknown): FormDraft {
     tasks: readTasks(o.tasks),
     discarded: (Array.isArray(o.discarded) ? o.discarded : []).filter((x): x is string => typeof x === "string").slice(-DISCARDED_KEPT),
     ...(typeof o.attempt === "string" && o.attempt ? { attempt: o.attempt.slice(0, ATTEMPT_MAX) } : {}),
+    images: readImageEntries(o.images),
   };
 }
 

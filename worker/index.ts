@@ -32,7 +32,6 @@ import {
 } from "./comfyui/mappingThreeSteps";
 import type { Suivi, SubmissionInput } from "./comfyui/types";
 import { creerRelaisJob } from "./progress";
-import { libererAvant } from "./gpu";
 import { VerrouGpu } from "./gpu-lock";
 import { demarrerSondeVram, journaliserTache, noterEvenement } from "./log";
 import { prochaineGenerationEnAttente, traiterGenerationImage } from "./images";
@@ -44,6 +43,8 @@ import { JETONS_COMPILATEUR_H3IR } from "../lib/llm/budget-context";
 import { attenteDepassee, effacerSonde, noterSonde } from "./availability";
 import { piloterCreations } from "../lib/agents/creation-db";
 import { settleForms } from "../lib/form/draft-db";
+import { pilotForms } from "../lib/form/images-db";
+import { formInProgress, newCardState, takeCard, type Writing } from "./card-turn";
 import { projetEnCreation } from "./creation";
 import { piloterDemandes } from "../lib/tasks/requests-pilot";
 import { choisirProchaineTache, type TacheEnAttente } from "./scheduler";
@@ -370,9 +371,8 @@ async function gererEchecReel(job: typeof jobs.$inferSelect, message: string) {
   }
 }
 
-/** ComfyUI may have kept models in memory since the last release (true at startup: unknown). A creation task,
- * which takes the card alone, only releases it in that case. */
-let comfyuiPeutEtreCharge = true;
+/** What may sit in the card's memory (worker/card-turn.ts). */
+const carte = newCardState();
 
 const urlLlm = () => configLlm().url;
 
@@ -440,34 +440,21 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
   if (!choix) return false;
   const domaine = domaineDe(choix.genre);
   const upscale = choix.genre === "video" && job!.activerUpscale;
-  // Project creation (2026-10-19): the installer's large model fits in VRAM, ComfyUI must not be loaded. Its calls
-  // take the card alone (running tasks finish, nothing starts next to them) and ComfyUI is released before the first one.
-  const creation = choix.genre === "llm" && (await projetEnCreation(run!.projectId));
+  // Who takes the card alone, and the swap between the text model and ComfyUI: worker/card-turn.ts.
+  const writing: Writing = choix.genre !== "llm" ? null : run!.but === "formulaire" || (await formInProgress(run!.projectId)) ? "form" : (await projetEnCreation(run!.projectId)) ? "creation" : null;
 
   noterEvenement("choix", { genre: choix.genre, id: choix.id, voie, enAttente: candidates.map((c) => `${c.genre}:${c.id}`) });
-  return await verrou.avec(upscale || creation, async () => {
-    // Same GPU: only the upscale unloads the LLM (it does not fit next to it), and the creation unloads ComfyUI. Best effort, never blocking.
-    const debutLiberation = Date.now();
-    const liberateurs = { comfyui: () => client.libererMemoire(), llm: () => decharger(urlLlm()) };
-    const liberee = upscale
-      ? await libererAvant(null, "comfyui", liberateurs, journalLiberation)
-      : creation && comfyuiPeutEtreCharge
-        ? await libererAvant(null, "llm", liberateurs, journalLiberation)
-        : null;
-    if (liberee === "comfyui") comfyuiPeutEtreCharge = false;
-    if (liberee) noterEvenement("liberation_duree", { liberee, dureeMs: Date.now() - debutLiberation });
-
-    const fait = await journaliserTache(choix.genre, choix.id, domaine, async () =>
-      choix.genre === "image"
-        ? await traiterGenerationImage(client, gen!, MEDIA_ROOT)
-        : choix.genre === "llm"
-          ? ((parti = true), await traiterTacheLlm(run!))
-          : await traiterJob(job!),
-    );
-    if (domaine === "comfyui") comfyuiPeutEtreCharge = true;
-    return fait;
-    // The calls of a creation share the LLM server's slots: exclusive against the rest, not among themselves.
-  }, creation && !upscale ? "creation" : null);
+  return await takeCard(
+    { lock: verrou, state: carte, kind: choix.genre, id: choix.id, writing, upscale, release: { comfyui: () => client.libererMemoire(), llm: () => decharger(urlLlm()) }, log: journalLiberation, record: noterEvenement },
+    () =>
+      journaliserTache(choix.genre, choix.id, domaine, async () =>
+        choix.genre === "image"
+          ? await traiterGenerationImage(client, gen!, MEDIA_ROOT)
+          : choix.genre === "llm"
+            ? ((parti = true), await traiterTacheLlm(run!))
+            : await traiterJob(job!),
+      ),
+  );
   } finally {
     if (runBrut) budgetContexte.liberer(runBrut.id, parti);
   }
@@ -538,6 +525,12 @@ async function boucle() {
           await settleForms(db);
         } catch (err) {
           console.error("[worker] Formulaires :", err);
+        }
+        // The film form's images (P7): prompts that arrived are applied, then the images launched, screen open or not.
+        try {
+          if (await pilotForms(db)) fait = true;
+        } catch (err) {
+          console.error("[worker] Images des formulaires :", err);
         }
         // The requests (iterate a clip…): at most one transition per request in progress. As long as there are some, we come back quickly: each
         // step that finishes must launch the next one without waiting for the long interval (no visible gap between two steps).

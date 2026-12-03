@@ -1,0 +1,80 @@
+import { cardSources, type CardsValue } from "./cards";
+import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, type FormDraft, type Versioned } from "./draft";
+
+/** A card renamed: the code replaces the old name, as a whole word, in the texts of the draft (design notes, §5). Nothing becomes
+ * stale for it: validations and the fingerprints of what was written from those texts follow. Pure. */
+
+export type Rename = { from: string; to: string };
+
+/** Keys of a loose document that hold identifiers and choices, never prose. A lot adding one lists it here. */
+const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "liaison", "setId", "cardId"]);
+
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Replaces every old name at once (two cards may swap theirs). Case matters: a name is not the common word spelled like it. */
+export function renamer(renames: readonly Rename[]): (text: string) => string {
+  const wanted = new Map(
+    renames.map((r) => [r.from.trim(), r.to.trim()] as const).filter(([from, to]) => from.length > 1 && to && from !== to),
+  );
+  if (!wanted.size) return (text) => text;
+  // The longest first: « Maya la Rouge » before « Maya ».
+  const names = [...wanted.keys()].sort((a, b) => b.length - a.length).map(escape);
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${names.join("|")})(?![\\p{L}\\p{N}_])`, "gu");
+  return (text) => text.replace(pattern, (found) => wanted.get(found)!);
+}
+
+function deep(value: unknown, replace: (text: string) => string): unknown {
+  if (typeof value === "string") return replace(value);
+  if (Array.isArray(value)) {
+    const next = value.map((v) => deep(v, replace));
+    return next.some((v, i) => v !== value[i]) ? next : value;
+  }
+  if (!value || typeof value !== "object") return value;
+  const entries = Object.entries(value);
+  const next = entries.map(([k, v]) => [k, NOT_PROSE.has(k) ? v : deep(v, replace)] as const);
+  return next.some(([, v], i) => v !== entries[i]![1]) ? Object.fromEntries(next) : value;
+}
+
+/** A new version of a document's current value, validated if the one before was. */
+function rewrite<T>(doc: Versioned<T>, current: T): Versioned<T> {
+  if (current === doc.current) return doc;
+  const revision = doc.revision + 1;
+  return { ...doc, current, revision, validatedRevision: doc.validatedRevision === doc.revision ? revision : doc.validatedRevision };
+}
+
+export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): FormDraft {
+  const replace = renamer(renames);
+  const documents: Record<string, Versioned<unknown>> = {};
+  for (const key of DOCUMENT_KEYS) {
+    const doc = draft.documents[key] as Versioned<unknown>;
+    if (key === "style" || !doc.current) {
+      documents[key] = doc;
+      continue;
+    }
+    const cards = CARD_DOCUMENTS.find((d) => d === key);
+    if (!cards) {
+      documents[key] = rewrite(doc, deep(doc.current, replace));
+      continue;
+    }
+    // The name field is left alone: it already says what its card is called.
+    const value = doc.current as CardsValue;
+    const next = value.cards.map((card) => {
+      const fields = Object.fromEntries(Object.entries(card.fields).map(([f, v]) => [f, f === "name" ? v : replace(v)]));
+      return Object.entries(fields).some(([f, v]) => v !== card.fields[f]) ? { ...card, fields } : card;
+    });
+    documents[key] = next.some((c, i) => c !== value.cards[i]) ? rewrite(doc, { ...value, cards: next }) : doc;
+  }
+  const idea = replace(draft.inputs.idea);
+  let renamed = { ...draft, inputs: idea === draft.inputs.idea ? draft.inputs : { ...draft.inputs, idea }, documents: documents as FormDraft["documents"] };
+  // Cards that were up to date with their sources stay so.
+  for (const document of CARD_DOCUMENTS) {
+    const before = cardSource(draft, document);
+    const after = cardSource(renamed, document);
+    const doc = renamed.documents[document];
+    if (before === after || !doc.current) continue;
+    const follow = (source: string) => (source === before ? after : source);
+    const current = { ...doc.current, source: follow(doc.current.source), cards: doc.current.cards.map((c) => ({ ...c, source: follow(c.source) })) };
+    renamed = { ...renamed, documents: { ...renamed.documents, [document]: { ...doc, current, sources: cardSources(current) } } };
+  }
+  return renamed;
+}

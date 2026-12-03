@@ -127,3 +127,33 @@
     grid-template-columns: 1fr;
   }
 }
+.cn-image {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.cn-image img,
+.cn-image-vide {
+  display: block;
+  width: min(100%, 560px);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+}
+.cn-image figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.cn-image-etat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}

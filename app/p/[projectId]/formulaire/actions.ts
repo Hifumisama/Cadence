@@ -29,6 +29,7 @@ import {
   type PendingTask,
 } from "@/lib/form/draft";
 import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validatePitch, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
+import { readImageViews, redoImage, syncRegistry, type ImageView } from "@/lib/form/images-db";
 import { SKILL_FORM_CAST, buildCastRequest } from "@/lib/form/cast-request";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
 import { SKILL_FORM_PITCH, SKILL_PITCH_IDEA, buildPitchRequest, type PitchRequest } from "@/lib/form/pitch-request";
@@ -231,7 +232,25 @@ export async function validateStep(projectId: number, step: "pitch" | "style" | 
   if (!v.ok) return v;
   try {
     const { step: asked, projectId: id } = v.data;
-    const snapshot = await (asked === "pitch" ? validatePitch(db, id) : asked === "style" ? validateStyle(db, id) : validateCards(db, id, asked));
+    const snapshot = await (asked === "pitch" ? validatePitch(db, id) : asked === "style" ? validateStyle(db, id) : validateCards(db, id, asked, syncRegistry));
+    revalidatePath("/", "layout");
+    return { ok: true, snapshot };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+export async function readImages(projectId: number): Promise<{ ok: true; views: Record<string, ImageView> } | Failure> {
+  const v = verifier(idSchema, projectId);
+  return v.ok ? { ok: true, views: await readImageViews(db, v.data) } : v;
+}
+
+/** The card's button: a new image for this card only. */
+export async function requestImage(projectId: number, key: string): Promise<Saved> {
+  const v = verifier(z.object({ projectId: idSchema, key: z.string().min(1).max(80) }), { projectId, key });
+  if (!v.ok) return v;
+  try {
+    const snapshot = await redoImage(db, v.data.projectId, v.data.key);
     revalidatePath("/", "layout");
     return { ok: true, snapshot };
   } catch (e) {
