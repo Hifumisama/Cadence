@@ -1,6 +1,6 @@
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, creationsProjet, plans } from "../../db/schema";
+import { agentConversations, creationsProjet, formulaires, plans } from "../../db/schema";
 import { libelleEtatSousTache, libelleTache } from "./agents-display";
 import { lireConversation, lireProposition } from "./queries-agents";
 import { ETAPES_CREATION, fourchettePreparation, normaliserEtapes, progression, statutEffectif, type EtapeCreation, type StatutCreation } from "./creation";
@@ -82,11 +82,18 @@ export async function lireVueCreation(projectId: number): Promise<VueCreation | 
   };
 }
 
-/** How many clips wait for their sheet AFTER a finished creation (0 without a creation, or while it runs): the Brief page makes it a link to
- * the intents screen. Light: two queries. */
-export async function plansSansFicheApresCreation(projectId: number): Promise<number> {
+/** Is the project's creation over: its preparation (the installer) finished, or its film form clapped. */
+async function creationTerminee(projectId: number): Promise<boolean> {
   const c = await lireCreation(projectId);
-  if (!c || statutEffectif(normaliserEtapes(c.etapes), c.statut as StatutCreation) !== "termine") return 0;
+  if (c) return statutEffectif(normaliserEtapes(c.etapes), c.statut as StatutCreation) === "termine";
+  const [form] = await db.select({ statut: formulaires.statut }).from(formulaires).where(eq(formulaires.projectId, projectId));
+  return form?.statut === "clappe";
+}
+
+/** How many clips wait for their sheet AFTER a finished creation (0 without one, or while it runs): the Brief page makes it a link to
+ * the intents screen. Light: two or three queries. */
+export async function plansSansFicheApresCreation(projectId: number): Promise<number> {
+  if (!(await creationTerminee(projectId))) return 0;
   const [n] = await db.select({ n: count() }).from(plans).where(and(eq(plans.projectId, projectId), eq(plans.statut, "brouillon")));
   return Number(n?.n ?? 0);
 }

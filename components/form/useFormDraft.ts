@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstWriting, requestImage, requestWriting, saveDraft, validateStep, type TaskFollowUp } from "@/app/p/[projectId]/formulaire/actions";
+import { strikeClap } from "@/app/p/[projectId]/formulaire/review-actions";
 import { applyOp, applyTask, documentOfTask, emptyDraft, isWriting, readDraft, startTask, type DocumentKey, type DraftOp, type FormDraft } from "@/lib/form/draft";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
 import type { SequenceEdit } from "@/lib/form/sequence";
@@ -268,12 +269,36 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
       return null;
     });
 
+  /** A request of its own on the saved draft (the review step), once what was typed is saved. True when it was done. */
+  const save = useCallback(
+    async (request: (projectId: number) => Promise<{ ok: true; snapshot: { draft: FormDraft } } | { ok: false; erreur: string }>): Promise<boolean> => {
+      if (projectId == null) return false;
+      if (!(await flush())) return false;
+      const r = await request(projectId).catch(() => ({ ok: false as const, erreur: SAVE_FAILED }));
+      if (!r.ok) setError(r.erreur);
+      else if (!queue.current.length) show(r.snapshot.draft);
+      return r.ok;
+    },
+    [projectId, flush, show],
+  );
+
+  /** The clap: the form is over, the film goes on at the shooting page, loaded whole. */
+  const clap = () =>
+    attempt(async () => {
+      if (projectId == null) return null;
+      if (!(await flush())) return SAVE_FAILED;
+      const r = await strikeClap(projectId);
+      if (!r.ok) return r.erreur;
+      window.location.assign(r.href);
+      return null;
+    });
+
   const cancel = (key: string) => {
     const runUuid = latest.current.tasks[key]?.runUuid;
     if (runUuid) void cancelWriting(runUuid);
   };
 
-  return { projectId, draft, restored, synced, error, busy, followUps, revisionsDone, change, flush, ask, validate, redraw, cancel };
+  return { projectId, draft, restored, synced, error, busy, followUps, revisionsDone, change, flush, ask, validate, save, clap, redraw, cancel };
 }
 
 export type FormHandle = ReturnType<typeof useFormDraft>;

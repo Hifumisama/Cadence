@@ -225,7 +225,7 @@ async function queueStates(db: Db, images: Images) {
  * images are queued; the finished drawings are noted. */
 async function advanceImages(db: Db, projectId: number): Promise<boolean> {
   let moved = false;
-  await transactForm(db, projectId, async (tx, draft) => {
+  const step = async (tx: Db, draft: FormDraft): Promise<FormDraft> => {
     const { runs, drawings } = await queueStates(tx, draft.images);
     const plan = planImages(draft.images, runs, drawings, Date.now());
     if (plan.images === draft.images && !plan.queue.length) return draft;
@@ -248,16 +248,18 @@ async function advanceImages(db: Db, projectId: number): Promise<boolean> {
       };
     }
     return { ...draft, images };
-  });
+  };
+  await transactForm(db, projectId, step, { evenClapped: true });
   return moved;
 }
 
-/** The worker's pass over the forms with an image in the making, whether or not a screen is open (P7). True when something moved. */
+/** The worker's pass over the forms with an image in the making, whether or not a screen is open (P7), clapped ones included: the
+ * plans already cite their assets. True when something moved. */
 export async function pilotForms(db: Db): Promise<boolean> {
   const rows = await db
     .select({ projectId: formulaires.projectId })
     .from(formulaires)
-    .where(and(eq(formulaires.statut, "en_cours"), sql`jsonb_path_exists(${formulaires.contenu}, '$.images.*.job ? (@.phase != "failed")')`));
+    .where(sql`jsonb_path_exists(${formulaires.contenu}, '$.images.*.job ? (@.phase != "failed")')`);
   let moved = false;
   for (const row of rows) {
     try {

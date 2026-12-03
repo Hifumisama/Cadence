@@ -28,7 +28,7 @@ function accrochePoster(genre: string): string {
   return `Un film ${mots.slice(0, 6).join(" ").toLowerCase()}${mots.length > 6 ? "…" : ""}`;
 }
 
-export function AfficheProjet({ conception, genre, style, titre, affiche, reessayer }: { conception: Conception; /** The film's genre (`genreDuFilm`), empty while undecided. */ genre: string; style: StyleAffiche; titre: string; affiche?: AfficheEtat | null; reessayer?: () => void }) {
+export function AfficheProjet({ conception, genre, style, titre, affiche, reessayer }: { conception: Pick<Conception, "dureeSecondes" | "langue">; /** The film's genre (`genreDuFilm`), empty while undecided. */ genre: string; style: StyleAffiche; titre: string; affiche?: AfficheEtat | null; reessayer?: () => void }) {
   const accroche = accrochePoster(genre);
   const reelle = affiche?.src ?? style.poster ?? null;
   const enCours = affiche?.etat === "en_cours";

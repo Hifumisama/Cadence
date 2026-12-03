@@ -73,7 +73,7 @@ export const STEP_LABELS: Record<DocumentKey, string> = {
 };
 
 /** The steps that work; the others are shown as coming. A lot that delivers a step adds it here. */
-export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast", "sets", "sequence"];
+export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast", "sets", "sequence", "review"];
 
 /** The documents made of cards (cards.ts). A lot adding one lists it here, with its spec. */
 export const CARD_DOCUMENTS = ["cast", "sets"] as const;
