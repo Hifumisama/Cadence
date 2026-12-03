@@ -8,18 +8,20 @@ import { SceneStyle } from "@/components/design/SceneStyle";
 import { Glissiere } from "@/components/design/Slider";
 import type { MajEtat, StyleVue } from "@/components/design/types";
 import { clapProblem } from "@/lib/form/clap";
-import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, cardStepProblem, elementsValidated, isReachable, isValidated, nextAvailableStep, pitchProblem, resumeStep, sequenceStepProblem, styleProblem, type DocumentKey, type FormDraft } from "@/lib/form/draft";
+import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, cardStepProblem, elementsValidated, isReachable, isValidated, nextAvailableStep, musicStepProblem, pitchProblem, resumeStep, sequenceStepProblem, styleProblem, type DocumentKey, type FormDraft } from "@/lib/form/draft";
 import { elementCards } from "@/lib/form/elements";
-import { luminositeAmbiance } from "@/lib/projects/design";
+import { LIBELLES_INTENTION_MUSIQUE, luminositeAmbiance } from "@/lib/projects/design";
+import { reviewSource } from "@/lib/form/review";
 import { placedPieces, totalSeconds } from "@/lib/form/sequence";
 import { etatInitial, minutesSecondes, teinteAmbiance } from "@/lib/projects/design-ui";
 import { CardsStep } from "./CardsStep";
 import { PitchStep } from "./PitchStep";
+import { MusicStep } from "./MusicStep";
 import { ReviewStep } from "./ReviewStep";
 import { SequenceStep } from "./SequenceStep";
 import { useFormDraft, type FormHandle } from "./useFormDraft";
 
-const VALIDATE_LABELS = { pitch: "Valider le pitch", style: "Valider le style", cast: "Valider les personnages", sets: "Valider les décors", sequence: "Valider la séquence", elements: "Valider les objets et effets" } as const;
+const VALIDATE_LABELS = { pitch: "Valider le pitch", style: "Valider le style", cast: "Valider les personnages", sets: "Valider les décors", sequence: "Valider la séquence", elements: "Valider les objets et effets", music: "Valider la musique" } as const;
 
 /** The film form: one screen per step, a ribbon of the eight steps; those not written yet are announced. The project is created at the
  * first validation of the pitch; its draft is then kept on the server, step included. The clap, on the last step, ends the form. */
@@ -34,9 +36,9 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
     scene.current?.scrollIntoView({ block: "nearest" });
   }, [step]);
 
-  const current = step === "style" || step === "cast" || step === "sets" || step === "sequence" || step === "elements" || step === "review" ? step : "pitch";
+  const current = step === "style" || step === "cast" || step === "sets" || step === "sequence" || step === "elements" || step === "music" || step === "review" ? step : "pitch";
   const problem =
-    current === "style" ? styleProblem(draft, usable) : current === "cast" || current === "sets" || current === "elements" ? cardStepProblem(draft, current) : current === "sequence" ? sequenceStepProblem(draft) : current === "review" ? clapProblem(draft) : pitchProblem(draft);
+    current === "style" ? styleProblem(draft, usable) : current === "cast" || current === "sets" || current === "elements" ? cardStepProblem(draft, current) : current === "sequence" ? sequenceStepProblem(draft) : current === "music" ? musicStepProblem(draft) : current === "review" ? clapProblem(draft) : pitchProblem(draft);
   const stepValidated = (key: DocumentKey) => key === "elements" ? elementsValidated(draft) : isValidated(draft.documents[key]);
   const validated = stepValidated(step);
   const index = DOCUMENT_KEYS.indexOf(step);
@@ -44,7 +46,7 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
   const next = nextAvailableStep(step);
   const previous = DOCUMENT_KEYS.slice(0, index).reverse().find((key) => isReachable(draft, key));
   /** The last step that works is validated: there is nothing further yet. */
-  const done = validated && !next;
+  const done = validated && !next && following != null;
 
   const summary = (key: DocumentKey): string => {
     if (!AVAILABLE_STEPS.includes(key)) return "à venir";
@@ -72,6 +74,8 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
       const count = elementCards(draft.documents.elements.current).length;
       return count ? `${count} carte${count > 1 ? "s" : ""}` : "Aucune carte";
     }
+    if (key === "music") return draft.documents.music.current ? LIBELLES_INTENTION_MUSIQUE[draft.documents.music.current.intention] : "—";
+    if (key === "review") return draft.documents.review.current?.model?.source === reviewSource(draft) ? "Relue" : "À relire";
     const style = draft.documents.style.current;
     if (!style) return "—";
     return style.source === "libre" ? style.nom.trim() || "Style libre" : (styles.find((s) => s.id === style.styleId)?.nom ?? "—");
@@ -100,7 +104,7 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
       </nav>
 
       <div className="cn-scene" data-scene={step === "style" ? "style" : undefined} key={step} ref={scene}>
-        {!form.restored ? null : current === "style" ? <StyleStep form={form} styles={styles} /> : current === "cast" || current === "sets" || current === "elements" ? <CardsStep form={form} document={current} /> : current === "sequence" ? <SequenceStep form={form} /> : current === "review" ? <ReviewStep form={form} styles={styles} /> : <PitchStep form={form} />}
+        {!form.restored ? null : current === "style" ? <StyleStep form={form} styles={styles} /> : current === "cast" || current === "sets" || current === "elements" ? <CardsStep form={form} document={current} /> : current === "sequence" ? <SequenceStep form={form} /> : current === "music" ? <MusicStep form={form} /> : current === "review" ? <ReviewStep form={form} styles={styles} /> : <PitchStep form={form} />}
         {projectId == null ? (
           <p className="cn-form-ailleurs">
             Le projet se crée à la validation du pitch. <Link href="/nouveau/entretien">Passer plutôt par l’entretien</Link>
@@ -111,14 +115,14 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
       <div className="cn-barre" role="group" aria-label="Avancer dans le formulaire">
         <button type="button" className="btn" disabled={!previous || form.busy} onClick={() => previous && change({ type: "step", step: previous })}>← Retour</button>
         <span className="cn-barre-texte" aria-live="polite">
-          {done ? (
+          {step === "review" ? null : done ? (
             <>Tout est enregistré. <b>La suite ({STEP_LABELS[following].toLowerCase()}) arrive bientôt.</b></>
           ) : (
             (problem ?? (current === "review" ? <>Tout est prêt pour le clap.</> : <>Ensuite : <b>{STEP_LABELS[next ?? following]}</b>{next ? "" : " (à venir)"}</>))
           )}
         </span>
         {form.error ? <span className="cn-erreur" role="alert">{form.error}</span> : null}
-        {done ? (
+        {step === "review" ? null : done ? (
           <Link href="/" className="btn btn-gold">Retour aux projets</Link>
         ) : (
           <Glissiere

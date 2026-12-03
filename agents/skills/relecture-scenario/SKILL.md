@@ -53,6 +53,10 @@ Report a fault under one of these criteria (`critere`), and only if you can poin
 
 Do **not** report: style, pacing preferences, framing, light or camera (decided later), the number of plans for its own sake, anything the author's words establish, anything that merely could be better.
 
+## Findings-only mode
+
+When the input has `mode: "signalements_seuls"`, read the film with the same ledger and criteria, and report findings in `constats` using the supplied plan handles. In this mode the author will decide how to edit the sequence. Return `corrections: []` and `notes: ""` even if you find problems. This mode takes precedence over all instructions about writing, keeping or checking corrections.
+
 ## Rules for the corrections
 
 1. **The smallest correction that makes the fault disappear.** Change the broken sentence or add one; keep everything else of the description **word for word**, including the lines when they stay true. The code compares your text to the original and sends you back if you rewrite most of it.

@@ -7,7 +7,7 @@ import { openReviewStep, renameFilmTitle } from "@/app/p/[projectId]/formulaire/
 import { AfficheProjet } from "@/components/design/ClapScene";
 import { EnteteScene } from "@/components/design/Scenes";
 import type { StyleVue } from "@/components/design/types";
-import { clapWarnings, reviewSteps, type ReviewedStep } from "@/lib/form/clap";
+import { reviewSteps, type ReviewedStep } from "@/lib/form/clap";
 import { CARD_DOCUMENTS, CARD_SPECS, DOCUMENT_KEYS, TITLE_MAX, isReachable, type FormDraft } from "@/lib/form/draft";
 import { imageSource } from "@/lib/form/image-source";
 import { imageKey, isOutdated } from "@/lib/form/images";
@@ -15,6 +15,7 @@ import type { ImageView } from "@/lib/form/images-db";
 import { placedPieces, totalSeconds } from "@/lib/form/sequence";
 import { minutesSecondes } from "@/lib/projects/design-ui";
 import { useCardImages } from "./CardImage";
+import { ReviewPanel } from "./ReviewPanel";
 import type { FormHandle } from "./useFormDraft";
 
 const POSTER_FOLLOW_MS = 2500;
@@ -88,7 +89,6 @@ export function ReviewStep({ form, styles }: { form: FormHandle; styles: StyleVu
     }),
   );
   const notReady = cards.filter((c) => !c.ready).length;
-  const warnings = clapWarnings(draft);
 
   return (
     <>
@@ -137,12 +137,7 @@ export function ReviewStep({ form, styles }: { form: FormHandle; styles: StyleVu
             </section>
           ) : null}
 
-          {warnings.length ? (
-            <details open={warnings.length <= 5}>
-              <summary>À savoir avant le clap ({warnings.length})</summary>
-              <ul className="cn-relecture-reperes">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-            </details>
-          ) : null}
+          <ReviewPanel form={form} />
 
           <p className="cn-relecture-note">Après le clap, le formulaire est terminé : tout se retouche sur les pages de production. Il restera à écrire les fiches des plans.</p>
         </div>

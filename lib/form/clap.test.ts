@@ -35,12 +35,13 @@ function ready(): FormDraft {
     },
   };
   for (const key of ["pitch", "style", "cast", "sets", "sequence", "elements"] as const) draft = validateDocument(draft, key);
-  return draft;
+  return validateDocument(applyOp(draft, { type: "musicChoice", intention: "aucune" }), "music");
 }
 
 test("review: it follows the elements, and opens once the pitch and the style are validated", () => {
   assert.equal(nextAvailableStep("sequence"), "elements");
-  assert.equal(nextAvailableStep("elements"), "review");
+  assert.equal(nextAvailableStep("elements"), "music");
+  assert.equal(nextAvailableStep("music"), "review");
   assert.equal(isReachable(emptyDraft(), "review"), false);
   assert.equal(isReachable(ready(), "review"), true);
 });
@@ -48,8 +49,9 @@ test("review: it follows the elements, and opens once the pitch and the style ar
 test("review: what is validated and missing, and what holds the clap back", () => {
   const draft = ready();
   assert.equal(clapProblem(draft), null);
-  assert.deepEqual(reviewSteps(draft).filter((s) => s.state === "validated").map((s) => s.key), ["pitch", "style", "cast", "sets", "sequence", "elements"]);
-  assert.ok(reviewSteps(draft).some((s) => s.key === "music" && s.state === "coming"));
+  assert.deepEqual(reviewSteps(draft).filter((s) => s.state === "validated").map((s) => s.key), ["pitch", "style", "cast", "sets", "sequence", "elements", "music"]);
+  const changedMusic = applyOp(draft, { type: "musicChoice", intention: "presente" });
+  assert.match(clapProblem(changedMusic)!, /Musique/);
   const touched = applyOp(draft, { type: "cardEdit", document: "cast", id: "c1", patch: { voice: "claire" } });
   assert.equal(reviewSteps(touched).find((s) => s.key === "cast")!.state, "stale");
   assert.match(clapProblem(touched)!, /Personnages/);
@@ -66,6 +68,8 @@ test("review: images never block; a missing set is said", () => {
 test("brief: the union of the validated documents, in the brief's own shape", () => {
   const { contenu, statuts } = briefFromDraft(ready(), STYLE);
   assert.deepEqual([contenu.titre, contenu.genreTon, contenu.dureeEpisodeSecondes], ["Givre", "Fantastique · âpre", 30]);
+  assert.equal(contenu.musique, "N/A");
+  assert.equal(statuts.musique, "fourni");
   assert.deepEqual(contenu.episodes, [{ titre: "Givre", resume: "Une magicienne défie le givre." }]);
   assert.equal(contenu.personnages[0]!.taille, "1 m 70");
   assert.equal(contenu.lieux[0]!.reperes, "La cheminée");

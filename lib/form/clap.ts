@@ -4,6 +4,7 @@ import { RYTHME_PAR_DEFAUT } from "../projects/design";
 import { cardToCharacterBrief } from "./cast";
 import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, elementsValidated, isValidated, projectName, type DocumentKey, type FormDraft } from "./draft";
 import { cardToElementBrief, elementCards, elementPlacements } from "./elements";
+import { musicForProduction } from "./music";
 import { findSet, readSetCards, sequenceProblem, type SetCard } from "./sequence";
 import { sequenceFindings } from "./sequence-checks";
 import { cardToPlaceBrief } from "./sets";
@@ -58,6 +59,10 @@ export const elementsBrief = (draft: FormDraft): BriefContenu["elements"] => ele
   ? elementCards(draft.documents.elements.current).map((card) => cardToElementBrief(card.fields))
   : undefined;
 
+export const musicBrief = (draft: FormDraft): BriefContenu["musique"] => isValidated(draft.documents.music)
+  ? musicForProduction(draft.documents.music.current).brief.musique
+  : undefined;
+
 /** The brief as the union of the validated documents: a document not validated says nothing. `style`: the one the style step set in the
  * project's brief. */
 export function briefFromDraft(draft: FormDraft, style: BriefContenu["style"]): { contenu: BriefContenu; statuts: Record<string, StatutChamp> } {
@@ -67,6 +72,7 @@ export function briefFromDraft(draft: FormDraft, style: BriefContenu["style"]): 
   const arc = pitch?.text.trim() ?? "";
   const genreTon = [inputs.genre.trim(), pitch?.tone.trim()].filter(Boolean).join(" · ");
   const elements = elementsBrief(draft);
+  const musique = musicBrief(draft);
   const contenu: BriefContenu = sansClesAbandonnees({
     titre: title,
     source: "pitch",
@@ -80,6 +86,7 @@ export function briefFromDraft(draft: FormDraft, style: BriefContenu["style"]): 
     personnages: isValidated(documents.cast) ? (documents.cast.current?.cards ?? []).map((c) => cardToCharacterBrief(c.fields)) : [],
     lieux: isValidated(documents.sets) ? (documents.sets.current?.cards ?? []).map((c) => cardToPlaceBrief(c.fields)) : [],
     ...(elements ? { elements } : {}),
+    ...(musique ? { musique } : {}),
     inventions: (pitch?.additions ?? []).map((a) => `${a.ingredient} : ${a.added}`),
     questionsOuvertes: [],
   });

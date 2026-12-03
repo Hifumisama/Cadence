@@ -12,7 +12,7 @@ import { ecrireReferencesPlan } from "../h3ir/references-write";
 import { resoudreStyle } from "../projects/design";
 import { lireConception } from "../projects/design-db";
 import { listerStyles } from "../styles/styles-db";
-import { briefFromDraft, clapProblem, clapWarnings, elementsBrief } from "./clap";
+import { briefFromDraft, clapProblem, clapWarnings, elementsBrief, musicBrief } from "./clap";
 import { chooseReferences, planSubjects } from "./clap-references";
 import { TITLE_MAX, isReachable, isValidated, projectName, type FormDraft } from "./draft";
 import { readForm, settleTasks, transactForm, type FormSnapshot } from "./draft-db";
@@ -25,7 +25,7 @@ import { sequenceToScreenplay } from "./sequence-plans";
 type WrittenBrief = { contenu: BriefContenu; statuts: Record<string, StatutChamp>; validated: boolean };
 
 /** Writes the project's brief as a draft, from the validated documents (P3: the title and the poster read it). A brief already
- * validated from its page receives only the elements of the validated form at the clap. */
+ * validated from its page receives the form’s elements and music at the clap. */
 async function writeBrief(db: Db, projectId: number, draft: FormDraft, clapping = false): Promise<WrittenBrief> {
   const read = async () => (await db.select().from(briefs).where(eq(briefs.projectId, projectId)).for("update"))[0];
   const existing = await read();
@@ -33,9 +33,12 @@ async function writeBrief(db: Db, projectId: number, draft: FormDraft, clapping 
   if (existing?.statut === "valide") {
     const statuts = existing.statuts as Record<string, StatutChamp>;
     const elements = clapping ? elementsBrief(draft) : undefined;
-    if (!elements) return { contenu: before!, statuts, validated: true };
-    const contenu = { ...before!, elements };
-    const nextStatuts: Record<string, StatutChamp> = { ...statuts, elements: "fourni" };
+    const musique = clapping ? musicBrief(draft) : undefined;
+    if (!elements && !musique) return { contenu: before!, statuts, validated: true };
+    const contenu = { ...before!, ...(elements ? { elements } : {}), ...(musique ? { musique } : {}) };
+    const nextStatuts: Record<string, StatutChamp> = { ...statuts };
+    if (elements) nextStatuts.elements = "fourni";
+    if (musique) nextStatuts.musique = "fourni";
     await db.update(briefs).set({ contenu, statuts: nextStatuts, version: existing.version + 1, updatedAt: new Date() }).where(eq(briefs.id, existing.id));
     return { contenu, statuts: nextStatuts, validated: true };
   }
@@ -141,7 +144,7 @@ export async function clapForm(db: Db, projectId: number): Promise<Clap> {
       await tx.update(formulaires).set({ statut: "clappe" }).where(eq(formulaires.projectId, projectId));
       const doc = draft.documents.review;
       const revision = doc.revision + 1;
-      const review = { ...doc, current: { clappedAt: new Date().toISOString(), warnings: clap.warnings }, revision, validatedRevision: revision };
+      const review = { ...doc, current: { ...doc.current, clappedAt: new Date().toISOString(), warnings: clap.warnings }, revision, validatedRevision: revision };
       return { ...draft, documents: { ...draft.documents, review } };
     });
   } catch (e) {
