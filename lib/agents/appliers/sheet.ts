@@ -149,6 +149,7 @@ async function ecrireFiche(tx: Tx, projectId: number, p: { id: number; statut: s
           slot: r.slot,
           assetId: ids.get(r.asset)!,
           role: r.role ?? null,
+          retention: r.retention ?? null,
         })),
       );
     }

@@ -68,7 +68,8 @@ export function isOutdated(drawnFrom: string | null, current: string): boolean {
 export function displayedImageSource(entry: ImageEntry, fileAt: number | undefined, drawing?: Drawing): string | null {
   if (fileAt === undefined) return null;
   if (entry.job?.phase === "image" && drawing?.adoptedAt?.getTime() === fileAt) return entry.job.source;
-  return entry.madeAt === fileAt ? entry.made : null;
+  // Entries written before `madeAt` existed describe the asset's image: without this they all read as to redo.
+  return entry.madeAt === undefined || entry.madeAt === fileAt ? entry.made : null;
 }
 
 export type PromptRun = { statut: string; resultat: unknown; erreur: string | null };

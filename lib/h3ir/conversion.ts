@@ -2,6 +2,7 @@ import type { ChangementBrut } from "../agents/changes";
 import type { ApresFiche, RefFiche } from "../agents/sheets";
 import type { Avertissement } from "../agents/types";
 import { ORDRE_SECTIONS } from "../clips/prompt";
+import { RETENTION_VFX } from "./references-write";
 import type { ResultatH3ir } from "./result";
 import type { ResultatRetouche } from "./retouch";
 
@@ -61,7 +62,8 @@ export function depuisCompilationH3ir(
       ajouter("alerte_controle", `${lien.code} est un audio de référence : une fiche n'écrit que des images, il n'est pas reporté.`);
       continue;
     }
-    refs.push({ type: "picture", slot, asset: lien.code, role: m.role ?? null, retention: null });
+    // A `style` image is an effect (ROLE_PAR_TYPE): it stays a weak reference on the clip, as when it was set.
+    refs.push({ type: "picture", slot, asset: lien.code, role: m.role ?? null, retention: m.role === "style" ? RETENTION_VFX : null });
   }
   refs.sort((a, b) => a.slot - b.slot);
   if (!refs.some((r) => r.type === "picture")) ajouter("bloque_controle", "La compilation ne cite aucune image de référence : la fiche n'est pas écrite.");

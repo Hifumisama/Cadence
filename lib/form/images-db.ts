@@ -314,7 +314,7 @@ export async function readImageViews(db: Db, projectId: number): Promise<Record<
     entries.map(([key, entry]) => {
       const asset = files.get(entry.assetId);
       const fileAt = asset?.fichierAt?.getTime();
-      const src = asset?.fichier ? urlAssetMedia(asset.fichier) + (fileAt === undefined ? "" : `?v=${fileAt}`) : null;
+      const src = asset?.fichier ? urlAssetMedia(asset.fichier) : null;
       const job = entry.job;
       const drawing = job?.phase === "image" ? drawings.get(job.generationId) : undefined;
       const drawnFrom = src ? displayedImageSource(entry, fileAt, drawing) : null;

@@ -90,6 +90,13 @@ test("depuisCompilationH3ir : le manifeste devient les références (images par 
   ]);
 });
 
+test("depuisCompilationH3ir : un effet (rôle style) garde sa référence faible", () => {
+  const base = resultat();
+  const manifest = base.compilation.manifest.map((m, i) => (i === 0 ? { ...m, role: "style" } : m));
+  const refs = apresDe(resultat({ compilation: { ...base.compilation, manifest } })).refs!;
+  assert.deepEqual(refs.map((r) => r.retention).sort(), [null, "weak_reference"]);
+});
+
 test("depuisCompilationH3ir : les avertissements disent le moteur, l'essai, la seed, les diagnostics et ceux du brief", () => {
   const c = fiche(resultat({ avertissements: ["Le plan n'a pas de seed utilisable."] }));
   const textes = c.avertissements!.map((w) => `${w.type}|${w.texte}`);

@@ -100,6 +100,8 @@ test("images: the displayed source follows the adopted file and detects manual r
   assert.equal(displayedImageSource(current, 100, drawing("en_cours")), "old");
   assert.equal(displayedImageSource(current, 123, drawing("termine", true)), "new");
   assert.equal(displayedImageSource(current, 200, drawing("termine", true)), null);
+  // Written before `madeAt` existed.
+  assert.equal(displayedImageSource({ assetId: 1, name: "Maya", made: "old", job: null }, 200), "old");
 });
 
 test("rename: whole words only, all at once", () => {
