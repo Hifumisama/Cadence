@@ -1,28 +1,13 @@
 import Link from "next/link";
-import { ConceptionAssistant } from "@/components/design/DesignAssistant";
-import type { StyleVue } from "@/components/design/types";
+import { styleViews } from "@/components/design/style-views";
+import { FormAssistant } from "@/components/form/FormAssistant";
 import { Topbar } from "@/components/ui/Topbar";
-import { styleUtilisable } from "@/lib/styles/library";
-import { listerStyles } from "@/lib/styles/styles-db";
-import { familleDuStyle } from "@/lib/styles/showcase";
 
 export const dynamic = "force-dynamic";
 
-/** A project's design: the choices made before telling the story (format, genre, tone, duration, language, style), then the
- * meeting with the screenwriter. Only ready-to-use styles (with their short clause for video) are offered; the presentation
- * image is optional (`data/styles/<id>/apercu.webp`, generated once and for all). Styles come from the `styles` table. */
+/** A new film, through the form. Nothing is created before the pitch is validated: until then the draft lives in the browser session;
+ * the project then continues on `/p/<id>/formulaire`. */
 export default async function NouveauProjetPage() {
-  const styles: StyleVue[] = (await listerStyles())
-    .filter(styleUtilisable)
-    .map((s) => ({
-      id: s.id,
-      nom: s.nom,
-      famille: familleDuStyle(s.id),
-      descriptor: s.descriptor,
-      clause: s.clause ?? "",
-      apercu: s.apercus.length > 0,
-    }));
-
   return (
     <>
       <Topbar
@@ -35,7 +20,7 @@ export default async function NouveauProjetPage() {
         }
       />
       <main>
-        <ConceptionAssistant styles={styles} />
+        <FormAssistant projectId={null} initial={null} styles={await styleViews()} />
       </main>
     </>
   );

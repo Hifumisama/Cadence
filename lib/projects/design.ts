@@ -13,6 +13,10 @@ import type { StyleBibliotheque } from "../styles/library";
 export const LANGUES_DIALOGUES = ["Français", "English", "日本語", "한국어", "中文", "Deutsch", "Русский", "Português", "Español", "Italiano"] as const;
 export const SANS_DIALOGUE = "Sans dialogue";
 export const LANGUE_PAR_DEFAUT = "Français";
+export const LANGUAGE_CHOICES: readonly string[] = [...LANGUES_DIALOGUES, SANS_DIALOGUE];
+
+/** The presentation image of a free style, relative to `styles/`: a uuid in this exact form (never a path coming from the client). */
+export const FREE_STYLE_IMAGE_PATTERN = /^libres\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
 
 export const DUREE_MIN_SECONDES = 30;
 export const DUREE_MAX_SECONDES = 1800; // 30 min (2026-11-24: 60 and 90 min removed, not ready for that). Beyond 10 min it is experimental (the screenplay of an episode struggles with hundreds of clips).

@@ -26,7 +26,7 @@ const TRIS: { cle: Tri; label: string }[] = [
 ];
 
 function categorieDe(p: ProjectListItem): Categorie {
-  if (p.conceptionEnCours) return "conception";
+  if (p.conceptionEnCours || p.formulaireEnCours) return "conception";
   const phase = phaseDe(p.buckets);
   if (phase === "prod") return "prod";
   if (phase === "fini") return "fini";
@@ -83,7 +83,7 @@ export function ListeProjets({ projets }: { projets: ProjectListItem[] }) {
     return (
       <div className="accueil-vide">
         <h2>Aucun projet pour l&rsquo;instant</h2>
-        <p>Un projet est un film : on y règle le style, la durée et la langue, puis un entretien en pose le brief.</p>
+        <p>Un projet est un film : on en écrit le pitch, puis on choisit son style, étape par étape.</p>
         <Link className="btn btn-gold" href="/nouveau">
           <Icone nom="ajouter" taille={15} /> Créer le premier projet
         </Link>

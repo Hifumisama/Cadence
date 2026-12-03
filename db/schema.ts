@@ -733,6 +733,18 @@ export const conceptions = pgTable("conceptions", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// The draft of a film created through the form (lib/form/draft.ts): one per project. `statut`: en_cours | clappe.
+// `version` guards concurrent writes (the screen and the worker both write `contenu`).
+export const formulaires = pgTable("formulaires", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").notNull().unique().references(() => projects.id, { onDelete: "cascade" }),
+  statut: varchar("statut", { length: 10 }).notNull().default("en_cours"),
+  contenu: jsonb("contenu").notNull(),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // A batch of changes set aside, never applied without the user. `statut`:
 // en_generation | prete | appliquee | annulee | echouee. The conversation
 // may disappear (overwritten) without taking the history with it: `set null`. `parentId` =

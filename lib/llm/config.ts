@@ -105,6 +105,8 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "references-plan": 800,
   // One paragraph and the list of additions: ~400 expected tokens.
   pitch: 1000,
+  // The same, with the tone and the title.
+  "form-pitch": 1100,
   "pitch-idea": 300,
 };
 

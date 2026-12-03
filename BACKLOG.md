@@ -11,6 +11,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
   - Décidé le 2026-12-01 : les deux modes de création sont gardés, avec réflexion (40 à 75 s, suit mieux les consignes) et sans (2 à 4 s). Les retouches se font sans réflexion. Le pitch tient lieu de synopsis et dit la fin.
   - Écartés après essai : texte à trous, six lignes à valider.
   - Reste : un parcours complet en vrai (pitch, entretien, clap) ; juger les histoires (encore inégales, surtout comédie et film long).
+- **Formulaire test : de l'idée à la production sans entretien** (moyen, branche `formulaire-test`, plan dans `.scratch/formulaire-test/`). Lot 1 codé le 2026-12-03 : `/nouveau` mène au formulaire (pitch avec format, genre, ton et titre ; puis style), brouillon serveur (table `formulaires`, migration 0090) dès la validation du pitch, reprise depuis la carte du projet. L'entretien reste intact sur `/nouveau/entretien`. Pas encore vu en vrai ; les étapes suivantes sont annoncées.
 
 ## Prochain (3 au plus)
 1. **Leçons du film 264 pour le scénariste et le scénario** (moyen). Le film le plus abouti ; plans 1 à 5 sans retouche. À traduire en règles :

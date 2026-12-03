@@ -10,7 +10,7 @@ import { db } from "@/db";
 import { projects } from "@/db/schema";
 import { creerProjetSansRedirection } from "@/app/projects/actions";
 import { ouvrirConversation } from "@/lib/agents/service-conversation";
-import { DUREE_MAX_SECONDES, DUREE_MIN_SECONDES, GENRES, INTENTIONS_MUSIQUE, intentionMusiqueTexte, resoudreStyle, validerConception } from "@/lib/projects/design";
+import { DUREE_MAX_SECONDES, DUREE_MIN_SECONDES, FREE_STYLE_IMAGE_PATTERN, GENRES, INTENTIONS_MUSIQUE, intentionMusiqueTexte, resoudreStyle, validerConception } from "@/lib/projects/design";
 import { ecrireConception, poserStyleDuProjet } from "@/lib/projects/design-db";
 import { IDEES_RETENUES, minutesSecondes } from "@/lib/projects/design-ui";
 import { MEDIA_ROOT, TAILLE_MAX_UPLOAD_ASSET } from "@/lib/media";
@@ -27,9 +27,7 @@ import { demanderAnnulation } from "@/lib/tasks/cancellation-db";
 
 type Echec = { ok: false; erreur: string };
 
-/** Images of free styles live under `styles/libres/` (same folder as the library previews, `styles/<id>.webp`). The name
- * is a uuid: we only accept it in this exact form (never a path coming from the client). */
-const MOTIF_IMAGE_LIBRE = /^libres\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
+/** Images of free styles live under `styles/libres/` (same folder as the library previews, `styles/<id>.webp`). */
 const LARGEUR_IMAGE_STYLE = 720;
 const HAUTEUR_IMAGE_STYLE = 1080; // 2:3
 
@@ -178,7 +176,7 @@ export async function creerProjetConcu(brut: unknown): Promise<{ ok: true; proje
   if (!valide.ok) return { ok: false, erreur: valide.erreurs.join(" ") };
   const conception = valide.valeur;
   if (!conception.pitch) return { ok: false, erreur: "Il manque le pitch du film." };
-  if (conception.style.source === "libre" && conception.style.image && !MOTIF_IMAGE_LIBRE.test(conception.style.image)) {
+  if (conception.style.source === "libre" && conception.style.image && !FREE_STYLE_IMAGE_PATTERN.test(conception.style.image)) {
     return { ok: false, erreur: "Image de style invalide : dépose-la à nouveau." };
   }
   const style = resoudreStyle(conception, bibliotheque);

@@ -24,7 +24,7 @@ function Apercu({ fichier, classe = "", etiquette, ratio, largeur = 768 }: { fic
   );
 }
 
-export function SceneStyle({ etat, maj, styles }: PropsScene & { styles: StyleVue[] }) {
+export function SceneStyle({ etat, maj, styles, acte = "Acte 04" }: PropsScene & { styles: StyleVue[]; acte?: string }) {
   const libreChoisi = etat.style?.source === "libre";
   const choisiId = etat.style?.source === "bibliotheque" ? etat.style.styleId : null;
   const choisir = (id: string, carte: HTMLElement) => {
@@ -38,7 +38,7 @@ export function SceneStyle({ etat, maj, styles }: PropsScene & { styles: StyleVu
 
   return (
     <>
-      <EnteteScene acte="Acte 04" titre={<>Quel <em>style graphique</em> pour ce film ?</>} />
+      <EnteteScene acte={acte} titre={<>Quel <em>style graphique</em> pour ce film ?</>} />
 
       {/* One grid, no family titles (2026-11-24: the styles are different enough to speak for themselves); the chosen one takes four cells. */}
       <div className="cn-grille-styles" role="list">

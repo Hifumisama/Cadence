@@ -1,0 +1,371 @@
+import { PITCH_MAX_LENGTH, PITCH_MIN_LENGTH } from "../pitch/pitch";
+import { IDEES_RETENUES, styleComplet, type StyleChoisi } from "../projects/design-ui";
+import {
+  DUREE_MIN_SECONDES,
+  DUREE_PAR_DEFAUT_SECONDES,
+  LANGUAGE_CHOICES,
+  LANGUE_PAR_DEFAUT,
+  RYTHME_PAR_DEFAUT,
+} from "../projects/design";
+
+/** The draft of a film created through the form (`formulaires.contenu`; before the project exists, the browser session holds it).
+ * Pure: shape, tolerant reading, edits, versions. THE CONTRACT of the form's lots: .scratch/formulaire-test/contracts.md. */
+
+const DRAFT_SCHEMA = 1;
+export const FORM_MAX_SECONDS = 180;
+export const TITLE_MAX = 80;
+export const TONE_MAX = 80;
+export const GENRE_MAX = 60;
+export const IDEA_MAX = 600;
+export const CHANGE_MAX = 600;
+export const UNTITLED = "Sans titre";
+const GENRE_TONE_MAX = 120; // the ceiling of `conception.pitch.genreTon`
+
+/** One document per step, in the order of the steps. */
+export const DOCUMENT_KEYS = ["pitch", "style", "cast", "sets", "sequence", "elements", "music", "review"] as const;
+export type DocumentKey = (typeof DOCUMENT_KEYS)[number];
+
+export const STEP_LABELS: Record<DocumentKey, string> = {
+  pitch: "Pitch",
+  style: "Style",
+  cast: "Personnages",
+  sets: "Décors",
+  sequence: "Séquence",
+  elements: "Objets et effets",
+  music: "Musique",
+  review: "Relecture et clap",
+};
+
+/** The steps that work; the others are shown as coming. A lot that delivers a step adds it here. */
+export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style"];
+
+export type Versioned<T> = {
+  current: T | null;
+  /** One previous version, to go back to. */
+  previous: T | null;
+  /** Bumped by every change of the document (and of the inputs it is validated with). */
+  revision: number;
+  /** The revision the user validated; the document is validated while it equals `revision`. */
+  validatedRevision: number | null;
+  /** Fingerprint of the sources each card or item was written from (`_`: the whole document). Written and read by later lots. */
+  sources: Record<string, string>;
+};
+
+type PitchValue = {
+  text: string;
+  additions: { ingredient: string; added: string }[];
+  tone: string;
+  title: string;
+  /** The user typed in this version: further typing stays in it. */
+  byHand: boolean;
+  /** Typed by the user: a new proposal keeps it. */
+  toneByHand: boolean;
+  titleByHand: boolean;
+};
+
+/** A document of a later lot: an object whose shape that lot defines. */
+type LooseValue = Record<string, unknown>;
+
+type Documents = {
+  pitch: Versioned<PitchValue>;
+  style: Versioned<StyleChoisi>;
+  cast: Versioned<LooseValue>;
+  sets: Versioned<LooseValue>;
+  sequence: Versioned<LooseValue>;
+  elements: Versioned<LooseValue>;
+  music: Versioned<LooseValue>;
+  review: Versioned<LooseValue>;
+};
+
+/** What the user sets on the pitch screen, outside the versioned text. */
+type FormInputs = {
+  durationSeconds: number;
+  /** A dialogue language, or « Sans dialogue ». */
+  language: string;
+  genre: string;
+  idea: string;
+  /** The ideas the model proposed (while the field holds one, another may replace it). */
+  proposedIdeas: string[];
+  /** Reasoning, for the creation of the pitch only. */
+  thinking: boolean;
+};
+
+const TASK_KINDS = ["idea", "pitch", "revision"] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+export type PendingTask = { runUuid: string; kind: TaskKind; since: number };
+
+export type FormDraft = {
+  schema: typeof DRAFT_SCHEMA;
+  /** Where to resume. */
+  step: DocumentKey;
+  inputs: FormInputs;
+  documents: Documents;
+  /** Writings under way in the worker's queue, by task key (`pitch`; later lots may add `cast:<card>`…). */
+  tasks: Record<string, PendingTask>;
+};
+
+const emptyDocument = <T>(): Versioned<T> => ({ current: null, previous: null, revision: 0, validatedRevision: null, sources: {} });
+
+const EMPTY_PITCH: PitchValue = { text: "", additions: [], tone: "", title: "", byHand: true, toneByHand: false, titleByHand: false };
+
+export function emptyDraft(): FormDraft {
+  return {
+    schema: DRAFT_SCHEMA,
+    step: "pitch",
+    inputs: { durationSeconds: DUREE_PAR_DEFAUT_SECONDES, language: LANGUE_PAR_DEFAUT, genre: "", idea: "", proposedIdeas: [], thinking: true },
+    documents: {
+      pitch: emptyDocument(),
+      style: emptyDocument(),
+      cast: emptyDocument(),
+      sets: emptyDocument(),
+      sequence: emptyDocument(),
+      elements: emptyDocument(),
+      music: emptyDocument(),
+      review: emptyDocument(),
+    },
+    tasks: {},
+  };
+}
+
+// --- reading -----------------------------------------------------------------
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const isObj = (v: unknown): boolean => v != null && typeof v === "object" && !Array.isArray(v);
+const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+const natural = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
+
+function readPitchValue(v: unknown): PitchValue | null {
+  if (!isObj(v)) return null;
+  const o = obj(v);
+  const additions = (Array.isArray(o.additions) ? o.additions : [])
+    .map(obj)
+    .map((a) => ({ ingredient: str(a.ingredient, 40), added: str(a.added, 200) }))
+    .filter((a) => a.ingredient && a.added)
+    .slice(0, 10);
+  return {
+    text: str(o.text, PITCH_MAX_LENGTH),
+    additions,
+    tone: str(o.tone, TONE_MAX),
+    title: str(o.title, TITLE_MAX),
+    byHand: o.byHand === true,
+    toneByHand: o.toneByHand === true,
+    titleByHand: o.titleByHand === true,
+  };
+}
+
+function readStyleValue(v: unknown): StyleChoisi | null {
+  const o = obj(v);
+  if (o.source === "bibliotheque" && typeof o.styleId === "string") return { source: "bibliotheque", styleId: str(o.styleId, 120) };
+  if (o.source !== "libre") return null;
+  const image = str(o.image, 120);
+  return { source: "libre", nom: str(o.nom, 120), promptImage: str(o.promptImage, 20_000), clause: str(o.clause, 20_000), ...(image ? { image } : {}) };
+}
+
+const readLoose = (v: unknown): LooseValue | null => (isObj(v) ? obj(v) : null);
+
+function readDocument<T>(v: unknown, read: (x: unknown) => T | null): Versioned<T> {
+  const o = obj(v);
+  return {
+    current: read(o.current),
+    previous: read(o.previous),
+    revision: natural(o.revision) ?? 0,
+    validatedRevision: natural(o.validatedRevision),
+    sources: Object.fromEntries(Object.entries(obj(o.sources)).filter((e): e is [string, string] => typeof e[1] === "string")),
+  };
+}
+
+function readInputs(v: unknown): FormInputs {
+  const o = obj(v);
+  const start = emptyDraft().inputs;
+  const duration = natural(o.durationSeconds);
+  return {
+    durationSeconds: duration != null && duration >= DUREE_MIN_SECONDES && duration <= FORM_MAX_SECONDS ? duration : start.durationSeconds,
+    language: typeof o.language === "string" && LANGUAGE_CHOICES.includes(o.language) ? o.language : start.language,
+    genre: str(o.genre, GENRE_MAX),
+    idea: str(o.idea, IDEA_MAX),
+    proposedIdeas: (Array.isArray(o.proposedIdeas) ? o.proposedIdeas : []).map((i) => str(i, IDEA_MAX)).filter(Boolean).slice(-IDEES_RETENUES),
+    thinking: o.thinking !== false,
+  };
+}
+
+function readTasks(v: unknown): Record<string, PendingTask> {
+  const read = Object.entries(obj(v)).flatMap(([key, t]): [string, PendingTask][] => {
+    const o = obj(t);
+    const known = (TASK_KINDS as readonly unknown[]).includes(o.kind);
+    return typeof o.runUuid === "string" && typeof o.since === "number" && known ? [[key, { runUuid: o.runUuid, kind: o.kind as TaskKind, since: o.since }]] : [];
+  });
+  return Object.fromEntries(read);
+}
+
+/** Reads a draft from the database or the browser session. An unexpected value falls back to its starting value, never an error. */
+export function readDraft(raw: unknown): FormDraft {
+  const o = obj(raw);
+  const d = obj(o.documents);
+  return {
+    schema: DRAFT_SCHEMA,
+    step: (DOCUMENT_KEYS as readonly unknown[]).includes(o.step) ? (o.step as DocumentKey) : "pitch",
+    inputs: readInputs(o.inputs),
+    documents: {
+      pitch: readDocument(d.pitch, readPitchValue),
+      style: readDocument(d.style, readStyleValue),
+      cast: readDocument(d.cast, readLoose),
+      sets: readDocument(d.sets, readLoose),
+      sequence: readDocument(d.sequence, readLoose),
+      elements: readDocument(d.elements, readLoose),
+      music: readDocument(d.music, readLoose),
+      review: readDocument(d.review, readLoose),
+    },
+    tasks: readTasks(o.tasks),
+  };
+}
+
+// --- documents ---------------------------------------------------------------
+
+export const isValidated = (doc: Versioned<unknown>): boolean => doc.current != null && doc.validatedRevision === doc.revision;
+
+const withDocument = <K extends DocumentKey>(draft: FormDraft, key: K, doc: Documents[K]): FormDraft => ({ ...draft, documents: { ...draft.documents, [key]: doc } });
+
+export function validateDocument(draft: FormDraft, key: DocumentKey): FormDraft {
+  const doc = draft.documents[key];
+  return withDocument(draft, key, { ...doc, validatedRevision: doc.revision });
+}
+
+/** Whether there is a previous version worth going back to. */
+export const canRevertPitch = (draft: FormDraft): boolean => Boolean(draft.documents.pitch.previous?.text.trim());
+
+export const isReachable = (draft: FormDraft, step: DocumentKey): boolean =>
+  step === "pitch" || (AVAILABLE_STEPS.includes(step) && isValidated(draft.documents.pitch));
+
+export const resumeStep = (draft: FormDraft): DocumentKey => (isReachable(draft, draft.step) ? draft.step : "pitch");
+
+// --- edits -------------------------------------------------------------------
+
+type PitchPatch = Partial<Pick<PitchValue, "text" | "tone" | "title">>;
+
+/** What the screen changes in the draft. The same reducer runs in the browser (shown at once) and on the server (saved), so that a
+ * save never overwrites what the worker wrote in the meantime. */
+export type DraftOp =
+  | { type: "inputs"; patch: Partial<Omit<FormInputs, "proposedIdeas">> }
+  | { type: "pitchEdit"; patch: PitchPatch }
+  | { type: "pitchRevert" }
+  | { type: "style"; style: StyleChoisi | null }
+  | { type: "step"; step: DocumentKey }
+  | { type: "dropTask"; key: string; runUuid: string };
+
+/** Typing opens ONE hand-made version (going back returns to the text as it was), then keeps writing in it. */
+function editPitch(doc: Versioned<PitchValue>, patch: PitchPatch): Versioned<PitchValue> {
+  const base = doc.current ?? EMPTY_PITCH;
+  const current: PitchValue = {
+    ...base,
+    ...patch,
+    byHand: true,
+    toneByHand: patch.tone === undefined ? base.toneByHand : patch.tone.trim() !== "",
+    titleByHand: patch.title === undefined ? base.titleByHand : patch.title.trim() !== "",
+  };
+  const previous = doc.current && !doc.current.byHand && doc.current.text.trim() ? doc.current : doc.previous;
+  return { ...doc, current, previous, revision: doc.revision + 1 };
+}
+
+const sameStyle = (a: StyleChoisi | null, b: StyleChoisi | null) => JSON.stringify(a) === JSON.stringify(b);
+const styleIdentity = (s: StyleChoisi | null) => (!s ? "" : s.source === "libre" ? "libre" : s.styleId);
+
+export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
+  switch (op.type) {
+    case "inputs": {
+      const inputs = readInputs({ ...draft.inputs, ...op.patch });
+      // Format and genre are validated with the pitch (the project's design holds them).
+      const bumps = (["durationSeconds", "language", "genre"] as const).some((k) => inputs[k] !== draft.inputs[k]);
+      const next = { ...draft, inputs };
+      return bumps ? withDocument(next, "pitch", { ...draft.documents.pitch, revision: draft.documents.pitch.revision + 1 }) : next;
+    }
+    case "pitchEdit":
+      return withDocument(draft, "pitch", editPitch(draft.documents.pitch, op.patch));
+    case "pitchRevert": {
+      const doc = draft.documents.pitch;
+      if (!canRevertPitch(draft)) return draft;
+      // A swap: going back twice returns to where one was.
+      return withDocument(draft, "pitch", { ...doc, current: doc.previous, previous: doc.current, revision: doc.revision + 1 });
+    }
+    case "style": {
+      const doc = draft.documents.style;
+      if (sameStyle(doc.current, op.style)) return draft;
+      const previous = doc.current && styleIdentity(doc.current) !== styleIdentity(op.style) ? doc.current : doc.previous;
+      return withDocument(draft, "style", { ...doc, current: op.style, previous, revision: doc.revision + 1 });
+    }
+    case "step":
+      return isReachable(draft, op.step) ? { ...draft, step: op.step } : draft;
+    case "dropTask":
+      return draft.tasks[op.key]?.runUuid === op.runUuid ? { ...draft, tasks: withoutTask(draft.tasks, op.key) } : draft;
+  }
+}
+
+// --- tasks -------------------------------------------------------------------
+
+const withoutTask = (tasks: FormDraft["tasks"], key: string) => Object.fromEntries(Object.entries(tasks).filter(([k]) => k !== key));
+
+export const startTask = (draft: FormDraft, key: string, task: PendingTask): FormDraft => ({ ...draft, tasks: { ...draft.tasks, [key]: task } });
+
+export type PitchResult = { pitch: string; additions: { ingredient: string; added: string }[]; tone: string; title: string };
+
+/** What a finished writing brings: a new idea in the field, or a new version of the pitch. A result whose task is no longer the
+ * pending one (cancelled, replaced) is ignored. */
+export function applyPitchTask(draft: FormDraft, runUuid: string, result: unknown): FormDraft {
+  const task = draft.tasks.pitch;
+  if (task?.runUuid !== runUuid) return draft;
+  const done = { ...draft, tasks: withoutTask(draft.tasks, "pitch") };
+  if (task.kind === "idea") {
+    const idea = str(obj(result).idea, IDEA_MAX).trim();
+    if (!idea) return done;
+    return { ...done, inputs: { ...done.inputs, idea, proposedIdeas: [...done.inputs.proposedIdeas, idea].slice(-IDEES_RETENUES) } };
+  }
+  const r = result as PitchResult;
+  const doc = done.documents.pitch;
+  const before = doc.current;
+  // A new proposal keeps the tone and title the user typed; a change they asked for may move them.
+  const keepTone = task.kind === "pitch" && before?.toneByHand === true;
+  const keepTitle = task.kind === "pitch" && before?.titleByHand === true;
+  const current = readPitchValue({
+    text: str(r.pitch, PITCH_MAX_LENGTH).trim(),
+    additions: r.additions,
+    tone: keepTone ? before.tone : str(r.tone, TONE_MAX).trim(),
+    title: keepTitle ? before.title : str(r.title, TITLE_MAX).trim(),
+    byHand: false,
+    toneByHand: keepTone,
+    titleByHand: keepTitle,
+  })!;
+  const previous = before?.text.trim() ? before : doc.previous;
+  return withDocument(done, "pitch", { ...doc, current, previous, revision: doc.revision + 1 });
+}
+
+// --- validation --------------------------------------------------------------
+
+export function pitchProblem(draft: FormDraft): string | null {
+  if (draft.tasks.pitch) return "Le scénariste écrit encore.";
+  const length = draft.documents.pitch.current?.text.trim().length ?? 0;
+  if (length < PITCH_MIN_LENGTH) return "Fais proposer un pitch, ou écris le tien.";
+  return length > PITCH_MAX_LENGTH ? `Le pitch fait au plus ${PITCH_MAX_LENGTH} caractères.` : null;
+}
+
+export function styleProblem(draft: FormDraft, usable: (id: string) => boolean): string | null {
+  if (!isValidated(draft.documents.pitch)) return "Valide d'abord ton pitch.";
+  return styleComplet(draft.documents.style.current, usable) ? null : "Choisis un style, ou écris le tien.";
+}
+
+export const projectName = (draft: FormDraft): string => draft.documents.pitch.current?.title.trim() || UNTITLED;
+
+/** The project's design as the form states it (raw: `validerConception` checks it). Written only once the style is validated. */
+export function designFromDraft(draft: FormDraft): Record<string, unknown> {
+  const { inputs, documents } = draft;
+  const pitch = documents.pitch.current;
+  const genreTon = [inputs.genre.trim(), pitch?.tone.trim()].filter(Boolean).join(" · ").slice(0, GENRE_TONE_MAX);
+  return {
+    genres: [],
+    dureeSecondes: inputs.durationSeconds,
+    rythme: RYTHME_PAR_DEFAUT,
+    dureeChoisie: true,
+    langue: inputs.language,
+    langueChoisie: true,
+    style: documents.style.current ?? undefined,
+    ...(pitch?.text.trim() ? { pitch: { texte: pitch.text.trim(), ...(genreTon ? { genreTon } : {}) } } : {}),
+  };
+}

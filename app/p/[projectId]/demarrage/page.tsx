@@ -7,6 +7,7 @@ import { Topbar } from "@/components/ui/Topbar";
 import { db } from "@/db";
 import { lireEstimationPreparation, lireVueCreation } from "@/lib/agents/creation-view";
 import { ouvrirConversation } from "@/lib/agents/service-conversation";
+import { readForm } from "@/lib/form/draft-db";
 import { lireConception } from "@/lib/projects/design-db";
 import { MEDIA_ROOT, posterSrc } from "@/lib/media";
 import { getProject } from "@/lib/queries";
@@ -21,6 +22,9 @@ export default async function DemarragePage({ params }: { params: Promise<{ proj
   const pid = Number(projectId);
   const projet = Number.isInteger(pid) ? await getProject(pid) : null;
   if (!projet) notFound();
+  // A project created through the form never goes to the interview.
+  const form = await readForm(db, pid);
+  if (form) redirect(form.status === "en_cours" ? `/p/${pid}/formulaire` : `/p/${pid}`);
 
   const conception = await lireConception(db, pid);
   if (!conception) redirect(`/p/${pid}`);

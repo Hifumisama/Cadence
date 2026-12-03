@@ -1,0 +1,217 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstWriting, requestWriting, saveDraft, validateStep, type TaskFollowUp } from "@/app/p/[projectId]/formulaire/actions";
+import { applyOp, applyPitchTask, emptyDraft, readDraft, startTask, type DraftOp, type FormDraft, type TaskKind } from "@/lib/form/draft";
+import type { PitchAsk } from "@/lib/form/pitch-request";
+
+/** The form's draft in the browser. With a project, every change is shown at once then saved on the server as an operation (never the
+ * whole draft: the worker writes in it too). Without one (before the pitch is validated), the draft lives in the browser session. */
+
+const SESSION_KEY = "cadence.form.v1";
+const SAVE_DELAY_MS = 500;
+const FOLLOW_MS = 1500;
+
+/** Consecutive changes of the same kind travel as one. */
+function queued(ops: DraftOp[], op: DraftOp): DraftOp[] {
+  const last = ops.at(-1);
+  if (last?.type === "inputs" && op.type === "inputs") return [...ops.slice(0, -1), { type: "inputs", patch: { ...last.patch, ...op.patch } }];
+  if (last?.type === "pitchEdit" && op.type === "pitchEdit") return [...ops.slice(0, -1), { type: "pitchEdit", patch: { ...last.patch, ...op.patch } }];
+  if ((last?.type === "style" && op.type === "style") || (last?.type === "step" && op.type === "step")) return [...ops.slice(0, -1), op];
+  return [...ops, op];
+}
+
+const SAVE_FAILED = "L’enregistrement a échoué : tes dernières modifications ne sont pas encore sauvées.";
+
+export function useFormDraft(projectId: number | null, initial: FormDraft | null) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<FormDraft>(() => initial ?? emptyDraft());
+  const [restored, setRestored] = useState(projectId != null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [followUp, setFollowUp] = useState<TaskFollowUp | null>(null);
+  /** Counts the changes asked to the model that came back: the screen then empties its field. */
+  const [revisionsDone, setRevisionsDone] = useState(0);
+  const latest = useRef(draft);
+  const queue = useRef<DraftOp[]>([]);
+  const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  const timer = useRef<number | undefined>(undefined);
+  const created = useRef(false);
+
+  const show = useCallback((next: FormDraft) => {
+    latest.current = next;
+    setDraft(next);
+  }, []);
+
+  /** Sends what is waiting, one save at a time; false when it could not be saved (kept for the next try). */
+  const flush = useCallback((): Promise<boolean> => {
+    window.clearTimeout(timer.current);
+    if (projectId == null) return Promise.resolve(true);
+    saving.current = saving.current.then(async () => {
+      const ops = queue.current;
+      if (!ops.length) return true;
+      queue.current = [];
+      const r = await saveDraft(projectId, ops).catch(() => ({ ok: false as const, erreur: SAVE_FAILED }));
+      if (!r.ok) {
+        queue.current = [...ops, ...queue.current];
+        setError(r.erreur);
+        return false;
+      }
+      if (!queue.current.length) show(r.snapshot.draft);
+      return true;
+    });
+    return saving.current;
+  }, [projectId, show]);
+
+  const change = useCallback(
+    (op: DraftOp) => {
+      const next = applyOp(latest.current, op);
+      if (next === latest.current) return;
+      show(next);
+      if (projectId == null) return;
+      queue.current = queued(queue.current, op);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
+    },
+    [projectId, show, flush],
+  );
+
+  const refresh = useCallback(async () => {
+    if (projectId == null || !(await flush())) return;
+    const r = await loadDraft(projectId).catch(() => null);
+    if (r?.ok && !queue.current.length) show(r.snapshot.draft);
+  }, [projectId, flush, show]);
+
+  // Resume. Without a project: from the browser session. With one: read again (a page brought back by the history may be old).
+  useEffect(() => {
+    if (projectId != null) {
+      void refresh();
+      return;
+    }
+    try {
+      const saved = window.sessionStorage.getItem(SESSION_KEY);
+      if (saved) show(readDraft(JSON.parse(saved)));
+    } catch {
+      /* storage unavailable or unreadable: we start from zero */
+    }
+    setRestored(true);
+  }, [projectId, refresh, show]);
+
+  useEffect(() => {
+    if (projectId != null || !restored || created.current) return;
+    try {
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(draft));
+    } catch {
+      /* same */
+    }
+  }, [projectId, restored, draft]);
+
+  // Leaving with unsaved typing: send it, and let the browser ask for confirmation.
+  useEffect(() => {
+    const leaving = (e: BeforeUnloadEvent) => {
+      if (!queue.current.length) return;
+      void flush();
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", leaving);
+    return () => {
+      window.removeEventListener("beforeunload", leaving);
+      void flush();
+    };
+  }, [flush]);
+
+  // Follows the writing under way: its result joins the draft (written by the worker when there is a project), a failure is said.
+  const task = draft.tasks.pitch;
+  const runUuid = task?.runUuid;
+  const kind: TaskKind | undefined = task?.kind;
+  useEffect(() => {
+    if (!runUuid) return;
+    setFollowUp(null);
+    let over = false;
+    const read = async () => {
+      const r = await readWriting(runUuid).catch(() => null); // the server is restarting: next round
+      if (over || !r) return;
+      const next = r.ok ? r.followUp : null;
+      setFollowUp(next);
+      if (next && (next.statut === "en_attente" || next.statut === "en_cours")) return;
+      over = true;
+      clearInterval(interval);
+      if (next?.statut === "termine") {
+        if (projectId == null) show(applyPitchTask(latest.current, runUuid, next.result));
+        else await refresh();
+        if (kind === "revision") setRevisionsDone((n) => n + 1);
+      } else if (!r.ok) setError(r.erreur);
+      else if (next?.statut === "echoue") setError(`Le scénariste n’a pas pu répondre. ${next.erreur}`);
+      // Whatever happened, a finished task leaves the draft.
+      if (latest.current.tasks.pitch?.runUuid === runUuid) change({ type: "dropTask", key: "pitch", runUuid });
+    };
+    const interval = setInterval(() => void read(), FOLLOW_MS);
+    void read();
+    return () => {
+      over = true;
+      clearInterval(interval);
+    };
+  }, [runUuid, kind, projectId, show, refresh, change]);
+
+  /** Runs one server request at a time, saying its failure. */
+  const attempt = async (request: () => Promise<string | null>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const refused = await request();
+      if (refused) setError(refused);
+    } catch {
+      setError("La demande n’a pas pu partir. Réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ask = (request: PitchAsk) =>
+    attempt(async () => {
+      if (latest.current.tasks.pitch) return null;
+      if (projectId == null) {
+        const r = await requestFirstWriting(latest.current, request);
+        if (!r.ok) return r.erreur;
+        show(startTask(latest.current, "pitch", r.task));
+        return null;
+      }
+      if (!(await flush())) return SAVE_FAILED;
+      const r = await requestWriting(projectId, request);
+      if (!r.ok) return r.erreur;
+      show(r.snapshot.draft);
+      return null;
+    });
+
+  /** Validates the step on screen. The first validation of the pitch creates the project. */
+  const validate = (step: "pitch" | "style") =>
+    attempt(async () => {
+      if (projectId == null) {
+        const r = await createFormProject(latest.current);
+        if (!r.ok) return r.erreur;
+        created.current = true;
+        try {
+          window.sessionStorage.removeItem(SESSION_KEY);
+        } catch {
+          /* not important */
+        }
+        router.replace(`/p/${r.projectId}/formulaire`);
+        return null;
+      }
+      if (!(await flush())) return SAVE_FAILED;
+      const r = await validateStep(projectId, step);
+      if (!r.ok) return r.erreur;
+      show(r.snapshot.draft);
+      return null;
+    });
+
+  const cancel = () => {
+    if (runUuid) void cancelWriting(runUuid);
+  };
+
+  return { draft, restored, error, busy, followUp, revisionsDone, change, flush, ask, validate, cancel };
+}
+
+export type FormHandle = ReturnType<typeof useFormDraft>;

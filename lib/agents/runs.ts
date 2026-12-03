@@ -7,8 +7,9 @@ import type { EtatTache } from "./types";
 /** LLM tasks of the agent system (agent_runs): queuing and reading the state. */
 
 type DbOuTx = typeof db | Tx;
-/** `pitch`: the design form's pitch, before any project exists; the screen reads the result, the worker applies nothing. */
-export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "pitch";
+/** `pitch`: the design form's pitch, before any project exists; the screen reads the result, the worker applies nothing.
+ * `formulaire`: a writing of the film form; the worker writes it into the project's draft (nothing before the project exists). */
+export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "pitch" | "formulaire";
 
 export async function creerRun(
   d: DbOuTx,

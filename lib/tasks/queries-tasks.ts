@@ -5,7 +5,7 @@ import { tacheDExport } from "../montage/montage-task";
 import type { EtapeDemande, StatutDemande } from "./requests";
 import type { EtapeCreation, StatutCreation } from "../agents/creation";
 import { estDeLaCreation, fenetreDeCreation, tacheDeCreation } from "../agents/creation-task";
-import { and, eq, gte, isNotNull, isNull, ne, or, inArray } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, ne, notInArray, or, inArray } from "drizzle-orm";
 import { versRunLot } from "../agents/batches";
 import { etatLotPourHeader } from "../agents/batches-pure";
 import { ERREUR_ANNULEE } from "./cancellation";
@@ -75,8 +75,8 @@ export async function listerTaches(maintenant: Date = new Date()): Promise<{ tac
         // A conversation TURN (notes, then the agent's reply) goes through the worker's queue, but it lasts a few seconds
         // and the conversation popup already shows it: it has no place in the panel, the badge or the notifications.
         or(isNull(agentRuns.but), ne(agentRuns.but, "tour")),
-        // The design form's pitch has no project, and its step shows its own progress.
-        or(isNull(agentRuns.but), ne(agentRuns.but, "pitch")),
+        // The design form's pitch and the film form's writings: their screens show their own progress.
+        or(isNull(agentRuns.but), notInArray(agentRuns.but, ["pitch", "formulaire"])),
         or(inArray(agentRuns.statut, ["en_attente", "en_cours"]), isNull(agentRuns.vuAt), gte(agentRuns.createdAt, depuis)),
       ),
     );

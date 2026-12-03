@@ -33,12 +33,14 @@ export function ProjectCard({ projet }: { projet: ProjectListItem }) {
   const boutonFermer = useRef<HTMLButtonElement>(null);
   const total = totalBuckets(projet.buckets);
   const etat = ETAT_CARTE[phaseDe(projet.buckets)];
-  const libelleEtat = projet.conceptionEnCours ? "Conception en cours" : etat.label;
-  const classeEtat = projet.conceptionEnCours ? "is-ecriture" : etat.classe;
+  // Still being designed, through the interview or through the form: the card leads back there.
+  const enCreation = projet.conceptionEnCours || projet.formulaireEnCours;
+  const libelleEtat = projet.formulaireEnCours ? "Formulaire en cours" : projet.conceptionEnCours ? "Conception en cours" : etat.label;
+  const classeEtat = enCreation ? "is-ecriture" : etat.classe;
   // Clips but no asset: the project cannot move forward, we point it out.
   const sansAsset = total > 0 && projet.nbAssets === 0;
   const r = projet.resume;
-  const href = projet.conceptionEnCours ? `/p/${projet.id}/demarrage` : `/p/${projet.id}`;
+  const href = projet.formulaireEnCours ? `/p/${projet.id}/formulaire` : projet.conceptionEnCours ? `/p/${projet.id}/demarrage` : `/p/${projet.id}`;
 
   // Drawer open: Escape closes it, the page background no longer scrolls, focus moves to the close button.
   useEffect(() => {
@@ -131,9 +133,9 @@ export function ProjectCard({ projet }: { projet: ProjectListItem }) {
 
                 <footer className="tiroir-pied">
                   <Link href={href} className="btn btn-gold">
-                    {projet.conceptionEnCours ? "Reprendre la conception" : "Ouvrir le projet"} <span aria-hidden="true">→</span>
+                    {projet.formulaireEnCours ? "Reprendre le formulaire" : projet.conceptionEnCours ? "Reprendre la conception" : "Ouvrir le projet"} <span aria-hidden="true">→</span>
                   </Link>
-                  {projet.conceptionEnCours ? null : (
+                  {enCreation ? null : (
                     <Link href={`/p/${projet.id}/brief`} className="btn btn-ghost">
                       Brief
                     </Link>

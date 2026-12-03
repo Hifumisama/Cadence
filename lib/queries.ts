@@ -4,6 +4,7 @@ import {
   briefs,
   conceptions,
   episodes,
+  formulaires,
   jobs,
   scenes,
   planPromptSections,
@@ -58,7 +59,7 @@ export async function getAllProjects() {
   if (tousLesProjets.length === 0) return [];
   const idsProjets = tousLesProjets.map((p) => p.id);
 
-  const [tousLesEpisodes, tousLesPlans, tousLesAssets, conceptionsOuvertes, tousLesBriefs] = await Promise.all([
+  const [tousLesEpisodes, tousLesPlans, tousLesAssets, conceptionsOuvertes, tousLesBriefs, formulairesDesProjets] = await Promise.all([
     db.select().from(episodes).where(inArray(episodes.projectId, idsProjets)),
     db.select({ projectId: plans.projectId, statut: plans.statut }).from(plans).where(inArray(plans.projectId, idsProjets)),
     db.select({ projectId: assets.projectId }).from(assets).where(and(inArray(assets.projectId, idsProjets), horsAffiches)),
@@ -69,9 +70,13 @@ export async function getAllProjects() {
       .where(and(inArray(conceptions.projectId, idsProjets), sql`not exists (select 1 from creations_projet c where c.project_id = ${conceptions.projectId})`)),
     // The unfolded panel of the card: style, arc, duration, language… read from the brief (a « partiel » brief already carries the style).
     db.select({ projectId: briefs.projectId, contenu: briefs.contenu }).from(briefs).where(inArray(briefs.projectId, idsProjets)),
+    db.select({ projectId: formulaires.projectId, statut: formulaires.statut }).from(formulaires).where(inArray(formulaires.projectId, idsProjets)),
   ]);
   const resumeParProjet = new Map(tousLesBriefs.map((b) => [b.projectId, resumeBrief(b.contenu)] as const));
-  const enConception = new Set(conceptionsOuvertes.map((c) => c.projectId));
+  const formulaireOuvert = new Set(formulairesDesProjets.filter((f) => f.statut === "en_cours").map((f) => f.projectId));
+  // A project created through the form is never « in design »: it has no interview.
+  const parFormulaire = new Set(formulairesDesProjets.map((f) => f.projectId));
+  const enConception = new Set(conceptionsOuvertes.map((c) => c.projectId).filter((id) => !parFormulaire.has(id)));
 
   const episodesParProjet = new Map<number, (typeof tousLesEpisodes)[number][]>();
   for (const episode of tousLesEpisodes) {
@@ -93,6 +98,7 @@ export async function getAllProjects() {
     buckets: bucketsParProjet.get(p.id) ?? bucketsVides(),
     nbAssets: assetsParProjet.get(p.id) ?? 0,
     conceptionEnCours: enConception.has(p.id),
+    formulaireEnCours: formulaireOuvert.has(p.id),
     resume: resumeParProjet.get(p.id) ?? null,
   }));
 }

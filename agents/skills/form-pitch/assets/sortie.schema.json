@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Film pitch with tone and title",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pitch", "additions", "tone", "title"],
+  "properties": {
+    "pitch": { "type": "string", "minLength": 1, "maxLength": 1200, "description": "(French) The pitch text: 2 to 5 short sentences." },
+    "additions": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "(French) One item per ingredient you added.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ingredient", "added"],
+        "properties": {
+          "ingredient": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "added": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    },
+    "tone": { "type": "string", "minLength": 1, "maxLength": 80, "description": "(French) How the story is told: 2 to 8 words." },
+    "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "(French) The film's title: 1 to 6 words." }
+  }
+}
