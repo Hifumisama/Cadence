@@ -16,6 +16,7 @@ import {
   TITLE_MAX,
   TONE_MAX,
   applyOp,
+  canRequestReview,
   cardSource,
   isReachable,
   isValidated,
@@ -29,10 +30,12 @@ import {
   type FormDraft,
   type PendingTask,
 } from "@/lib/form/draft";
-import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validatePitch, validateSequence, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
+import { createFormProject as insertFormProject, readForm, settleTasks, updateForm, validateCards, validateMusic, validatePitch, validateSequence, validateStyle, type FormSnapshot } from "@/lib/form/draft-db";
 import { readImageViews, redoImage, syncRegistry, type ImageView } from "@/lib/form/images-db";
 import { SKILL_FORM_CAST, buildCastRequest } from "@/lib/form/cast-request";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
+import { SKILL_FORM_MUSIC, hasMusicDraft, musicRequestInput, musicSource } from "@/lib/form/music";
+import { SKILL_FORM_REVIEW, reviewContext } from "@/lib/form/review";
 import { SKILL_FORM_SEQUENCE, buildSequenceRequest, type SequenceRequest } from "@/lib/form/sequence-request";
 import { SKILL_FORM_PITCH, SKILL_PITCH_IDEA, buildPitchRequest, type PitchRequest } from "@/lib/form/pitch-request";
 import { PITCH_MAX_LENGTH, PITCH_MODEL, reasoningOptions } from "@/lib/pitch/pitch";
@@ -41,6 +44,7 @@ import { listerStyles } from "@/lib/styles/styles-db";
 import { demanderAnnulation } from "@/lib/tasks/cancellation-db";
 import { idSchema, uuidSchema, verifier } from "@/lib/validation/args";
 import { sequenceAskSchemas, sequenceOpSchemas } from "./sequence-schemas";
+import { musicOpSchemas, musicReviewAskSchemas } from "./music-review-schemas";
 
 /** Actions of the film form (pitch, style, the card steps and the sequence). Each returns `{ ok: true, … } | { ok: false, erreur }`: never an exception for a
  * business case. Before the first validation of the pitch there is no project: the draft then comes from the browser session. */
@@ -79,6 +83,7 @@ const opSchema = z.discriminatedUnion("type", [
   z.object({ type: z.enum(["cardAdd", "cardRemove", "cardFirst", "cardRevert"]), document: z.enum(CARD_DOCUMENTS), id: z.string().min(1).max(40) }),
   z.object({ type: z.literal("cardsRevert"), document: z.enum(CARD_DOCUMENTS) }),
   ...sequenceOpSchemas,
+  ...musicOpSchemas,
 ]);
 
 /** `refused`: these changes will never be accepted; the screen drops them instead of sending them again. */
@@ -113,6 +118,7 @@ const askSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("cardsRevision"), document: z.enum(CARD_DOCUMENTS), change: changeSchema }),
   z.object({ kind: z.literal("cardRevision"), document: z.enum(CARD_DOCUMENTS), card: z.string().min(1).max(40), change: changeSchema }),
   ...sequenceAskSchemas(changeSchema),
+  ...musicReviewAskSchemas(changeSchema),
 ]);
 
 /** The style the user validated, if any. */
@@ -122,7 +128,20 @@ async function chosenStyle(draft: FormDraft) {
 }
 
 /** The request as the draft states it, with the style once the user has chosen one (background only for the pitch). */
-async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<PitchRequest | SequenceRequest> {
+async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<Writing | Failure> {
+  if (ask.kind === "music" || ask.kind === "musicRevision") {
+    const current = draft.documents.music.current;
+    if (!current || current.intention === "aucune") return { ok: false, erreur: "Choisis une musique discrète ou présente." };
+    if (ask.kind === "musicRevision" && (!ask.change.trim() || !hasMusicDraft(current))) return { ok: false, erreur: "Indique ce que tu veux changer dans la direction musicale." };
+    return { ok: true, skill: SKILL_FORM_MUSIC, input: musicRequestInput(draft, ask), kind: ask.kind, thinking: false };
+  }
+  if (ask.kind === "review") {
+    if (!canRequestReview(draft)) return { ok: false, erreur: "Valide les étapes précédentes avant de lancer la relecture." };
+    const input = reviewContext(draft);
+    return input
+      ? { ok: true, skill: SKILL_FORM_REVIEW, input, kind: ask.kind, thinking: false }
+      : { ok: false, erreur: "Il faut une séquence à relire." };
+  }
   const style = await chosenStyle(draft);
   const name = style ? style.nom || "Style libre" : "";
   if (ask.kind === "sequence" || ask.kind === "sequenceRevision" || ask.kind === "piecesRevision") return buildSequenceRequest(draft, ask, name ? { visualStyle: name } : {});
@@ -135,12 +154,13 @@ async function writingRequest(draft: FormDraft, ask: FormAsk): Promise<PitchRequ
 
 /** Posts the writing in the worker's queue (the graphics card is shared with the renders). Without a conversation: nothing of it is read
  * as the author's words, and the screen shows its progress itself. */
-type Writing = Extract<PitchRequest | SequenceRequest, { ok: true }>;
+type Writing = Extract<PitchRequest | SequenceRequest, { ok: true }>
+  | { ok: true; skill: typeof SKILL_FORM_REVIEW; input: NonNullable<ReturnType<typeof reviewContext>>; kind: "review"; thinking: false };
 
 async function postWriting(d: Parameters<typeof creerRun>[0], request: Writing, projectId: number | null) {
   const run = await creerRun(d, {
     skill: request.skill,
-    entree: [{ role: "user", content: request.input }],
+    entree: typeof request.input === "string" ? [{ role: "user", content: request.input }] : request.input,
     but: "formulaire",
     projectId,
     conversationId: null,
@@ -151,9 +171,12 @@ async function postWriting(d: Parameters<typeof creerRun>[0], request: Writing, 
 
 /** The task as the draft records it, with the state it was asked from (`draft`: the one the request was built on). */
 function taskOf(runUuid: string, request: Writing, draft: FormDraft, ask: FormAsk): PendingTask {
-  const source = !("document" in ask) ? {} : { source: ask.document === "sequence" ? sequenceSource(draft) : cardSource(draft, ask.document) };
+  let source: string | undefined;
+  if ("document" in ask && ask.document !== "review") {
+    source = ask.document === "music" ? musicSource(draft) : ask.document === "sequence" ? sequenceSource(draft) : cardSource(draft, ask.document);
+  }
   const targets = "targets" in request && request.targets ? { targets: request.targets } : {};
-  return { runUuid, kind: request.kind, since: Date.now(), base: taskBase(draft, taskKeyOf(ask), request.kind), ...source, ...targets };
+  return { runUuid, kind: request.kind, since: Date.now(), base: taskBase(draft, taskKeyOf(ask), request.kind), ...(source === undefined ? {} : { source }), ...targets };
 }
 
 /** A writing before the project exists: the screen keeps the task and applies its result to its own draft. */
@@ -179,6 +202,7 @@ export async function requestWriting(projectId: number, ask: unknown): Promise<S
     const document = "document" in asked ? asked.document : "pitch";
     if (asked.kind === "cards" && asked.auto && (isWriting(form.draft, document) || form.draft.documents[asked.document].current?.cards.length)) return { ok: true, snapshot: form };
     if (asked.kind === "sequence" && asked.auto && (isWriting(form.draft, document) || form.draft.documents.sequence.current?.scenes.length)) return { ok: true, snapshot: form };
+    if (asked.kind === "music" && asked.auto && (isWriting(form.draft, document) || hasMusicDraft(form.draft.documents.music.current))) return { ok: true, snapshot: form };
     if (isWriting(form.draft, document)) return { ok: false, erreur: "Le scénariste écrit déjà." };
     if (!isReachable(form.draft, document)) return { ok: false, erreur: "Valide d’abord les étapes précédentes." };
     const request = await writingRequest(form.draft, asked);
@@ -186,9 +210,15 @@ export async function requestWriting(projectId: number, ask: unknown): Promise<S
     // Run and task in one transaction: the worker cannot finish a run the draft does not know yet.
     const snapshot = await db.transaction(async (tx) => {
       const runUuid = await postWriting(tx, request, v.data.projectId);
+      const key = taskKeyOf(asked);
+      const task = taskOf(runUuid, request, form.draft, asked);
       return updateForm(tx, v.data.projectId, (draft) => {
         if (isWriting(draft, document)) throw new Error("Le scénariste écrit déjà.");
-        return startTask(draft, taskKeyOf(asked), taskOf(runUuid, request, form.draft, asked));
+        const ready = document === "review" ? canRequestReview(draft) : isReachable(draft, document);
+        if ((document === "music" || document === "review") && (!ready || task.base !== taskBase(draft, key, task.kind))) {
+          throw new Error("Le brouillon a changé. Relance la demande.");
+        }
+        return startTask(draft, key, task);
       });
     });
     return { ok: true, snapshot };
@@ -207,7 +237,7 @@ export async function readWriting(runUuid: string): Promise<{ ok: true; followUp
   const v = verifier(uuidSchema, runUuid);
   if (!v.ok) return v;
   const [run] = await db.select().from(agentRuns).where(eq(agentRuns.uuid, v.data));
-  if (!run || run.but !== "formulaire" || ![SKILL_FORM_PITCH, SKILL_PITCH_IDEA, SKILL_FORM_CAST, SKILL_FORM_SEQUENCE].includes(run.skill)) return { ok: false, erreur: "Cette demande n’existe plus." };
+  if (!run || run.but !== "formulaire" || ![SKILL_FORM_PITCH, SKILL_PITCH_IDEA, SKILL_FORM_CAST, SKILL_FORM_SEQUENCE, SKILL_FORM_MUSIC, SKILL_FORM_REVIEW].includes(run.skill)) return { ok: false, erreur: "Cette demande n’existe plus." };
   if (run.statut === "termine") return { ok: true, followUp: { statut: "termine", result: run.resultat } };
   if (run.statut === "en_attente") return { ok: true, followUp: { statut: "en_attente", rang: (await etatTache(run.id))?.positionFile ?? null } };
   if (run.statut === "en_cours") return { ok: true, followUp: { statut: "en_cours" } };
@@ -237,12 +267,12 @@ export async function createFormProject(raw: unknown): Promise<{ ok: true; proje
   }
 }
 
-export async function validateStep(projectId: number, step: "pitch" | "style" | "cast" | "sequence"): Promise<Saved> {
-  const v = verifier(z.object({ projectId: idSchema, step: z.enum(["pitch", "style", "sequence", ...CARD_DOCUMENTS]) }), { projectId, step });
+export async function validateStep(projectId: number, step: "pitch" | "style" | "cast" | "sequence" | "music"): Promise<Saved> {
+  const v = verifier(z.object({ projectId: idSchema, step: z.enum(["pitch", "style", "sequence", "music", ...CARD_DOCUMENTS]) }), { projectId, step });
   if (!v.ok) return v;
   try {
     const { step: asked, projectId: id } = v.data;
-    const validation = asked === "pitch" ? validatePitch : asked === "style" ? validateStyle : asked === "sequence" ? validateSequence : null;
+    const validation = asked === "pitch" ? validatePitch : asked === "style" ? validateStyle : asked === "sequence" ? validateSequence : asked === "music" ? validateMusic : null;
     const snapshot = await (validation ? validation(db, id) : validateCards(db, id, asked as (typeof CARD_DOCUMENTS)[number], syncRegistry));
     revalidatePath("/", "layout");
     return { ok: true, snapshot };

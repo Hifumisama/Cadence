@@ -6,7 +6,8 @@ import { ecrireConception, lireConception, poserStyleDuProjet } from "../project
 import { insertFilm } from "../projects/insert-film";
 import { fichierApercuStyle } from "../styles/library";
 import { listerStyles } from "../styles/styles-db";
-import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, sequenceStepProblem, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
+import { applyOp, applyTask, cardStepProblem, designFromDraft, musicStepProblem, pitchProblem, projectName, readDraft, sequenceStepProblem, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
+import { musicForProduction } from "./music";
 
 /** Database access for the form's drafts (`formulaires`: one per project). */
 
@@ -93,7 +94,7 @@ async function followPitch(db: Db, projectId: number, draft: FormDraft): Promise
   const design = await lireConception(db, projectId);
   if (!design) return;
   const own = design.style.source === "bibliotheque" ? [{ id: design.style.styleId }] : [];
-  await ecrireConception(db, projectId, checkedDesign({ ...designFromDraft(draft), style: design.style }, own));
+  await ecrireConception(db, projectId, checkedDesign({ musique: design.musique, ...designFromDraft(draft), style: design.style }, own));
 }
 
 /** Validation of the style step: the project's design is written (P1: it requires a style), and the style set in its partial brief. */
@@ -102,7 +103,8 @@ export async function validateStyle(db: Db, projectId: number): Promise<FormSnap
   return transactForm(db, projectId, async (tx, before) => {
     const problem = styleProblem(before, (id) => library.some((s) => s.id === id));
     if (problem) throw new Error(problem);
-    const design = checkedDesign(designFromDraft(before), library);
+    const existing = await lireConception(tx, projectId);
+    const design = checkedDesign({ musique: existing?.musique, ...designFromDraft(before) }, library);
     const chosen = design.style;
     if (chosen.source === "libre" && chosen.image && !FREE_STYLE_IMAGE_PATTERN.test(chosen.image)) throw new Error("Image de style invalide : dépose-la à nouveau.");
     const resolved = resoudreStyle(design, library);
@@ -139,6 +141,18 @@ export async function validateSequence(db: Db, projectId: number): Promise<FormS
     const problem = sequenceStepProblem(draft);
     if (problem) throw new Error(problem);
     return validateDocument(draft, "sequence");
+  });
+}
+
+/** Validate the musical intent with the draft. The review step assembles the brief from the validated documents. */
+export async function validateMusic(db: Db, projectId: number): Promise<FormSnapshot> {
+  return transactForm(db, projectId, async (tx, draft) => {
+    const problem = musicStepProblem(draft);
+    if (problem) throw new Error(problem);
+    const design = await lireConception(tx, projectId);
+    if (!design) throw new Error("Le projet n’a pas encore de conception.");
+    await ecrireConception(tx, projectId, { ...design, ...musicForProduction(draft.documents.music.current).design });
+    return { ...validateDocument(draft, "music"), step: "review" };
   });
 }
 

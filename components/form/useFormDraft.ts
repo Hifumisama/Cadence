@@ -19,6 +19,7 @@ function queued(ops: DraftOp[], op: DraftOp): DraftOp[] {
   const last = ops.at(-1);
   if (last?.type === "inputs" && op.type === "inputs") return [...ops.slice(0, -1), { type: "inputs", patch: { ...last.patch, ...op.patch } }];
   if (last?.type === "pitchEdit" && op.type === "pitchEdit") return [...ops.slice(0, -1), { type: "pitchEdit", patch: { ...last.patch, ...op.patch } }];
+  if (last?.type === "musicEdit" && op.type === "musicEdit") return [...ops.slice(0, -1), { type: "musicEdit", patch: { ...last.patch, ...op.patch } }];
   if (last?.type === "cardEdit" && op.type === "cardEdit" && last.document === op.document && last.id === op.id) return [...ops.slice(0, -1), { ...op, patch: { ...last.patch, ...op.patch } }];
   if (last?.type === "sequenceEdit" && op.type === "sequenceEdit") {
     const merged = mergedEdit(last.edit, op.edit);
@@ -172,13 +173,18 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
         over = true;
         clearInterval(interval);
         if (next?.statut === "termine") {
+          const musicRevision = latest.current.documents.music.revision;
           if (projectId == null) show(applyTask(latest.current, runUuid, next.result));
           else await refresh();
           if (latest.current.discarded.includes(runUuid)) {
             setError("Le brouillon a changé pendant l’écriture : la proposition n’a pas été retenue. Relance la demande.");
             return;
           }
-          if (kind === "revision" || kind === "cardsRevision" || kind === "cardRevision" || kind === "sequenceRevision" || kind === "piecesRevision") setRevisionsDone((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
+          if (key === "music" && latest.current.documents.music.revision === musicRevision) {
+            setError("La direction musicale reçue est incomplète. Réessaie ou saisis-la à la main.");
+            return;
+          }
+          if (kind === "musicRevision" || kind === "revision" || kind === "cardsRevision" || kind === "cardRevision" || kind === "sequenceRevision" || kind === "piecesRevision") setRevisionsDone((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
         } else if (!r.ok) setError(r.erreur);
         else if (next?.statut === "echoue") setError(`Le scénariste n’a pas pu répondre. ${next.erreur}`);
         // Whatever happened, a finished task leaves the draft.
@@ -227,7 +233,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
     });
 
   /** Validates the step on screen. The first validation of the pitch creates the project. */
-  const validate = (step: "pitch" | "style" | "cast" | "sequence") =>
+  const validate = (step: "pitch" | "style" | "cast" | "sequence" | "music") =>
     attempt(async () => {
       if (projectId == null) {
         // Kept in the session before asking: after a lost answer or a reload, asking again gives the same project.

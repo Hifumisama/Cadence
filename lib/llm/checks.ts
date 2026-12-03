@@ -52,8 +52,19 @@ export function controleurPourSkill(skill: string, entree: unknown): Controleur 
   }
   if (skill === "relecture-scenario") {
     // Minimal corrections, without a pointer to another clip, that keep the story, the author's words and the duration: one defect = one resend.
-    const e = (entree ?? {}) as EntreeRelecture;
+    const e = (entree ?? {}) as EntreeRelecture & { mode?: string };
     if (!Array.isArray(e.plans)) return undefined;
+    if (e.mode === "signalements_seuls") {
+      const handles = new Set(e.plans.map(({ plan }) => plan));
+      return (json) => {
+        const { constats, corrections } = json as SortieRelecture;
+        const unknown = (constats ?? []).flatMap(({ plans }) => plans.filter((plan) => !handles.has(plan)));
+        return [
+          ...(corrections?.length ? ["La relecture du formulaire demande des constats seuls : renvoie corrections: []."] : []),
+          ...(unknown.length ? [`Références inconnues dans les constats : ${[...new Set(unknown)].join(", ")}.`] : []),
+        ];
+      };
+    }
     return (json) => problemesDeRelecture(json as SortieRelecture, e).map((x) => x.message);
   }
   if (skill === "inventaire-assets") {

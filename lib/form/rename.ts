@@ -1,6 +1,7 @@
 import { cardSources, type CardsValue } from "./cards";
 import { CARD_DOCUMENTS, DOCUMENT_KEYS, cardSource, sequenceSource, type FormDraft, type Versioned } from "./draft";
 import { sequenceSources, type SequenceValue } from "./sequence";
+import { musicSource } from "./music";
 
 /** A card renamed: the code replaces the old name, as a whole word, in the texts of the draft (design notes, §5). Nothing becomes
  * stale for it: validations and the fingerprints of what was written from those texts follow. Pure. */
@@ -8,7 +9,7 @@ import { sequenceSources, type SequenceValue } from "./sequence";
 export type Rename = { from: string; to: string };
 
 /** Keys of a loose document that hold identifiers and choices, never prose. A lot adding one lists it here. */
-const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "liaison", "link", "setId", "cardId"]);
+const NOT_PROSE = new Set(["id", "key", "kind", "type", "source", "sources", "liaison", "link", "setId", "cardId", "intention", "handles", "clappedAt"]);
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -77,7 +78,12 @@ export function renameInDraft(draft: FormDraft, renames: readonly Rename[]): For
     const current = { ...doc.current, source: follow(doc.current.source), cards: doc.current.cards.map((c) => ({ ...c, source: follow(c.source) })) };
     renamed = { ...renamed, documents: { ...renamed.documents, [document]: { ...doc, current, sources: cardSources(current) } } };
   }
-  return followSequence(draft, renamed);
+  renamed = followSequence(draft, renamed);
+  const music = renamed.documents.music;
+  if (!music.current || music.current.source !== musicSource(draft)) return renamed;
+  const source = musicSource(renamed);
+  if (source === music.current.source) return renamed;
+  return { ...renamed, documents: { ...renamed.documents, music: { ...music, current: { ...music.current, source }, sources: { _: source } } } };
 }
 
 /** The same for the sequence: what was up to date with the pitch before the rename stays so, piece by piece. */

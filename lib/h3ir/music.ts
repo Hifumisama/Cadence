@@ -20,11 +20,14 @@ export const estSansMusique = (texte: unknown): boolean => typeof texte === "str
 /** Phrases about the score starting or stopping, which the brief's description must not carry (the code decides). */
 const DEBUT_OU_FIN = /[^.]*\b(?:enters?|starts?|begins?|drops? out|fades?(?: in| out)?|stops?|ends?|cuts? out|silence|unscored)\b[^.]*\.?/gi;
 
+/** The score's description alone, without cues handled by the compiler. */
+export const cleanMusicDirection = (text: string): string => text.replace(DEBUT_OU_FIN, "").replace(/\s+/g, " ").trim();
+
 /** The `non_diegetic_music` section for a clip, from the brief's description; `null` when the brief has none, or says « no music »
  * (the compiled text stays: see `sectionMusique`). */
 export function musiqueDePlan(musiqueBrief: unknown, intention?: IntentionMusique): string | null {
   if (typeof musiqueBrief !== "string" || estSansMusique(musiqueBrief)) return null;
-  const propre = musiqueBrief.replace(DEBUT_OU_FIN, "").replace(/\s+/g, " ").trim();
+  const propre = cleanMusicDirection(musiqueBrief);
   if (!propre) return null;
   const consigne = intention === "presente" ? CONSIGNE_CONTINUITE_MUSIQUE_PRESENTE : CONSIGNE_CONTINUITE_MUSIQUE;
   return `${/[.!?]$/.test(propre) ? propre : `${propre}.`} ${consigne}`;
