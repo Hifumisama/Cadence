@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { agentConversations, agentRuns, formulaires, projects } from "../../db/schema";
+import { agentConversations, agentRuns, briefs, formulaires, projects } from "../../db/schema";
 import type { Db } from "../agents/appliers/common";
 import { FREE_STYLE_IMAGE_PATTERN, resoudreStyle, validerConception, type Conception } from "../projects/design";
 import { ecrireConception, lireConception, poserStyleDuProjet } from "../projects/design-db";
@@ -62,17 +62,19 @@ export async function createFormProject(db: Db, draft: FormDraft): Promise<numbe
 }
 
 /** A validation: the draft's row is held while the project, its design and its brief are written, so that they all tell the same draft.
- * Validations of a project go one at a time, and a save made meanwhile is applied after them. All or nothing. */
-export async function transactForm(db: Db, projectId: number, work: (tx: Db, draft: FormDraft) => Promise<FormDraft>): Promise<FormSnapshot> {
+ * Validations of a project go one at a time, and a save made meanwhile is applied after them. All or nothing. The clap goes through it
+ * too; after it, only the images still in the making may write (`evenClapped`). */
+export async function transactForm(db: Db, projectId: number, work: (tx: Db, draft: FormDraft) => Promise<FormDraft>, options: { evenClapped?: boolean } = {}): Promise<FormSnapshot> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(formulaires).where(eq(formulaires.projectId, projectId)).for("update");
     if (!row) throw new Error("Ce projet n'a pas de formulaire.");
-    if (row.statut !== "en_cours") throw new Error("Ce formulaire est terminé : il ne change plus.");
+    if (row.statut !== "en_cours" && !options.evenClapped) throw new Error("Ce formulaire est terminé : il ne change plus.");
     const before = readDraft(row.contenu);
+    const status = row.statut as FormStatus;
     const draft = await work(tx, before);
-    if (draft === before) return { draft, version: row.version, status: "en_cours" };
+    if (draft === before) return { draft, version: row.version, status };
     await tx.update(formulaires).set({ contenu: draft, version: row.version + 1, updatedAt: new Date() }).where(eq(formulaires.id, row.id));
-    return { draft, version: row.version + 1, status: "en_cours" };
+    return { draft, version: row.version + 1, status };
   });
 }
 
@@ -109,6 +111,8 @@ export async function validateStyle(db: Db, projectId: number): Promise<FormSnap
     if (!resolved.ok) throw new Error(resolved.erreur);
     // For a library style, the image is its showcase (if generated), relative to the `styles/` folder.
     const image = chosen.source === "libre" ? chosen.image : fichierApercuStyle(chosen.styleId);
+    // The review step wrote a draft brief: it is dropped, and written again when the review is opened.
+    await tx.delete(briefs).where(and(eq(briefs.projectId, projectId), eq(briefs.statut, "brouillon")));
     const set = await poserStyleDuProjet(tx, projectId, { ...resolved.style, ...(image ? { image } : {}) });
     if (!set.ok) throw new Error(set.erreur);
     await ecrireConception(tx, projectId, design);

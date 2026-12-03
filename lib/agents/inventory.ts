@@ -175,7 +175,7 @@ export const MAX_REFERENCES_PLAN = MAX_REFS_VISUELLES;
 /** Order of a clip's references: the characters (the speakers first, in the model's order), the props, the effects, the set last. */
 const RANG_AFFICHAGE: Record<string, number> = { personnage: 0, prop: 1, oth: 2, keyframe: 3, vfx: 4, decor: 5 };
 /** Beyond 6 images, what is kept first: the characters, the set, then the props; the effects go first. */
-const RANG_GARDE: Record<string, number> = { personnage: 0, decor: 1, prop: 2, oth: 3, keyframe: 4, vfx: 5 };
+export const RANG_GARDE: Record<string, number> = { personnage: 0, decor: 1, prop: 2, oth: 3, keyframe: 4, vfx: 5 };
 
 /** Does the intent cite this asset (its code, or its readable name: "KEY_salle_pleine" → "salle pleine")? */
 function citeDans(intention: string, code: string): boolean {

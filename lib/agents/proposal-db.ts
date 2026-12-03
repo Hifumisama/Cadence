@@ -147,6 +147,35 @@ export async function enregistrerChangements(
 
 class RefusApplication extends Error {}
 
+/** One change written by its applier, inside the transaction: its parents kept, its target in scope, the state checked again. */
+async function ecrireChangement(tx: Tx, ctx: CtxAppli, c: LigneChangement, clesRetenues: ReadonlySet<string>): Promise<void> {
+  const manquant = clesParent(c.apres).find((cle) => !clesRetenues.has(cle));
+  if (manquant) throw new RefusApplication(`« ${c.libelle} » dépend d'un élément proposé (${manquant}) qui n'est pas retenu.`);
+  const applicateur = applicateurDe(c.cibleType);
+  if (!applicateur) throw new RefusApplication(`« ${c.libelle} » : ${refusSansApplicateur(c.cibleType)}`);
+  const cible = await applicateur.cible(tx, ctx, c);
+  if (typeof cible === "string") throw new RefusApplication(`« ${c.libelle} » : ${cible}`);
+  const raison = verifierPortee(ctx.scope, cible);
+  if (raison) throw new RefusApplication(`« ${c.libelle} » : ${raison}`);
+  const refus = await applicateur.verifier(tx, ctx, c);
+  if (refus) throw new RefusApplication(`« ${c.libelle} » : ${refus}`);
+  await applicateur.appliquer(tx, ctx, c);
+}
+
+/** Writes changes built in code, with nothing to review (the clap of the film form): the same appliers and checks as a proposal,
+ * inside the caller's transaction, all of them or an error. */
+export async function ecrireSansProposition(tx: Tx, projectId: number, bruts: ChangementBrut[]): Promise<void> {
+  const scope: ScopeDemandee = { type: "projet", cibleId: null };
+  const lignes = (await enrichirChangements(tx, projectId, scope, bruts)).map((e, i) => ({ ...e, id: i, propositionId: 0, ordre: i }) as unknown as LigneChangement);
+  for (const l of lignes) {
+    const bloque = l.refuseRaison ?? (estBloque(l.avertissements) ? l.avertissements.map((a) => a.texte).join(" ") : null);
+    if (bloque) throw new Error(`« ${l.libelle} » : ${bloque}`);
+  }
+  const ctx: CtxAppli = { projectId, scope, cles: new Map() };
+  const cles = new Set(lignes.map((l) => l.cle).filter((c): c is string => !!c));
+  for (const l of ordonnerParDependances(lignes)) await ecrireChangement(tx, ctx, l, cles);
+}
+
 function ligne(r: typeof propositionChangements.$inferSelect): LigneChangement {
   return {
     id: r.id,
@@ -207,17 +236,7 @@ export async function appliquerProposition(
     await db.transaction(async (tx) => {
       const ctx: CtxAppli = { projectId: prop.projectId, scope, cles: new Map() };
       for (const c of retenus) {
-        const manquant = clesParent(c.apres).find((cle) => !clesRetenues.has(cle));
-        if (manquant) throw new RefusApplication(`« ${c.libelle} » dépend d'un élément proposé (${manquant}) qui n'est pas retenu.`);
-        const applicateur = applicateurDe(c.cibleType);
-        if (!applicateur) throw new RefusApplication(`« ${c.libelle} » : ${refusSansApplicateur(c.cibleType)}`);
-        const cible = await applicateur.cible(tx, ctx, c);
-        if (typeof cible === "string") throw new RefusApplication(`« ${c.libelle} » : ${cible}`);
-        const raison = verifierPortee(scope, cible);
-        if (raison) throw new RefusApplication(`« ${c.libelle} » : ${raison}`);
-        const refus = await applicateur.verifier(tx, ctx, c);
-        if (refus) throw new RefusApplication(`« ${c.libelle} » : ${refus}`);
-        await applicateur.appliquer(tx, ctx, c);
+        await ecrireChangement(tx, ctx, c, clesRetenues);
         await tx.update(propositionChangements).set({ appliqueAt: new Date() }).where(eq(propositionChangements.id, c.id));
       }
       await tx.update(propositions).set({ statut: "appliquee", appliedAt: new Date() }).where(eq(propositions.id, propositionId));

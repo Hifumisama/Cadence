@@ -1,0 +1,49 @@
+/* The review step: the lists beside the poster. */
+.cn-relecture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.cn-relecture h2,
+.cn-relecture summary {
+  margin: 0 0 var(--sp-2);
+  font-size: 13px;
+  color: var(--or);
+}
+.cn-relecture summary {
+  cursor: pointer;
+}
+.cn-relecture ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cn-relecture section li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 13px;
+}
+.cn-relecture section li b {
+  flex: 1 1 10rem;
+}
+.cn-relecture section li span {
+  color: var(--ink-3);
+}
+.cn-relecture section li.is-stale span,
+.cn-relecture section li.is-missing span {
+  color: var(--or);
+}
+.cn-relecture section li.is-coming {
+  opacity: 0.6;
+}
+.cn-relecture p,
+.cn-relecture-reperes li {
+  margin: var(--sp-2) 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}

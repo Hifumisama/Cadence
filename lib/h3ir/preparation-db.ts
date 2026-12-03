@@ -6,6 +6,8 @@ import { agentRuns, assetGenerations, assets, demandes, planRefs, plans } from "
 import type { Db } from "../agents/appliers/common";
 import { horsAffiches } from "../assets/assets-visible";
 import { poserGenerationsLot } from "../assets/generation-launch";
+import { readForm } from "../form/draft-db";
+import { isMaking } from "../form/images";
 import { cheminAssetMedia, MEDIA_ROOT } from "../media";
 import { estEtapeFinale, type ContexteFichePlan, type EtapeDemande } from "../tasks/requests";
 import { ecrireReferencesPlan } from "./references-write";
@@ -54,9 +56,12 @@ export async function etatImagesAssets(projectId: number, codes: string[], depui
         .where(inArray(assetGenerations.assetId, ids))
         .orderBy(desc(assetGenerations.createdAt), desc(assetGenerations.id))
     : [];
+  // An image the film form is still making (its prompt may not be written yet) is on its way too: it is not asked a second time.
+  const form = await readForm(db, projectId);
+  const duFormulaire = new Set(Object.values(form?.draft.images ?? {}).filter(isMaking).map((e) => e.assetId));
   return voulus.map((a) => {
     const siennes = gens.filter((g) => g.assetId === a.id);
-    const enFile = siennes.some((g) => g.statut === "en_attente" || g.statut === "en_cours" || g.statut === "traduction");
+    const enFile = duFormulaire.has(a.id) || siennes.some((g) => g.statut === "en_attente" || g.statut === "en_cours" || g.statut === "traduction");
     const derniere = siennes[0];
     const echec = derniere && derniere.statut === "echoue" && derniere.createdAt >= depuis ? (derniere.erreur ?? "échec sans message") : null;
     return {

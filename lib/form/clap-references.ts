@@ -1,0 +1,37 @@
+import { RANG_GARDE } from "../agents/inventory";
+import { findAssetByName } from "../assets/asset-name";
+import { MAX_REFS } from "../clips/clip-checks";
+import type { DocumentKey } from "./draft";
+import type { Images } from "./images";
+import { nameKey } from "./sequence";
+import type { PlanSubjects } from "./sequence-plans";
+
+/** The reference images of each plan, chosen at the clap without a model (P12). Pure, server side: the inventory's ranking brings
+ * server modules with it, so the screen does not import this file. */
+
+/** Something seen in a plan that may have a reference image. Objects and effects (lot 8) add their types here. */
+type Subject = { type: "personnage" | "decor" | "prop" | "vfx"; document: DocumentKey; name: string };
+
+export function planSubjects(plan: PlanSubjects): Subject[] {
+  return [
+    ...plan.characters.map((name): Subject => ({ type: "personnage", document: "cast", name })),
+    ...(plan.setName ? [{ type: "decor", document: "sets", name: plan.setName } satisfies Subject] : []),
+  ];
+}
+
+type RegistryAsset = { id: number; code: string; type: string; label: string | null };
+
+/** The registry assets of a plan's subjects, whether or not their image has arrived: what is kept first when there are too many
+ * (P12). `images`: the card's own asset; failing that, the asset of that name. */
+export function chooseReferences(subjects: readonly Subject[], images: Images, assets: readonly RegistryAsset[]): { codes: string[]; missing: string[] } {
+  const found: { code: string; type: string }[] = [];
+  const missing: string[] = [];
+  for (const subject of subjects) {
+    const entry = Object.entries(images).find(([key, e]) => key.startsWith(`${subject.document}:`) && nameKey(e.name) === nameKey(subject.name))?.[1];
+    const asset = assets.find((a) => a.id === entry?.assetId) ?? findAssetByName(subject.type, subject.name, [...assets]);
+    if (!asset) missing.push(subject.name);
+    else if (!found.some((f) => f.code === asset.code)) found.push(asset);
+  }
+  const ranked = [...found].sort((a, b) => (RANG_GARDE[a.type] ?? 9) - (RANG_GARDE[b.type] ?? 9));
+  return { codes: ranked.slice(0, MAX_REFS.picture).map((a) => a.code), missing };
+}
