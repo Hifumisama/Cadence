@@ -5,7 +5,7 @@ import { FREE_STYLE_IMAGE_PATTERN, resoudreStyle, validerConception, type Concep
 import { ecrireConception, lireConception, poserStyleDuProjet } from "../projects/design-db";
 import { fichierApercuStyle } from "../styles/library";
 import { listerStyles } from "../styles/styles-db";
-import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
+import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, sequenceStepProblem, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
 
 /** Database access for the form's drafts (`formulaires`: one per project). */
 
@@ -93,6 +93,15 @@ export async function validateCards(db: Db, projectId: number, document: CardDoc
     const problem = cardStepProblem(draft, document);
     if (problem) throw new Error(problem);
     return validateDocument(draft, document);
+  });
+}
+
+/** Validation of the sequence step: kept as validated in the draft. The plans are written at the clap. */
+export async function validateSequence(db: Db, projectId: number): Promise<FormSnapshot> {
+  return updateForm(db, projectId, (draft) => {
+    const problem = sequenceStepProblem(draft);
+    if (problem) throw new Error(problem);
+    return validateDocument(draft, "sequence");
   });
 }
 

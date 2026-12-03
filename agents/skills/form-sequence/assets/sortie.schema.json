@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sequence of a short film: a screenplay of visible actions, cut into pieces",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scenes", "pieces", "changes"],
+  "properties": {
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "The screenplay, scene by scene, in film order. In the mode that rewrites chosen pieces: only the scenes holding them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "set", "ambiance", "actions"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "(French) Unique title of the scene." },
+          "set": { "type": "string", "minLength": 1, "maxLength": 120, "description": "(French) Where it happens: the exact name of a set of the input, or the place in a few words." },
+          "ambiance": { "type": "string", "minLength": 1, "maxLength": 300, "description": "(French) Time of day, weather, general light, held over the whole scene." },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "description": "What is seen and heard, in order.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "text", "lines"],
+              "properties": {
+                "id": { "type": "string", "minLength": 2, "maxLength": 8, "description": "A1, A2, A3… never reused across the whole film." },
+                "text": { "type": "string", "minLength": 1, "maxLength": 600, "description": "(French) One visible or audible action, present tense. No camera, no framing, no line of dialogue." },
+                "lines": {
+                  "type": "array",
+                  "maxItems": 6,
+                  "description": "Lines said during this action, in speaking order. Empty if nobody speaks.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "text"],
+                    "properties": {
+                      "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "A character's exact name, or « voix off »." },
+                      "text": { "type": "string", "minLength": 1, "maxLength": 300, "description": "The words said, in the dialogue language, without quotation marks." }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pieces": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 48,
+      "description": "The cut of the screenplay into pieces of 4 to 10 seconds, in film order. They cover every action of every scene, without gap or overlap.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "number", "scene", "fromAction", "toAction", "seconds", "link", "start", "cast"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "(French) Short title, unique in the film." },
+          "number": { "type": "integer", "minimum": 0, "maximum": 48, "description": "The number of this piece in the current sequence; 0 for a new piece." },
+          "scene": { "type": "integer", "minimum": 1, "maximum": 12, "description": "The rank of its scene in `scenes`, from 1." },
+          "fromAction": { "type": "string", "minLength": 2, "maxLength": 8, "description": "Id of the first action of the piece." },
+          "toAction": { "type": "string", "minLength": 2, "maxLength": 8, "description": "Id of the last action of the piece (may equal fromAction)." },
+          "seconds": { "type": "integer", "minimum": 4, "maximum": 10 },
+          "link": { "type": "string", "enum": ["coupe", "suite"], "description": "How the piece follows the one before. The first piece of a scene is « coupe »." },
+          "start": { "type": "string", "maxLength": 600, "description": "(French) After a « coupe »: where everyone is when the piece opens, relative to fixed landmarks. Empty for a « suite »." },
+          "cast": { "type": "array", "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 60 }, "description": "Exact names of the characters seen in the piece." }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "(French) One short sentence per change made. Empty when the sequence is created.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    }
+  }
+}

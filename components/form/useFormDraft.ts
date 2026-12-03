@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { cancelWriting, createFormProject, loadDraft, readWriting, requestFirstWriting, requestWriting, saveDraft, validateStep, type TaskFollowUp } from "@/app/p/[projectId]/formulaire/actions";
 import { applyOp, applyTask, documentOfTask, emptyDraft, isWriting, readDraft, startTask, type DocumentKey, type DraftOp, type FormDraft } from "@/lib/form/draft";
 import { taskKeyOf, type FormAsk } from "@/lib/form/ask";
+import type { SequenceEdit } from "@/lib/form/sequence";
 
 /** The form's draft in the browser. With a project, every change is shown at once then saved on the server as an operation (never the
  * whole draft: the worker writes in it too). Without one (before the pitch is validated), the draft lives in the browser session. */
@@ -19,8 +20,21 @@ function queued(ops: DraftOp[], op: DraftOp): DraftOp[] {
   if (last?.type === "inputs" && op.type === "inputs") return [...ops.slice(0, -1), { type: "inputs", patch: { ...last.patch, ...op.patch } }];
   if (last?.type === "pitchEdit" && op.type === "pitchEdit") return [...ops.slice(0, -1), { type: "pitchEdit", patch: { ...last.patch, ...op.patch } }];
   if (last?.type === "cardEdit" && op.type === "cardEdit" && last.document === op.document && last.id === op.id) return [...ops.slice(0, -1), { ...op, patch: { ...last.patch, ...op.patch } }];
+  if (last?.type === "sequenceEdit" && op.type === "sequenceEdit") {
+    const merged = mergedEdit(last.edit, op.edit);
+    if (merged) return [...ops.slice(0, -1), { type: "sequenceEdit", edit: merged }];
+  }
   if ((last?.type === "style" && op.type === "style") || (last?.type === "step" && op.type === "step")) return [...ops.slice(0, -1), op];
   return [...ops, op];
+}
+
+/** Two typings in the same field of the sequence, as one; null when they are two changes. */
+function mergedEdit(last: SequenceEdit, next: SequenceEdit): SequenceEdit | null {
+  if (last.kind === "action" && next.kind === "action") return last.action === next.action ? next : null;
+  if (last.kind === "scene" && next.kind === "scene") return last.scene === next.scene ? { ...next, patch: { ...last.patch, ...next.patch } } : null;
+  if (last.kind === "piece" && next.kind === "piece") return last.piece === next.piece ? { ...next, patch: { ...last.patch, ...next.patch } } : null;
+  if (last.kind === "line" && next.kind === "line") return last.action === next.action && last.index === next.index ? { ...next, patch: { ...last.patch, ...next.patch } } : null;
+  return null;
 }
 
 const SAVE_FAILED = "L’enregistrement a échoué : tes dernières modifications ne sont pas encore sauvées.";
@@ -151,7 +165,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
             setError("Le brouillon a changé pendant l’écriture : la proposition n’a pas été retenue. Relance la demande.");
             return;
           }
-          if (kind === "revision" || kind === "cardsRevision" || kind === "cardRevision") setRevisionsDone((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
+          if (kind === "revision" || kind === "cardsRevision" || kind === "cardRevision" || kind === "sequenceRevision" || kind === "piecesRevision") setRevisionsDone((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
         } else if (!r.ok) setError(r.erreur);
         else if (next?.statut === "echoue") setError(`Le scénariste n’a pas pu répondre. ${next.erreur}`);
         // Whatever happened, a finished task leaves the draft.
@@ -200,7 +214,7 @@ export function useFormDraft(projectId: number | null, initial: FormDraft | null
     });
 
   /** Validates the step on screen. The first validation of the pitch creates the project. */
-  const validate = (step: "pitch" | "style" | "cast") =>
+  const validate = (step: "pitch" | "style" | "cast" | "sequence") =>
     attempt(async () => {
       if (projectId == null) {
         const r = await createFormProject(latest.current);

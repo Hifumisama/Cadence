@@ -1,0 +1,156 @@
+/* The sequence step of the film form: a screenplay, cut into pieces. */
+.cn-seq-total {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+.cn-seq-total b {
+  color: var(--ink);
+}
+.cn-seq-total.is-off b,
+.cn-seq-manquant {
+  color: var(--or);
+}
+.cn-seq-manquant {
+  font-size: 11.5px;
+  font-style: normal;
+}
+.cn-seq-controles {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.cn-seq-controles summary {
+  cursor: pointer;
+  color: var(--or);
+}
+.cn-seq-controles p {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink-4);
+}
+.cn-seq-controles ul {
+  margin: var(--sp-1) 0 0;
+}
+.cn-seq-scene {
+  display: grid;
+  gap: var(--sp-3);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line-strong);
+}
+.cn-seq-scene-tete,
+.cn-seq-limite,
+.cn-seq-pied,
+.cn-seq-entre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.cn-seq-titre {
+  flex: 1 1 220px;
+}
+.cn-seq-scene-tete .cn-seq-titre {
+  font-size: 17px;
+}
+.cn-seq-morceau {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+.cn-seq-morceau.is-coche {
+  border-color: var(--or);
+}
+.cn-seq-coche {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.cn-seq-coche input {
+  accent-color: var(--or);
+}
+.cn-seq textarea.field {
+  width: 100%;
+  field-sizing: content;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.cn-seq-depart {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-2);
+}
+.cn-seq-depart > span {
+  padding-top: var(--sp-1);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.cn-seq-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-1) var(--sp-2);
+}
+.cn-seq-outils {
+  display: flex;
+  gap: var(--sp-1);
+}
+.cn-seq-replique {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: var(--sp-6, 48px);
+}
+.cn-seq-replique input {
+  flex: 1;
+  min-width: 0;
+}
+.cn-seq-presents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+.cn-seq-presents button {
+  padding: 1px var(--sp-2);
+  background: none;
+  border: 1px solid var(--line-strong);
+  font-size: 12px;
+  color: var(--ink-4);
+  cursor: pointer;
+}
+.cn-seq-presents button[aria-pressed="true"] {
+  border-color: var(--or-soft);
+  color: var(--or);
+}
+.cn-seq-presents button:disabled {
+  cursor: default;
+}
+.cn-seq-consigne {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.cn-seq-consigne summary {
+  cursor: pointer;
+}
+.cn-seq-consigne textarea {
+  margin-top: var(--sp-1);
+}
+.cn-seq-entre {
+  justify-content: center;
+  font-size: 11.5px;
+  color: var(--ink-4);
+}
+@media (max-width: 760px) {
+  .cn-seq-action,
+  .cn-seq-depart {
+    grid-template-columns: 1fr;
+  }
+  .cn-seq-replique {
+    padding-left: 0;
+  }
+}

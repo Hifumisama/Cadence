@@ -110,6 +110,8 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "pitch-idea": 300,
   // Four character cards of ~350 tokens each at most, and the list of changes.
   "form-cast": 3000,
+  // Up to three minutes of sequence: about 25 pieces of ~300 tokens. With reasoning, the request asks for more (lib/form/sequence-request.ts).
+  "form-sequence": 12_000,
 };
 
 /** Output token limit of a skill: `LLM_MAX_TOKENS_<SKILL>` otherwise `LLM_MAX_TOKENS`, otherwise the skill's default

@@ -147,7 +147,7 @@ function CardPanel({ form, document, spec, card, rank, locked, mark }: { form: F
 }
 
 /** « What do we change? »: the field empties once the change has come back. */
-function ChangeBox({ form, taskKey, label, placeholder, locked, onAsk }: { form: FormHandle; taskKey: string; label: string; placeholder: string; locked: boolean; onAsk: (change: string) => void }) {
+export function ChangeBox({ form, taskKey, label, placeholder, locked, onAsk }: { form: FormHandle; taskKey: string; label: string; placeholder: string; locked: boolean; onAsk: (change: string) => void }) {
   const [instruction, setInstruction] = useState("");
   const done = form.revisionsDone[taskKey] ?? 0;
   const seen = useRef(done);
@@ -176,7 +176,7 @@ function ChangeBox({ form, taskKey, label, placeholder, locked, onAsk }: { form:
 }
 
 /** The writing under way for one task key, with its time and a way to stop it. */
-function Progress({ form, taskKey, writing }: { form: FormHandle; taskKey: string; writing: string }) {
+export function Progress({ form, taskKey, writing }: { form: FormHandle; taskKey: string; writing: string }) {
   const task = form.draft.tasks[taskKey];
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
