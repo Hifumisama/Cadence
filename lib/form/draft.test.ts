@@ -39,16 +39,16 @@ test("draft: unreadable values fall back to the start, loose later documents are
   const d = readDraft({
     step: "nowhere",
     inputs: { durationSeconds: 900, language: "Klingon", idea: 4, thinking: false },
-    documents: { cast: { current: { cards: [{ id: "c1" }] }, revision: 3, validatedRevision: 3, sources: { c1: "abc", c2: 5 } } },
+    documents: { sets: { current: { cards: [{ id: "c1" }] }, revision: 3, validatedRevision: 3, sources: { c1: "abc", c2: 5 } } },
     tasks: { pitch: { runUuid: "u", since: 1, kind: "unknown" } },
   });
   assert.equal(d.step, "pitch");
   assert.equal(d.inputs.durationSeconds, 120);
   assert.equal(d.inputs.language, "Français");
   assert.equal(d.inputs.thinking, false);
-  assert.deepEqual(d.documents.cast.current, { cards: [{ id: "c1" }] });
-  assert.deepEqual(d.documents.cast.sources, { c1: "abc" });
-  assert.ok(isValidated(d.documents.cast));
+  assert.deepEqual(d.documents.sets.current, { cards: [{ id: "c1" }] });
+  assert.deepEqual(d.documents.sets.sources, { c1: "abc" });
+  assert.ok(isValidated(d.documents.sets));
   assert.deepEqual(d.tasks, {});
 });
 
@@ -103,8 +103,9 @@ test("validation: the style opens once the pitch is validated; changing the pitc
   assert.equal(isReachable(d, "style"), false);
   d = { ...validateDocument(d, "pitch"), step: "style" };
   assert.equal(resumeStep(d), "style");
-  assert.equal(isReachable(d, "cast"), false, "the later steps are only announced");
+  assert.equal(isReachable(d, "cast"), false, "the style comes first");
   assert.equal(applyOp(d, { type: "step", step: "cast" }), d);
+  assert.equal(isReachable(d, "sets"), false, "the later steps are only announced");
   // The idea alone changes nothing that was validated.
   assert.ok(isValidated(applyOp(d, { type: "inputs", patch: { idea: "autre" } }).documents.pitch));
   const longer = applyOp(d, { type: "inputs", patch: { durationSeconds: 180 } });

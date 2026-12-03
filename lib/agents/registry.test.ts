@@ -152,3 +152,15 @@ test("detailsDuBrief : un prop ou un VFX retrouve son élément par les mots du 
   assert.equal(detailsDuBrief(briefDetaille, { code: "VFX_lanterne", type: "vfx" }), null);
   assert.equal(detailsDuBrief(briefDetaille, { code: "PROP_epee", type: "prop" }), null);
 });
+
+test("candidatsRegistre : le libellé d'un asset prime sur son code (personnage renommé), un nom non latin reçoit un code par rang", () => {
+  const c = candidatsRegistre({ personnages: [{ nom: "Mia", role: "r", reconnaissable: "s" }, { nom: "美咲", role: "r", reconnaissable: "s" }], lieux: [] }, [existant({ code: "CHAR_iris", id: 3, label: "Mia" })]);
+  assert.deepEqual(c.map((x) => [x.code, x.suffixe, x.existantId]), [["CHAR_iris", "iris", 3], ["CHAR_p2", "p2", null]]);
+});
+
+test("detailsDuBrief : l'entrée nommée par le libellé de l'asset prime sur celle qui donne son code", () => {
+  const b = { personnages: [{ nom: "Iris", role: "a", reconnaissable: "s" }, { nom: "Mia", role: "b", reconnaissable: "s" }, { nom: "美咲", role: "c", reconnaissable: "s" }], lieux: [] };
+  assert.equal(detailsDuBrief(b, { code: "CHAR_iris", type: "personnage", label: "Mia" })?.entree.nom, "Mia");
+  assert.equal(detailsDuBrief(b, { code: "CHAR_iris", type: "personnage" })?.entree.nom, "Iris");
+  assert.equal(detailsDuBrief(b, { code: "CHAR_p3", type: "personnage" })?.entree.nom, "美咲");
+});

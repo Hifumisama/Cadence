@@ -1,3 +1,5 @@
+import { findAssetByName, type NamedAsset } from "../assets/asset-name";
+import { isVoiceOver } from "./voice-over";
 import { avecTitreDansImage, titreDansPrompt } from "../posters/posters";
 import { avecGabarit } from "../assets/sheet-templates";
 import { editionImposee } from "../assets/asset-state";
@@ -491,11 +493,14 @@ export function depuisCorrectionPlan(sortie: SortieScenarioEpisode, plan: { uuid
   ];
 }
 
-/** The codes of the characters whose brief says the voice is a voice-over (thoughts, inner monologue): their `voix` says so plainly. */
-export function codesEnVoixOff(personnages: { nom?: string; voix?: string }[], codes: string[]): Set<string> {
-  const voixOff = /voix\s*off|pens[ée]e|monologue|int[ée]rieur|inner|voice-?over/i;
-  const noms = personnages.filter((p) => typeof p.nom === "string" && voixOff.test(p.voix ?? "")).map((p) => slugifyCode(p.nom!));
-  return new Set(codes.filter((c) => noms.includes(slugifyCode(c.includes("_") ? c.slice(c.indexOf("_") + 1) : c))));
+/** The codes of the characters whose brief says the voice is a voice-over (thoughts, inner monologue): their `voix` says so plainly.
+ * `registre`: the project's character assets. */
+export function codesEnVoixOff(personnages: { nom?: string; voix?: string }[], registre: NamedAsset[]): Set<string> {
+  const codes = personnages.flatMap((p, i) => {
+    const asset = typeof p.nom === "string" && isVoiceOver(p.voix ?? "") ? findAssetByName("personnage", p.nom, registre, i + 1) : null;
+    return asset ? [asset.code] : [];
+  });
+  return new Set(codes);
 }
 
 /** Asset types a proposal can create. A "keyframe" (composite pose: several elements mixed in one

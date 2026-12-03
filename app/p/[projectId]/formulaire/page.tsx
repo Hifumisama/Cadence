@@ -4,7 +4,7 @@ import { styleViews } from "@/components/design/style-views";
 import { FormAssistant } from "@/components/form/FormAssistant";
 import { Topbar } from "@/components/ui/Topbar";
 import { db } from "@/db";
-import { readForm } from "@/lib/form/draft-db";
+import { settleTasks } from "@/lib/form/draft-db";
 import { getProject } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function FormulairePage({ params }: { params: Promise<{ pro
   const pid = Number(projectId);
   const projet = Number.isInteger(pid) ? await getProject(pid) : null;
   if (!projet) notFound();
-  const form = await readForm(db, pid);
+  const form = await settleTasks(db, pid);
   if (!form || form.status !== "en_cours") redirect(`/p/${pid}`);
 
   return (

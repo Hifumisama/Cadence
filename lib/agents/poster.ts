@@ -48,13 +48,14 @@ async function briefUtilisable(db: Db, projectId: number) {
 export async function lirePersonnagePrincipal(db: Db, projectId: number) {
   const brief = await lireBriefDuProjet(db, projectId);
   const lignes = await db
-    .select({ id: assets.id, code: assets.code, description: assets.description, fichier: assets.fichier })
+    .select({ id: assets.id, code: assets.code, label: assets.label, description: assets.description, fichier: assets.fichier })
     .from(assets)
     .where(and(eq(assets.projectId, projectId), eq(assets.type, "personnage"), isNull(assets.deriveDeId), horsAffiches))
     .orderBy(assets.code);
   const registre = lignes.map((a) => ({
     id: a.id,
     code: a.code,
+    label: a.label,
     description: a.description ?? "",
     fichier: a.fichier,
     aImage: imageActuelle({ id: 0, code: a.code, type: "personnage", fichier: a.fichier }) != null,

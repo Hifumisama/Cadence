@@ -136,7 +136,6 @@
         "required": [
           "nom",
           "role",
-          "age",
           "apparence",
           "reconnaissable"
         ],
@@ -150,8 +149,19 @@
           },
           "age": {
             "type": "string",
-            "minLength": 1,
-            "description": "(French) Concrete apparent age: « adolescente, 15 ans », « homme d'une quarantaine d'années ». It drives the image AND the voice: never left to chance."
+            "description": "(French) Concrete apparent age: « adolescente, 15 ans », « homme d'une quarantaine d'années ». Optional (it means nothing for some creatures)."
+          },
+          "taille": {
+            "type": "string",
+            "description": "(French) How big the character is, in free words with a landmark. Optional."
+          },
+          "armes": {
+            "type": "string",
+            "description": "(French) What the character fights with, as it looks. Optional."
+          },
+          "pouvoirs": {
+            "type": "string",
+            "description": "(French) What the character can do that ordinary beings cannot. Optional."
           },
           "apparence": {
             "type": "string",

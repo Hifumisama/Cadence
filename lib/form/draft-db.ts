@@ -1,11 +1,11 @@
-import { and, eq } from "drizzle-orm";
-import { agentConversations, formulaires, projects } from "../../db/schema";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { agentConversations, agentRuns, formulaires, projects } from "../../db/schema";
 import type { Db } from "../agents/appliers/common";
 import { FREE_STYLE_IMAGE_PATTERN, resoudreStyle, validerConception, type Conception } from "../projects/design";
 import { ecrireConception, lireConception, poserStyleDuProjet } from "../projects/design-db";
 import { fichierApercuStyle } from "../styles/library";
 import { listerStyles } from "../styles/styles-db";
-import { applyPitchTask, designFromDraft, pitchProblem, projectName, readDraft, styleProblem, validateDocument, type FormDraft } from "./draft";
+import { applyOp, applyTask, cardStepProblem, designFromDraft, pitchProblem, projectName, readDraft, styleProblem, validateDocument, type CardDocument, type FormDraft } from "./draft";
 
 /** Database access for the form's drafts (`formulaires`: one per project). */
 
@@ -83,7 +83,16 @@ export async function validateStyle(db: Db, projectId: number): Promise<FormSnap
 
   return updateForm(db, projectId, (draft) => {
     if (draft.documents.style.revision !== form.draft.documents.style.revision) throw new Error("Le style a changé entre-temps : valide à nouveau.");
-    return validateDocument(draft, "style");
+    return { ...validateDocument(draft, "style"), step: "cast" };
+  });
+}
+
+/** Validation of a card step: the document is kept as validated in the draft. Nothing else is written (no asset, no image). */
+export async function validateCards(db: Db, projectId: number, document: CardDocument): Promise<FormSnapshot> {
+  return updateForm(db, projectId, (draft) => {
+    const problem = cardStepProblem(draft, document);
+    if (problem) throw new Error(problem);
+    return validateDocument(draft, document);
   });
 }
 
@@ -94,11 +103,42 @@ function checkedDesign(raw: Record<string, unknown>, styles: readonly { id: stri
   return valid.valeur;
 }
 
+/** Brings a draft's pending writings up to their runs, whether or not a screen is open: a failed, cancelled or purged run leaves the
+ * draft, a finished one joins it. A run still waiting or running is never dropped. */
+export async function settleTasks(db: Db, projectId: number): Promise<FormSnapshot | null> {
+  const form = await readForm(db, projectId);
+  const pending = Object.entries(form?.draft.tasks ?? {});
+  if (!form || form.status !== "en_cours" || !pending.length) return form;
+  // Read after the draft: a run and its task are written in one transaction.
+  const runs = await db
+    .select({ uuid: agentRuns.uuid, statut: agentRuns.statut, resultat: agentRuns.resultat })
+    .from(agentRuns)
+    .where(inArray(agentRuns.uuid, pending.map(([, t]) => t.runUuid)));
+  const over = pending.flatMap(([key, t]) => {
+    const run = runs.find((r) => r.uuid === t.runUuid);
+    if (run && (run.statut === "en_attente" || run.statut === "en_cours")) return [];
+    return [{ key, runUuid: t.runUuid, result: run?.statut === "termine" ? run.resultat : undefined }];
+  });
+  if (!over.length) return form;
+  return updateForm(db, projectId, (draft) =>
+    over.reduce((d, t) => (t.result === undefined ? applyOp(d, { type: "dropTask", key: t.key, runUuid: t.runUuid }) : applyTask(d, t.runUuid, t.result)), draft),
+  );
+}
+
+/** The worker's pass over the forms with a writing pending. */
+export async function settleForms(db: Db): Promise<void> {
+  const rows = await db
+    .select({ projectId: formulaires.projectId })
+    .from(formulaires)
+    .where(and(eq(formulaires.statut, "en_cours"), sql`${formulaires.contenu} -> 'tasks' <> '{}'::jsonb`));
+  for (const row of rows) await settleTasks(db, row.projectId);
+}
+
 /** What a finished form task becomes, inside the transaction that writes its result (worker/agents/postProcessing.ts). A writing
  * posted before the project exists has nothing to write: the screen reads its result. */
 export async function applyFormRun(db: Db, run: { uuid: string; projectId: number | null }, result: unknown): Promise<void> {
   if (run.projectId == null) return;
   const form = await readForm(db, run.projectId);
   if (!form || form.status !== "en_cours") return;
-  await updateForm(db, run.projectId, (draft) => applyPitchTask(draft, run.uuid, result));
+  await updateForm(db, run.projectId, (draft) => applyTask(draft, run.uuid, result));
 }

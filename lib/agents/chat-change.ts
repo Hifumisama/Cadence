@@ -95,6 +95,9 @@ export function apercu(cle: string, v: unknown): string {
 const SINGULIER: Record<string, string> = { personnages: "personnage", lieux: "lieu", elements: "élément" };
 const CHAMPS: Record<string, string> = {
   age: "âge",
+  taille: "taille",
+  armes: "armes",
+  pouvoirs: "pouvoirs",
   apparence: "apparence",
   tenue: "tenue",
   gestuelle: "gestuelle",

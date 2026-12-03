@@ -108,6 +108,8 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   // The same, with the tone and the title.
   "form-pitch": 1100,
   "pitch-idea": 300,
+  // Four character cards of ~350 tokens each at most, and the list of changes.
+  "form-cast": 3000,
 };
 
 /** Output token limit of a skill: `LLM_MAX_TOKENS_<SKILL>` otherwise `LLM_MAX_TOKENS`, otherwise the skill's default

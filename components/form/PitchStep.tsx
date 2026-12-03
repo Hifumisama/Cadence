@@ -15,7 +15,9 @@ const DURATION_PRESETS = [30, 60, 90, 120, 150, 180];
 /** The pitch step: the format (duration, dialogue), then the genre and an idea (typed, or proposed by the model) become a short story
  * with its tone and its title, which the user changes by hand or by asking. */
 export function PitchStep({ form }: { form: FormHandle }) {
-  const { draft, change, ask, cancel, followUp, revisionsDone } = form;
+  const { draft, change, ask, cancel } = form;
+  const followUp = form.followUps.pitch;
+  const revisionsDone = form.revisionsDone.pitch ?? 0;
   const { idea, proposedIdeas, genre, thinking, durationSeconds, language } = draft.inputs;
   const doc = draft.documents.pitch;
   const pitch = doc.current;
@@ -119,7 +121,7 @@ export function PitchStep({ form }: { form: FormHandle }) {
         <p className="cn-pitch-suivi" aria-live="polite">
           {progress}
           {task ? <span aria-hidden="true"> {seconds} s</span> : null}
-          {task ? <button type="button" className="btn btn-ghost" onClick={cancel}>Annuler</button> : null}
+          {task ? <button type="button" className="btn btn-ghost" onClick={() => cancel("pitch")}>Annuler</button> : null}
         </p>
 
         <label className="cn-pitch-champ">

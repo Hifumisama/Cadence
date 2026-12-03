@@ -139,7 +139,10 @@ test("portée d'une fiche : son plan, son épisode, le projet ; jamais une créa
 test("codesEnVoixOff : un personnage dont le brief dit « voix off » ; les autres non", async () => {
   const { codesEnVoixOff } = await import("./conversion");
   const persos = [{ nom: "Mai", voix: "Voix off lors de ses auto-instructions." }, { nom: "Le Garde", voix: "grave, posée" }];
-  assert.deepEqual([...codesEnVoixOff(persos, ["CHAR_mai", "CHAR_le_garde", "VOICE_off"])], ["CHAR_mai"]);
+  const registre = ["CHAR_mai", "CHAR_le_garde", "VOICE_off"].map((code) => ({ code }));
+  assert.deepEqual([...codesEnVoixOff(persos, registre)], ["CHAR_mai"]);
+  assert.deepEqual([...codesEnVoixOff(persos, [{ code: "CHAR_ancien", label: "Mai" }])], ["CHAR_ancien"], "a renamed asset is found by its label");
+  assert.deepEqual([...codesEnVoixOff([{ nom: "美咲", voix: "monologue" }], [{ code: "CHAR_p1" }])], ["CHAR_p1"]);
 });
 
 test("ApresFiche.description : lue, et suffisante pour une écriture (la nouvelle intention du plan)", async () => {

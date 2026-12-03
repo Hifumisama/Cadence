@@ -1,4 +1,5 @@
 import { construireCode, slugifyCode } from "../assets/assetCode";
+import { assetCodeForName, findAssetByName } from "../assets/asset-name";
 import { ressemblant } from "./inventory";
 import type { BriefContenu } from "./types";
 
@@ -20,6 +21,7 @@ export type AssetExistant = {
   id: number;
   code: string;
   type: string;
+  label?: string | null;
   description: string | null;
   promptGeneration: string | null;
 };
@@ -48,20 +50,23 @@ export type CandidatRegistre = {
 
 const LIBELLE_TYPE: Record<TypeMaster, string> = { personnage: "Personnage", decor: "Décor" };
 
-/** A character's canonical description: what is SEEN (age, look, recognisable trait), never their role
- * nor their voice (an image asset described by a voice gives a random image). A brief written before these fields
+/** A character's canonical description: what is SEEN (age, size, look, recognisable trait, outfit, weapons), never their role,
+ * powers (an action drawn on a reference image stays in every clip) nor their voice (an image asset described by a voice gives a random image). A brief written before these fields
  * falls back to "rôle : trait". */
 export function descriptionPersonnage(p: BriefContenu["personnages"][number]): string {
   const age = (p.age ?? "").trim();
   const apparence = (p.apparence ?? "").trim();
   const trait = (p.reconnaissable ?? "").trim();
   const tenue = descriptionTenue(p.tenue);
+  const taille = net(p.taille) ? `Taille : ${net(p.taille)}` : "";
+  const armes = net(p.armes) ? `Armes : ${net(p.armes)}` : "";
+  const avecArmes = (texte: string) => (armes ? [texte.replace(/[.\s]+$/, ""), armes].filter(Boolean).join(". ") : texte);
   if (apparence) {
-    const tete = [age, apparence].filter(Boolean).map((s) => s.replace(/[.\s]+$/, "")).join(". ");
-    return [trait ? `${tete}. ${trait}` : tete, tenue].filter(Boolean).join(". ");
+    const tete = [age, taille, apparence].filter(Boolean).map((s) => s.replace(/[.\s]+$/, "")).join(". ");
+    return avecArmes([trait ? `${tete}. ${trait}` : tete, tenue].filter(Boolean).join(". "));
   }
   const role = (p.role ?? "").trim();
-  return [age, [role, trait].filter(Boolean).join(" : "), tenue].filter(Boolean).join(". ");
+  return avecArmes([age, taille, [role, trait].filter(Boolean).join(" : "), tenue].filter(Boolean).join(". "));
 }
 
 import { normaliserNuancier, normaliserPieces, nuancierEnTexte, piecesEnTexte, sansHex } from "./palette";
@@ -98,15 +103,20 @@ export type DetailsDuBrief =
   | { section: "lieux"; entree: BriefContenu["lieux"][number] }
   | { section: "elements"; entree: NonNullable<BriefContenu["elements"]>[number] };
 
-export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: { code: string; type: string }): DetailsDuBrief | null {
+export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: { code: string; type: string; label?: string | null }): DetailsDuBrief | null {
   if (!brief) return null;
   const memeCode = (type: string, nom: string | undefined) => !!slugifyCode(nom ?? "") && construireCode(type, nom ?? "") === asset.code;
+  // The entry that names the asset by its label wins over one that only gives its code.
+  const named = <E extends { nom?: string }>(type: string, entries: E[]): E | undefined => {
+    const designates = (candidate: { code: string; label?: string | null }) => (e: E, i: number) => findAssetByName(type, e.nom ?? "", [candidate], i + 1) != null;
+    return entries.find(designates({ code: "", label: asset.label })) ?? entries.find(designates({ code: asset.code, label: asset.label }));
+  };
   if (asset.type === "personnage") {
-    const p = (brief.personnages ?? []).find((x) => memeCode("personnage", x.nom));
+    const p = named("personnage", brief.personnages ?? []);
     return p ? { section: "personnages", entree: p } : null;
   }
   if (asset.type === "decor") {
-    const l = (brief.lieux ?? []).find((x) => memeCode("decor", x.nom));
+    const l = named("decor", brief.lieux ?? []);
     return l ? { section: "lieux", entree: l } : null;
   }
   if (asset.type === "prop" || asset.type === "vfx") {
@@ -134,16 +144,14 @@ export function libelleDetailsDuBrief(d: DetailsDuBrief): string {
 /** The registry candidates for a brief, in brief order (characters then places). A name
  * that would give a code already taken by a previous candidate is ignored (no duplicate). */
 export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lieux">, existants: AssetExistant[]): CandidatRegistre[] {
-  const parCode = new Map(existants.map((a) => [a.code, a]));
   const vus = new Set<string>();
   const sortie: CandidatRegistre[] = [];
-  const ajouter = (type: TypeMaster, nom: string, description: string) => {
-    const suffixe = slugifyCode(nom);
-    if (!suffixe) return;
-    const code = construireCode(type, suffixe);
-    if (vus.has(code)) return;
+  const ajouter = (type: TypeMaster, nom: string, description: string, rank: number) => {
+    const existant = findAssetByName(type, nom, existants, rank);
+    const code = existant?.code ?? assetCodeForName(type, nom, rank);
+    if (!code || vus.has(code)) return;
     vus.add(code);
-    const existant = parCode.get(code) ?? null;
+    const suffixe = code.replace(/^[A-Z]+_/, "");
     const aPrompt = !!existant?.promptGeneration?.trim();
     sortie.push({
       cle: cleSousTacheAsset(code),
@@ -159,7 +167,7 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
       aTraiter: !existant || !aPrompt,
     });
   };
-  for (const p of brief.personnages ?? []) ajouter("personnage", p.nom ?? "", descriptionPersonnage(p));
-  for (const l of brief.lieux ?? []) ajouter("decor", l.nom ?? "", descriptionLieu(l));
+  (brief.personnages ?? []).forEach((p, i) => ajouter("personnage", p.nom ?? "", descriptionPersonnage(p), i + 1));
+  (brief.lieux ?? []).forEach((l, i) => ajouter("decor", l.nom ?? "", descriptionLieu(l), i + 1));
   return sortie;
 }

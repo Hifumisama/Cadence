@@ -29,9 +29,10 @@ test("brief : un brief complet (âge, apparence, rythme) est valide", () => {
   assert.deepEqual(erreurs(brief), []);
 });
 
-test("brief : un personnage sans âge ni apparence est refusé", () => {
+test("brief : un personnage sans apparence est refusé ; l'âge est facultatif, taille, armes et pouvoirs sont admis", () => {
   const e = erreurs({ ...brief, personnages: [{ nom: "Iris", role: "gardienne", reconnaissable: "un collier" }] });
-  assert.ok(e.some((x) => /age/.test(x)) && e.some((x) => /apparence/.test(x)), e.join(" | "));
+  assert.ok(e.some((x) => /apparence/.test(x)) && !e.some((x) => /'age'/.test(x)), e.join(" | "));
+  assert.deepEqual(erreurs({ ...brief, personnages: [{ nom: "Iris", role: "gardienne", apparence: "cheveux gris", reconnaissable: "un collier", taille: "1 m 60", armes: "une gaffe", pouvoirs: "voit dans le noir" }] }), []);
 });
 
 test("brief : le rythme est obligatoire et borné", () => {

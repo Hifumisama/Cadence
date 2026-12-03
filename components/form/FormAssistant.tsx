@@ -7,14 +7,17 @@ import Link from "next/link";
 import { SceneStyle } from "@/components/design/SceneStyle";
 import { Glissiere } from "@/components/design/Slider";
 import type { MajEtat, StyleVue } from "@/components/design/types";
-import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, isReachable, isValidated, pitchProblem, resumeStep, styleProblem, type DocumentKey, type FormDraft } from "@/lib/form/draft";
+import { AVAILABLE_STEPS, DOCUMENT_KEYS, STEP_LABELS, cardStepProblem, isReachable, isValidated, pitchProblem, resumeStep, styleProblem, type DocumentKey, type FormDraft } from "@/lib/form/draft";
 import { luminositeAmbiance } from "@/lib/projects/design";
 import { etatInitial, teinteAmbiance } from "@/lib/projects/design-ui";
+import { CardsStep } from "./CardsStep";
 import { PitchStep } from "./PitchStep";
 import { useFormDraft, type FormHandle } from "./useFormDraft";
 
-/** The film form: one screen per step, a ribbon of the eight steps. Pitch and Style work; the others are announced. The project is
- * created at the first validation of the pitch; its draft is then kept on the server, step included. */
+const VALIDATE_LABELS = { pitch: "Valider le pitch", style: "Valider le style", cast: "Valider les personnages" } as const;
+
+/** The film form: one screen per step, a ribbon of the eight steps. Pitch, Style and Characters work; the others are announced. The
+ * project is created at the first validation of the pitch; its draft is then kept on the server, step included. */
 export function FormAssistant({ projectId, initial, styles }: { projectId: number | null; initial: FormDraft | null; styles: StyleVue[] }) {
   const form = useFormDraft(projectId, initial);
   const { draft, change } = form;
@@ -26,19 +29,28 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
     scene.current?.scrollIntoView({ block: "nearest" });
   }, [step]);
 
-  const problem = step === "style" ? styleProblem(draft, usable) : pitchProblem(draft);
+  const current = step === "style" || step === "cast" ? step : "pitch";
+  const problem = current === "style" ? styleProblem(draft, usable) : current === "cast" ? cardStepProblem(draft, current) : pitchProblem(draft);
   const validated = isValidated(draft.documents[step]);
-  const styleDone = step === "style" && validated;
+  const index = DOCUMENT_KEYS.indexOf(step);
+  const next = DOCUMENT_KEYS[index + 1]!;
+  const nextAvailable = AVAILABLE_STEPS.includes(next);
+  /** The last step that works is validated: there is nothing further yet. */
+  const done = validated && !nextAvailable;
 
   const summary = (key: DocumentKey): string => {
     if (!AVAILABLE_STEPS.includes(key)) return "à venir";
     const doc = draft.documents[key];
-    if (key === "pitch" && draft.tasks.pitch) return "en cours";
+    if (Object.keys(draft.tasks).some((k) => k.split(":")[0] === key)) return "en cours";
     if (!doc.current) return "—";
     if (doc.validatedRevision != null && !isValidated(doc)) return "à revalider";
     if (key === "pitch") {
       const pitch = draft.documents.pitch.current;
       return pitch?.text.trim() ? pitch.title.trim() || "Écrit" : "—";
+    }
+    if (key === "cast") {
+      const count = draft.documents.cast.current?.cards.length ?? 0;
+      return count ? `${count} personnage${count > 1 ? "s" : ""}` : "—";
     }
     const style = draft.documents.style.current;
     if (!style) return "—";
@@ -46,7 +58,6 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
   };
 
   const ambiance = { "--cn-hue": teinteAmbiance([]), "--cn-lum": luminositeAmbiance([]) } as CSSProperties;
-  const index = DOCUMENT_KEYS.indexOf(step);
 
   return (
     <div className="cn-salle" style={ambiance} onBlur={() => void form.flush()}>
@@ -69,7 +80,7 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
       </nav>
 
       <div className="cn-scene" data-scene={step === "style" ? "style" : undefined} key={step} ref={scene}>
-        {!form.restored ? null : step === "style" ? <StyleStep form={form} styles={styles} /> : <PitchStep form={form} />}
+        {!form.restored ? null : current === "style" ? <StyleStep form={form} styles={styles} /> : current === "cast" ? <CardsStep form={form} document="cast" /> : <PitchStep form={form} />}
         {projectId == null ? (
           <p className="cn-form-ailleurs">
             Le projet se crée à la validation du pitch. <Link href="/nouveau/entretien">Passer plutôt par l’entretien</Link>
@@ -80,21 +91,21 @@ export function FormAssistant({ projectId, initial, styles }: { projectId: numbe
       <div className="cn-barre" role="group" aria-label="Avancer dans le formulaire">
         <button type="button" className="btn" disabled={index === 0 || form.busy} onClick={() => change({ type: "step", step: DOCUMENT_KEYS[index - 1]! })}>← Retour</button>
         <span className="cn-barre-texte" aria-live="polite">
-          {styleDone ? (
-            <>Pitch et style sont enregistrés. <b>La suite ({STEP_LABELS.cast.toLowerCase()}) arrive bientôt.</b></>
+          {done ? (
+            <>Tout est enregistré. <b>La suite ({STEP_LABELS[next].toLowerCase()}) arrive bientôt.</b></>
           ) : (
-            (problem ?? <>Ensuite : <b>{STEP_LABELS[DOCUMENT_KEYS[index + 1]!]}</b>{AVAILABLE_STEPS.includes(DOCUMENT_KEYS[index + 1]!) ? "" : " (à venir)"}</>)
+            (problem ?? <>Ensuite : <b>{STEP_LABELS[next]}</b>{nextAvailable ? "" : " (à venir)"}</>)
           )}
         </span>
         {form.error ? <span className="cn-erreur" role="alert">{form.error}</span> : null}
-        {styleDone ? (
+        {done ? (
           <Link href="/" className="btn btn-gold">Retour aux projets</Link>
         ) : (
           <Glissiere
-            libelle={step === "pitch" ? (projectId == null ? "Valider le pitch et créer le projet" : "Valider le pitch") : "Valider le style"}
+            libelle={current === "pitch" && projectId == null ? "Valider le pitch et créer le projet" : VALIDATE_LABELS[current]}
             desactive={problem != null || !form.restored}
             occupe={form.busy}
-            onValider={() => (step === "pitch" && validated ? change({ type: "step", step: "style" }) : void form.validate(step === "style" ? "style" : "pitch"))}
+            onValider={() => (validated ? change({ type: "step", step: next }) : void form.validate(current))}
           />
         )}
       </div>

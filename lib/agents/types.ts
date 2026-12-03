@@ -124,8 +124,8 @@ export type EtatTache = {
 export const RYTHMES_BRIEF = ["lent", "mesure", "soutenu", "rapide", "variable"] as const;
 export type RythmeBrief = (typeof RYTHMES_BRIEF)[number];
 
-/** A brief character. `age` and `apparence` are mandatory for any new brief (they feed the image
- * AND the voice); they stay optional here for briefs written before. */
+/** A brief character. `apparence` is mandatory for any new brief (it feeds the image); it stays optional here for briefs written
+ * before. `age` is optional (it means nothing for some creatures). */
 export type PersonnageBrief = {
   nom: string;
   role: string;
@@ -134,8 +134,14 @@ export type PersonnageBrief = {
   age?: string;
   /** What is SEEN: body, face, hair, costume. Never a role, a voice nor an action. */
   apparence?: string;
+  /** How big they are, in free words with a landmark (« 10 cm », « haut comme une maison »). */
+  taille?: string;
   /** How they move or act when that is what defines them (combat, trade, bearing). */
   gestuelle?: string;
+  /** What they fight with, as it looks. */
+  armes?: string;
+  /** What they can do that ordinary beings cannot. */
+  pouvoirs?: string;
   voix?: string;
   /** The costume, precise enough to draw the character's sheet (optional; `statut` set by the code from the quotes). */
   tenue?: TenueBrief;

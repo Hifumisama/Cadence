@@ -129,10 +129,7 @@ export async function chargerBriefPlan(
   const personnages: PersonnageEntree[] = persos;
 
   const [leBrief] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
-  const voixOff = codesEnVoixOff(
-    (leBrief?.contenu as { personnages?: { nom?: string; voix?: string }[] } | undefined)?.personnages ?? [],
-    persos.map((p) => p.code),
-  );
+  const voixOff = codesEnVoixOff((leBrief?.contenu as { personnages?: { nom?: string; voix?: string }[] } | undefined)?.personnages ?? [], persos);
 
   const resultat = briefDepuisPlan(
     {

@@ -6,6 +6,7 @@
  * When a candidate is adopted, its image becomes the poster of the project or episode (`posterFichier`). By default the title
  * is not in the image: it is overlaid on display (components/ui/Poster.tsx); it can also be written by the model
  * (`Title lettering:` line of the prompt) and the poster file then carries the suffix `-titre` (lib/posters/poster.ts). */
+import { findAssetByName } from "../assets/asset-name";
 
 export const TYPE_AFFICHE = "affiche";
 
@@ -84,13 +85,15 @@ function normaliser(s: string): string {
 }
 
 /** The main character of a project, for the poster: the first character in the brief (the brief's order says
- * which one counts) whose asset is found in the registry, by its name in the code or the description. Without a match,
- * falls back to the first character asset that has an image: better a known face than none. */
-export function personnagePrincipal<A extends { code: string; description: string; aImage: boolean }>(
+ * which one counts) whose asset is found in the registry: by its name (label, then code), otherwise by a word of it in the code or
+ * the description. Without a match, falls back to the first character asset that has an image: better a known face than none. */
+export function personnagePrincipal<A extends { code: string; label?: string | null; description: string; aImage: boolean }>(
   personnagesBrief: { nom: string }[],
   personnagesRegistre: A[],
 ): { nom: string | null; asset: A } | null {
-  for (const p of personnagesBrief) {
+  for (const [i, p] of personnagesBrief.entries()) {
+    const exact = findAssetByName("personnage", p.nom, personnagesRegistre, i + 1);
+    if (exact) return { nom: p.nom, asset: exact };
     const mots = normaliser(p.nom).split(/[^a-z0-9]+/).filter((m) => m.length >= 3);
     if (mots.length === 0) continue;
     const trouve = personnagesRegistre.find((a) => {

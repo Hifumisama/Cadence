@@ -7,11 +7,30 @@ import {
   LANGUE_PAR_DEFAUT,
   RYTHME_PAR_DEFAUT,
 } from "../projects/design";
+import {
+  addCard,
+  applyCards,
+  cardSources,
+  cardsProblem,
+  editCard,
+  findCard,
+  fingerprint,
+  moveCardFirst,
+  readCards,
+  removeCard,
+  revertCard,
+  revertCards,
+  type CardSpec,
+  type CardsValue,
+  type CardsVersions,
+} from "./cards";
+import { CAST_SPEC } from "./cast";
 
 /** The draft of a film created through the form (`formulaires.contenu`; before the project exists, the browser session holds it).
  * Pure: shape, tolerant reading, edits, versions. THE CONTRACT of the form's lots: .scratch/formulaire-test/contracts.md. */
 
 const DRAFT_SCHEMA = 1;
+const DISCARDED_KEPT = 5;
 export const FORM_MAX_SECONDS = 180;
 export const TITLE_MAX = 80;
 export const TONE_MAX = 80;
@@ -37,7 +56,12 @@ export const STEP_LABELS: Record<DocumentKey, string> = {
 };
 
 /** The steps that work; the others are shown as coming. A lot that delivers a step adds it here. */
-export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style"];
+export const AVAILABLE_STEPS: readonly DocumentKey[] = ["pitch", "style", "cast"];
+
+/** The documents made of cards (cards.ts). A lot adding one lists it here, with its spec. */
+export const CARD_DOCUMENTS = ["cast"] as const;
+export type CardDocument = (typeof CARD_DOCUMENTS)[number];
+export const CARD_SPECS: Record<CardDocument, CardSpec> = { cast: CAST_SPEC };
 
 export type Versioned<T> = {
   current: T | null;
@@ -69,7 +93,7 @@ type LooseValue = Record<string, unknown>;
 type Documents = {
   pitch: Versioned<PitchValue>;
   style: Versioned<StyleChoisi>;
-  cast: Versioned<LooseValue>;
+  cast: Versioned<CardsValue>;
   sets: Versioned<LooseValue>;
   sequence: Versioned<LooseValue>;
   elements: Versioned<LooseValue>;
@@ -90,9 +114,11 @@ type FormInputs = {
   thinking: boolean;
 };
 
-const TASK_KINDS = ["idea", "pitch", "revision"] as const;
+const TASK_KINDS = ["idea", "pitch", "revision", "cards", "cardsRevision", "cardRevision"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
-export type PendingTask = { runUuid: string; kind: TaskKind; since: number };
+/** `base`: fingerprint of what the writing was asked from (`taskBase`); if the draft no longer matches, its result is not taken.
+ * `source`: fingerprint of the sources the written cards come from. */
+export type PendingTask = { runUuid: string; kind: TaskKind; since: number; base?: string; source?: string };
 
 export type FormDraft = {
   schema: typeof DRAFT_SCHEMA;
@@ -100,8 +126,10 @@ export type FormDraft = {
   step: DocumentKey;
   inputs: FormInputs;
   documents: Documents;
-  /** Writings under way in the worker's queue, by task key (`pitch`; later lots may add `cast:<card>`…). */
+  /** Writings under way in the worker's queue, by task key: a document (`pitch`, `cast`) or one of its cards (`cast:<card>`). */
   tasks: Record<string, PendingTask>;
+  /** The last writings whose result was not taken, the draft having changed meanwhile: the screen says so. */
+  discarded: string[];
 };
 
 const emptyDocument = <T>(): Versioned<T> => ({ current: null, previous: null, revision: 0, validatedRevision: null, sources: {} });
@@ -124,6 +152,7 @@ export function emptyDraft(): FormDraft {
       review: emptyDocument(),
     },
     tasks: {},
+    discarded: [],
   };
 }
 
@@ -192,7 +221,9 @@ function readTasks(v: unknown): Record<string, PendingTask> {
   const read = Object.entries(obj(v)).flatMap(([key, t]): [string, PendingTask][] => {
     const o = obj(t);
     const known = (TASK_KINDS as readonly unknown[]).includes(o.kind);
-    return typeof o.runUuid === "string" && typeof o.since === "number" && known ? [[key, { runUuid: o.runUuid, kind: o.kind as TaskKind, since: o.since }]] : [];
+    if (typeof o.runUuid !== "string" || typeof o.since !== "number" || !known) return [];
+    const marks = Object.fromEntries(["base", "source"].flatMap((k) => (typeof o[k] === "string" ? [[k, o[k]]] : [])));
+    return [[key, { runUuid: o.runUuid, kind: o.kind as TaskKind, since: o.since, ...marks }]];
   });
   return Object.fromEntries(read);
 }
@@ -208,7 +239,7 @@ export function readDraft(raw: unknown): FormDraft {
     documents: {
       pitch: readDocument(d.pitch, readPitchValue),
       style: readDocument(d.style, readStyleValue),
-      cast: readDocument(d.cast, readLoose),
+      cast: readDocument(d.cast, (v) => readCards(CAST_SPEC, v)),
       sets: readDocument(d.sets, readLoose),
       sequence: readDocument(d.sequence, readLoose),
       elements: readDocument(d.elements, readLoose),
@@ -216,6 +247,7 @@ export function readDraft(raw: unknown): FormDraft {
       review: readDocument(d.review, readLoose),
     },
     tasks: readTasks(o.tasks),
+    discarded: (Array.isArray(o.discarded) ? o.discarded : []).filter((x): x is string => typeof x === "string").slice(-DISCARDED_KEPT),
   };
 }
 
@@ -233,8 +265,9 @@ export function validateDocument(draft: FormDraft, key: DocumentKey): FormDraft 
 /** Whether there is a previous version worth going back to. */
 export const canRevertPitch = (draft: FormDraft): boolean => Boolean(draft.documents.pitch.previous?.text.trim());
 
+/** Each step opens once the ones it is written from are validated. */
 export const isReachable = (draft: FormDraft, step: DocumentKey): boolean =>
-  step === "pitch" || (AVAILABLE_STEPS.includes(step) && isValidated(draft.documents.pitch));
+  step === "pitch" || (AVAILABLE_STEPS.includes(step) && isValidated(draft.documents.pitch) && (step === "style" || isValidated(draft.documents.style)));
 
 export const resumeStep = (draft: FormDraft): DocumentKey => (isReachable(draft, draft.step) ? draft.step : "pitch");
 
@@ -250,7 +283,10 @@ export type DraftOp =
   | { type: "pitchRevert" }
   | { type: "style"; style: StyleChoisi | null }
   | { type: "step"; step: DocumentKey }
-  | { type: "dropTask"; key: string; runUuid: string };
+  | { type: "dropTask"; key: string; runUuid: string }
+  | { type: "cardEdit"; document: CardDocument; id: string; patch: Record<string, string> }
+  | { type: "cardAdd" | "cardRemove" | "cardFirst" | "cardRevert"; document: CardDocument; id: string }
+  | { type: "cardsRevert"; document: CardDocument };
 
 /** Typing opens ONE hand-made version (going back returns to the text as it was), then keeps writing in it. */
 function editPitch(doc: Versioned<PitchValue>, patch: PitchPatch): Versioned<PitchValue> {
@@ -296,7 +332,39 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
       return isReachable(draft, op.step) ? { ...draft, step: op.step } : draft;
     case "dropTask":
       return draft.tasks[op.key]?.runUuid === op.runUuid ? { ...draft, tasks: withoutTask(draft.tasks, op.key) } : draft;
+    case "cardEdit":
+      return onCards(draft, op.document, (v, spec) => editCard(v, spec, op.id, op.patch));
+    case "cardAdd":
+      return onCards(draft, op.document, (v, spec) => addCard(v, spec, op.id, cardSource(draft, op.document)));
+    case "cardRemove":
+      return onCards(draft, op.document, (v) => removeCard(v, op.id));
+    case "cardFirst":
+      return onCards(draft, op.document, (v) => moveCardFirst(v, op.id));
+    case "cardRevert":
+      return onCards(draft, op.document, (v) => revertCard(v, op.id));
+    case "cardsRevert":
+      return onCards(draft, op.document, (v) => revertCards(v));
   }
+}
+
+// --- cards -------------------------------------------------------------------
+
+/** The fingerprint of what a card document is written from today (P14). The cast comes from the pitch's text: genre, tone, style and
+ * format do not make its cards stale (design notes, §5). */
+export function cardSource(draft: FormDraft, document: CardDocument): string {
+  switch (document) {
+    case "cast":
+      return fingerprint(draft.documents.pitch.current?.text ?? "");
+  }
+}
+
+/** A change of a card document: a new revision, and its sources mirroring the cards'. */
+function onCards(draft: FormDraft, key: CardDocument, change: (v: CardsVersions, spec: CardSpec) => CardsVersions): FormDraft {
+  const doc = draft.documents[key];
+  const before: CardsVersions = { current: doc.current, previous: doc.previous };
+  const after = change(before, CARD_SPECS[key]);
+  if (after === before) return draft;
+  return withDocument(draft, key, { ...doc, ...after, revision: doc.revision + 1, sources: cardSources(after.current) });
 }
 
 // --- tasks -------------------------------------------------------------------
@@ -304,6 +372,41 @@ export function applyOp(draft: FormDraft, op: DraftOp): FormDraft {
 const withoutTask = (tasks: FormDraft["tasks"], key: string) => Object.fromEntries(Object.entries(tasks).filter(([k]) => k !== key));
 
 export const startTask = (draft: FormDraft, key: string, task: PendingTask): FormDraft => ({ ...draft, tasks: { ...draft.tasks, [key]: task } });
+
+/** The document a task writes in: `cast:<card>` → `cast`. */
+export const documentOfTask = (key: string): string => key.split(":")[0]!;
+
+export const isWriting = (draft: FormDraft, document: DocumentKey): boolean => Object.keys(draft.tasks).some((k) => documentOfTask(k) === document);
+
+/** What a card document is written from, besides its own cards. */
+const writingContext = ({ inputs, documents }: FormDraft): string =>
+  JSON.stringify([documents.pitch.current?.text ?? "", documents.pitch.current?.tone ?? "", inputs.genre, inputs.durationSeconds, inputs.language, documents.style.current]);
+
+/** The state a writing is asked from: what it would overwrite and what it reads. Recorded with the task, compared at its return.
+ * For one card, the other cards may change meanwhile. */
+export function taskBase(draft: FormDraft, key: string, kind: TaskKind): string {
+  if (kind === "idea") return fingerprint(draft.inputs.idea, draft.inputs.genre);
+  if (key === "pitch") return fingerprint(String(draft.documents.pitch.revision), draft.inputs.idea);
+  const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key))!;
+  const doc = draft.documents[document];
+  const cardId = key.slice(document.length + 1);
+  return fingerprint(cardId ? JSON.stringify(findCard(doc.current, cardId)?.fields ?? null) : String(doc.revision), writingContext(draft));
+}
+
+/** What a finished writing brings, whatever it wrote. A result nothing waits for (cancelled, replaced) is ignored; a result asked
+ * from a draft that has changed since never becomes current. */
+export function applyTask(draft: FormDraft, runUuid: string, result: unknown): FormDraft {
+  const found = Object.entries(draft.tasks).find(([, t]) => t.runUuid === runUuid);
+  if (!found) return draft;
+  const [key, task] = found;
+  const done = { ...draft, tasks: withoutTask(draft.tasks, key) };
+  if (task.base !== undefined && task.base !== taskBase(draft, key, task.kind)) return { ...done, discarded: [...draft.discarded, runUuid].slice(-DISCARDED_KEPT) };
+  if (key === "pitch") return applyPitchTask(draft, runUuid, result);
+  const document = CARD_DOCUMENTS.find((d) => d === documentOfTask(key));
+  if (!document) return done;
+  const cardId = key.slice(document.length + 1) || undefined;
+  return onCards(done, document, (v, spec) => applyCards(v, spec, result, { cardId, source: task.source ?? "", idPrefix: runUuid.slice(0, 8) }));
+}
 
 export type PitchResult = { pitch: string; additions: { ingredient: string; added: string }[]; tone: string; title: string };
 
@@ -349,6 +452,12 @@ export function pitchProblem(draft: FormDraft): string | null {
 export function styleProblem(draft: FormDraft, usable: (id: string) => boolean): string | null {
   if (!isValidated(draft.documents.pitch)) return "Valide d'abord ton pitch.";
   return styleComplet(draft.documents.style.current, usable) ? null : "Choisis un style, ou écris le tien.";
+}
+
+export function cardStepProblem(draft: FormDraft, document: CardDocument): string | null {
+  if (isWriting(draft, document)) return "Le scénariste écrit encore.";
+  if (!isReachable(draft, document)) return "Valide d'abord les étapes précédentes.";
+  return cardsProblem(CARD_SPECS[document], draft.documents[document].current);
 }
 
 export const projectName = (draft: FormDraft): string => draft.documents.pitch.current?.title.trim() || UNTITLED;

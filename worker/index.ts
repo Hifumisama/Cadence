@@ -43,6 +43,7 @@ import { SKILL_H3IR, SKILL_TRADUCTION } from "./h3ir";
 import { JETONS_COMPILATEUR_H3IR } from "../lib/llm/budget-context";
 import { attenteDepassee, effacerSonde, noterSonde } from "./availability";
 import { piloterCreations } from "../lib/agents/creation-db";
+import { settleForms } from "../lib/form/draft-db";
 import { projetEnCreation } from "./creation";
 import { piloterDemandes } from "../lib/tasks/requests-pilot";
 import { choisirProchaineTache, type TacheEnAttente } from "./scheduler";
@@ -531,6 +532,12 @@ async function boucle() {
           if (await piloterCreations()) fait = true;
         } catch (err) {
           console.error("[worker] Installateur :", err);
+        }
+        // The film form: a writing that failed or was cancelled leaves its draft, screen open or not.
+        try {
+          await settleForms(db);
+        } catch (err) {
+          console.error("[worker] Formulaires :", err);
         }
         // The requests (iterate a clip…): at most one transition per request in progress. As long as there are some, we come back quickly: each
         // step that finishes must launch the next one without waiting for the long interval (no visible gap between two steps).

@@ -453,7 +453,18 @@ test("notes-entretien : les sections patchables reprennent EXACTEMENT les sous-s
   const notes = chargerSkill("notes-entretien").schema as unknown as { properties: { modifications: { properties: Record<string, unknown> }; sources: { items: { properties: { section: { enum: string[] } } } } } };
   const brief = SCHEMA_BRIEF as unknown as { properties: Record<string, unknown> };
   assert.deepEqual(Object.keys(notes.properties.modifications.properties).sort(), [...SECTIONS_PATCHABLES].sort());
-  for (const cle of SECTIONS_PATCHABLES) assert.deepEqual(notes.properties.modifications.properties[cle], brief.properties[cle], cle);
+  // The film form made `age` optional in the brief and added fields to a character; the interview's skill is left as it was.
+  type Characters = { items: { required: string[]; properties: Record<string, unknown> } };
+  const comparable = (section: unknown) => {
+    const { items, ...rest } = structuredClone(section) as Characters;
+    for (const cle of ["age", "taille", "armes", "pouvoirs"]) delete items.properties[cle];
+    return { ...rest, items: { ...items, required: items.required.filter((r) => r !== "age") } };
+  };
+  for (const cle of SECTIONS_PATCHABLES) {
+    const [mine, theirs] = [notes.properties.modifications.properties[cle], brief.properties[cle]];
+    if (cle === "personnages") assert.deepEqual(comparable(mine), comparable(theirs), cle);
+    else assert.deepEqual(mine, theirs, cle);
+  }
   assert.deepEqual([...notes.properties.sources.items.properties.section.enum].sort(), [...SECTIONS_PATCHABLES].sort(), "`fin` ne se dit que dans le champ de premier niveau");
 });
 

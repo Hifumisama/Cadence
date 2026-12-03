@@ -42,3 +42,88 @@
     grid-template-columns: 1fr;
   }
 }
+.cn-cartes {
+  width: min(100%, 960px);
+}
+.cn-cartes .cn-pitch-suivi.is-vide {
+  min-height: 0;
+}
+.cn-cartes-bilan {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--or-soft);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.cn-cartes-bilan b {
+  color: var(--or);
+}
+.cn-cartes-bilan p,
+.cn-cartes-bilan ul {
+  margin: var(--sp-1) 0 0;
+}
+.cn-carte {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+.cn-carte-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.cn-carte-tete h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.cn-carte-marque {
+  padding: 1px var(--sp-2);
+  border: 1px solid var(--or-soft);
+  font-size: 11.5px;
+  color: var(--or);
+}
+.cn-carte-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.cn-carte-champs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+.cn-carte-champs .field {
+  width: 100%;
+}
+.cn-carte-champs textarea.field {
+  field-sizing: content;
+  font-size: 14px;
+}
+.cn-carte-large {
+  grid-column: 1 / -1;
+}
+.cn-carte-alerte {
+  color: var(--or);
+  font-size: 12px;
+}
+.cn-carte-retouche {
+  display: grid;
+  gap: var(--sp-1);
+}
+.cn-carte-retouche > div {
+  display: flex;
+  align-items: start;
+  gap: var(--sp-2);
+}
+.cn-carte-retouche textarea {
+  flex: 1;
+  field-sizing: content;
+}
+@media (max-width: 760px) {
+  .cn-carte-champs {
+    grid-template-columns: 1fr;
+  }
+}
