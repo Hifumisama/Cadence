@@ -431,8 +431,22 @@ export const DEPENDANCES_CHANGEMENT: Record<string, string[]> = {
 
 const enTexte = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v ?? ""));
 
+/** The item of `apres` that continues the item `x` of a list: the same `nom`, else the same `piece` (the pieces of an outfit), else,
+ * for an item with neither, one it does not contradict (an identical copy). Undefined: the item was removed. */
+function suiteDansListe(x: unknown, apres: unknown[]): unknown {
+  for (const cle of ["nom", "piece"] as const) {
+    const valeur = normaliser(chaine(objet(x)[cle]));
+    if (valeur === "") continue;
+    const trouve = apres.find((y) => normaliser(chaine(objet(y)[cle])) === valeur);
+    if (trouve !== undefined) return trouve;
+    return undefined;
+  }
+  return apres.find((y) => !contredit(x, y));
+}
+
 /** The new value CONTRADICTS the old one (test feedback 2026-11-23: the card came up for every precision): a text that no longer contains the
- * old one, a list item (by name) removed, or one of its fields replaced. A text that grows, a new item, a field filled in: a precision. Pure. */
+ * old one, a list item removed (matched by `nom`, else by `piece`, else by equality), or one of its fields replaced. A text that grows, a new
+ * item, a field filled in: a precision. Pure. */
 export function contredit(avant: unknown, apres: unknown): boolean {
   if (valeurVide(avant)) return false;
   if (valeurVide(apres)) return true;
@@ -443,10 +457,8 @@ export function contredit(avant: unknown, apres: unknown): boolean {
   }
   if (Array.isArray(avant)) {
     if (!Array.isArray(apres)) return true;
-    const nom = (x: unknown): string => normaliser(chaine(objet(x).nom));
     return avant.some((x) => {
-      if (!x || typeof x !== "object") return !apres.some((y) => !contredit(x, y));
-      const suite = apres.find((y) => nom(y) !== "" && nom(y) === nom(x));
+      const suite = suiteDansListe(x, apres);
       return suite === undefined || contredit(x, suite);
     });
   }
@@ -596,13 +608,25 @@ export function demandeAuScenariste(message: string): boolean {
   return brut.includes("?") || /^(propose|donne|peux[- ]tu|tu peux|montre|refais)/i.test(brut) || /propose-m/i.test(brut);
 }
 
-/** What the agent assumed or the user delegated to it: it cites them to the user so they keep or throw them away. First the
- * sections, then the details (outfit, set, effect, continuity: their key, see `libelleDetail`) not said by the user, inside a
- * section that is itself said (an assumed section already covers its details). */
+/** What the agent assumed (`deduit`) without the user's word: it cites them to the user so they keep or throw them away. A section or a
+ * detail the user DELEGATED (`delegue`) is not listed: they chose to leave it to the agent. First the sections, then the details (outfit,
+ * set, effect, continuity: their key, see `libelleDetail`) not said by the user, inside a section that is itself said (an assumed section
+ * already covers its details). Internal keys (`source`, `episodes`) and the inventions / open questions are never listed. */
+const CLES_NON_SUPPOSEES = ["inventions", "questionsOuvertes", "source", "episodes"];
+
 export function suppositions(fiche: Fiche): string[] {
-  const sections = Object.keys(fiche.contenu).filter((k) => !valeurVide(fiche.contenu[k]) && fiche.statuts[k] !== "fourni" && !["inventions", "questionsOuvertes"].includes(k));
+  const sections = Object.keys(fiche.contenu).filter(
+    (k) => !valeurVide(fiche.contenu[k]) && fiche.statuts[k] !== "fourni" && fiche.statuts[k] !== "delegue" && !CLES_NON_SUPPOSEES.includes(k),
+  );
   const details = detailsCandidats(fiche.contenu)
-    .filter((d) => d.present && fiche.details?.[d.cle] !== "fourni" && !sections.includes(sectionDuDetail(d.cle)))
+    .filter(
+      (d) =>
+        d.present &&
+        fiche.details?.[d.cle] !== "fourni" &&
+        fiche.details?.[d.cle] !== "delegue" &&
+        fiche.statuts[sectionDuDetail(d.cle)] !== "delegue" && // a delegated section delegates its details too
+        !sections.includes(sectionDuDetail(d.cle)),
+    )
     .map((d) => d.cle);
   return [...sections, ...details];
 }

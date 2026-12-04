@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   apercu,
   carteChangement,
@@ -124,6 +125,31 @@ test("pointsDetailles : un personnage comparé champ par champ, les moments rang
   // Too many differences: the section is shown as a whole.
   assert.equal(pointsDetailles("moments", ["a", "b", "c", "d", "e", "f"], ["u", "v", "w", "x", "y", "z"]), null);
   assert.equal(pointsDetailles("genreTon", "a", "b"), null);
+});
+
+// Real outfits of the lion fable (fixture, 2026-12-04): the pieces have a `piece`, not a `nom`.
+const entretienLion = JSON.parse(readFileSync(new URL("./fixtures/entretien-lion.json", import.meta.url), "utf-8")) as {
+  notes: Record<string, { entree: { fiche: { contenu: { personnages: { nom?: string; tenue?: unknown }[] } } } }>;
+};
+const copie = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+test("contredit : deux copies d'une même tenue (fixture de l'entretien du lion) ne se contredisent pas", () => {
+  const tenues = entretienLion.notes["6"]!.entree.fiche.contenu.personnages;
+  assert.ok(tenues.length === 2 && (tenues[1]!.tenue as { pieces?: unknown[] }).pieces?.length === 2, "la fixture a bien des pièces");
+  assert.ok(!contredit(tenues, copie(tenues)), "une liste identique n'est pas un changement");
+  assert.ok(!contredit(tenues[1]!.tenue, copie(tenues[1]!.tenue)), "la tenue du lion, identique");
+});
+
+test("contredit : une pièce de tenue retirée ou dont la couleur change est un changement (fixture)", () => {
+  const tenue = copie((entretienLion.notes["6"]!.entree.fiche.contenu.personnages[1]!.tenue ?? {}) as { pieces: { piece: string; couleur: string }[] });
+  const sansPelage = { ...tenue, pieces: tenue.pieces.filter((p) => p.piece !== "pelage") };
+  assert.ok(contredit(tenue, sansPelage), "« pelage » retiré");
+  const recolore = copie(tenue);
+  recolore.pieces[1]!.couleur = "gris ardoise";
+  assert.ok(contredit(tenue, recolore), "la couleur du pelage remplacée");
+  const precise = copie(tenue);
+  precise.pieces[1]!.couleur = "ocre chaud, reflets dorés";
+  assert.ok(!contredit(tenue, precise), "une couleur précisée (le texte s'enrichit) n'est pas un changement");
 });
 
 test("contredit : une précision ou un ajout n'est pas un changement de direction (retours 2026-11-23)", () => {

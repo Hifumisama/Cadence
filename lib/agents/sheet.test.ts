@@ -112,7 +112,7 @@ test("une délégation citée (« je te laisse choisir ») tranche la question s
   );
   assert.equal(f.statuts.rythme, "delegue");
   assert.ok(!manquesFiche(f).includes(REQUIS.find((r) => r.cle === "rythme")!.libelle), "le rythme n'est plus à demander");
-  assert.deepEqual(suppositions(f), ["rythme"], "mais il reste signalé comme proposé par l'agent");
+  assert.deepEqual(suppositions(f), [], "délégué à l'agent par l'utilisateur : ce n'est plus une supposition à relire");
   const sansCitation = appliquerNotes(FICHE_VIDE, { modifications: { rythme: "soutenu" }, sources: [{ section: "rythme", origine: "delegue", citation: "comme il voudra" }] }, ["ok"]);
   assert.equal(sansCitation.statuts.rythme, "deduit", "une délégation sans citation vérifiée n'est pas une délégation");
   const dit = appliquerNotes(f, { modifications: {}, sources: [{ section: "rythme", origine: "dit", citation: "nerveux" }] }, ["Je te laisse proposer", "plutôt nerveux"]);
@@ -363,6 +363,20 @@ test("suppositions : ce que l'agent a posé sans que l'utilisateur le dise", () 
   f.contenu.inventions = ["Le héros s'appelle Théo"];
   f.statuts.inventions = "deduit";
   assert.deepEqual(suppositions(f), ["titre"]);
+});
+
+test("suppositions : ni les clés internes (source, episodes), ni les sections ou détails délégués, ni ce que l'utilisateur a dit", () => {
+  const f: Fiche = {
+    contenu: { source: "pitch", episodes: [{ titre: "", resume: "x" }], titre: "L'Éveil", rythme: "soutenu", genreTon: "Drame", personnages: [{ nom: "Théo", tenue: { couleurs: "Gris", coupe: "veste" } }] },
+    statuts: { source: "deduit", episodes: "deduit", titre: "deduit", rythme: "delegue", genreTon: "fourni", personnages: "deduit" },
+    details: { "tenue:theo": "deduit" },
+  };
+  assert.deepEqual(suppositions(f), ["titre", "personnages"], "la tenue de Théo est couverte par « personnages » (déduit) : pas de doublon");
+  f.statuts.personnages = "delegue";
+  assert.deepEqual(suppositions(f), ["titre"], "une section déléguée délègue aussi ses détails");
+  f.statuts.personnages = "fourni";
+  f.details = { "tenue:theo": "delegue" };
+  assert.deepEqual(suppositions(f), ["titre"], "un détail délégué n'est pas une supposition");
 });
 
 // --- Visible inventions (project 259, trace 1758) ---------------------------------------------------------------------------------
