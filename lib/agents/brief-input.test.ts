@@ -85,10 +85,10 @@ test("tour : l'essentiel noté, l'agent passe aux détails, un par un et dans l'
   const e = entreeTour(convS, fiche, { manques: [], details: ["la tenue de Théo (coupe, couleurs, matières)", "le décor « La rue » (lumière, matières, palette)"], complete: false });
   assert.match(e[2]!.content, /Détails à préciser, dans cet ordre : la tenue de Théo/);
   assert.match(e[2]!.content, /le premier détail de la liste, ses questions groupées \(trois au plus/);
-  // Everything is noted but the interview is young (big first block): never an empty list of gaps.
-  const jeune = entreeTour(convS, fiche, { manques: [], details: [], complete: false });
-  assert.ok(!/pas encore dit : \./.test(jeune[2]!.content));
-  assert.match(jeune[2]!.content, /encore jeune/);
+  // Everything is noted but the sheet is not declared complete: never an empty list of gaps.
+  const noted = entreeTour(convS, fiche, { manques: [], details: [], complete: false });
+  assert.ok(!/pas encore dit : \./.test(noted[2]!.content));
+  assert.match(noted[2]!.content, /tout ce qui se demande est noté\./);
 });
 
 test("tour : un gros premier message se déplie en plusieurs échanges", () => {

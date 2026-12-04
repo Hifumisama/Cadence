@@ -2,7 +2,7 @@
  * the agent reads it to dig into what is missing; the user's brief comes out of it, without a writing call. Pure (used by the
  * service and by the worker). */
 
-import { DEPENDANCES_CHANGEMENT, REQUIS, fichePourAgent, essentielsManquants, libelleDetail, momentsDeFiche, momentsRequis, momentsTranches, premierMessageGrosBloc, suppositions, valeurVide, type ChangementFiche, type Fiche } from "./sheet";
+import { DEPENDANCES_CHANGEMENT, REQUIS, fichePourAgent, demandeAuScenariste, essentielsManquants, libelleDetail, minMessagesFiche, momentsDeFiche, momentsRequis, momentsTranches, premierMessageGrosBloc, suppositions, valeurVide, type ChangementFiche, type Fiche } from "./sheet";
 import { SECTIONS_BRIEF } from "./types";
 import { synopsisDejaValide } from "./chat-synopsis";
 
@@ -23,8 +23,10 @@ const brouillonEnTexte = (o: unknown): string => JSON.stringify(o);
  * details to specify next (`details`, in order: costumes, sets, effects and props, continuity), or "it's complete". */
 export type RappelFiche = { manques: string[]; details?: string[]; complete: boolean };
 
-/** A request for ideas can come at any step past the synopsis. */
-const IDEAS_NOTE = " S'il demande des idées, propose des directions concrètes (pour une apparence ou un lieu : des palettes, en cartes `choix`).";
+/** Past the synopsis, an explicit request of the author is the ONLY subject of the turn: the note then names no other one. */
+const REQUEST_NOTE = "Il te demande quelque chose : ton sujet de ce tour est sa demande.";
+/** A request about the sequence is about the moments: their step stays announced. */
+const ABOUT_MOMENTS = /s[ée]quence|moments|d[ée]roul|la suite/i;
 
 /** Messages of one `conversation-agent` turn: the conversation, with the code's notes attached to the LAST user message (the sheet
  * as it stands after this message, what is still to ask). The stored conversation is never modified:
@@ -54,7 +56,9 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
   const momentsEnTete = premier.startsWith(REQUIS.find((r) => r.cle === "moments")!.libelle);
   const vises = momentsRequis(fiche.contenu.dureeEpisodeSecondes);
   const notes = momentsDeFiche(fiche.contenu).length;
-  const consigneMoments = momentsEnTete
+  const last = utilisateur[utilisateur.length - 1] ?? "";
+  const request = demandeAuScenariste(last);
+  const consigneMoments = momentsEnTete && (!request || ABOUT_MOMENTS.test(last))
     ? ` Les moments sont l'étape en cours (${notes} noté${notes > 1 ? "s" : ""}${vises ? ` ; la durée en appelle au moins ${vises}` : ""}) : à toi de proposer la suite, dans le champ « sequence ».`
     : "";
   // The synopsis comes first (test feedback 2026-11-23): nothing else is dug before the user has validated one.
@@ -67,19 +71,19 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
     const supposees = suppositions(fiche).map((k) => libelleSupposition(fiche, k));
     contenu += `
 
-[État de l'entretien : la fiche est complète et l'utilisateur continue à l'affiner.${supposees.length ? ` Ce qui reste supposé : ${supposees.join(", ")}.` : ""}${IDEAS_NOTE}${formatDit}]`;
+[État de l'entretien : la fiche est complète et l'utilisateur continue à l'affiner.${supposees.length ? ` Ce qui reste supposé : ${supposees.join(", ")}.` : ""}${request ? ` ${REQUEST_NOTE}` : ""}${formatDit}]`;
   } else if (rappel.manques.length > 0) {
     contenu += `
 
-[État de l'entretien : l'histoire se construit dans cet ordre, et voici ce qui reste : ${rappel.manques.join(" ; ")}. Ton sujet : le PREMIER point de cette liste.${consigneMoments}${IDEAS_NOTE}${premierBloc}${dejaDit}${dejaPropose}${formatDit}]`;
+[État de l'entretien : l'histoire se construit dans cet ordre, et voici ce qui reste : ${rappel.manques.join(" ; ")}. ${request ? REQUEST_NOTE : "Ton sujet : le PREMIER point de cette liste."}${consigneMoments}${premierBloc}${dejaDit}${request ? "" : dejaPropose}${formatDit}]`;
   } else if (details.length > 0) {
     contenu += `
 
-[État de l'entretien : l'essentiel est noté. Détails à préciser, dans cet ordre : ${details.join(" ; ")}. Ton sujet : le premier détail de la liste, ses questions groupées (trois au plus, champ \`questions\`) ; quand des cartes aident (formes, palettes), une carte \`choix\` à la place.${IDEAS_NOTE}${premierBloc}${dejaDit}${formatDit}]`;
+[État de l'entretien : l'essentiel est noté. Détails à préciser, dans cet ordre : ${details.join(" ; ")}. ${request ? REQUEST_NOTE : "Ton sujet : le premier détail de la liste, ses questions groupées (trois au plus, champ `questions`) ; quand des cartes aident (formes, palettes), une carte `choix` à la place."}${premierBloc}${dejaDit}${formatDit}]`;
   } else {
     contenu += `
 
-[État de l'entretien : tout ce qui se demande est noté, mais l'entretien est encore jeune.${IDEAS_NOTE}${premierBloc}${dejaDit}${formatDit}]`;
+[État de l'entretien : tout ce qui se demande est noté${utilisateur.length < minMessagesFiche(utilisateur) ? ", mais l'entretien est encore jeune" : ""}.${request ? ` ${REQUEST_NOTE}` : ""}${premierBloc}${dejaDit}${formatDit}]`;
   }
   return [...tous.slice(0, -1), { role: "user", content: contenu }];
 }
