@@ -21,6 +21,14 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 3. **Phase 6 du projet 259** : rejouer un projet complet de bout en bout après les phases 1 à 5.
 
 ## À valider par toi (codé, pas encore vu en vrai)
+- **Entretien fiable, 2026-12-04** (branche `entretien-fiable`, pas sur `main`). Parti d'un entretien observé tour par tour (fixture `lib/agents/fixtures/entretien-lion.json`). À vérifier dans un vrai entretien :
+  - valider le synopsis n'ouvre pas de carte « changement de direction » et la fin déjà dite reste ; cliquer sur une carte n'en rouvre pas ;
+  - les moments ne sont validés que par le bouton, un « ça me va » juste sous la carte, ou des moments écrits par toi ; la séquence garde ta fin ;
+  - demander des idées n'est pas déléguer, ne ferme pas l'entretien, et la réponse porte sur la demande, avec questions groupées ou palettes ;
+  - le nouveau schéma de `choix` passe la grammaire de llama.cpp (jamais essayé sur le serveur) ;
+  - plus de consigne recrachée dans une réponse (cause de la coupure de la trace 485 : inconnue).
+  - Limites connues : la délégation reste reconnue par expressions régulières ; « Prendre la nouvelle » remet à valider les sections dépendantes, pas leurs détails ; une fin seulement déléguée est redemandée après le synopsis.
+  - À discuter ensuite (ADR) : fiches remplies au fil de l'entretien, étape de préparation en vue des assets, bouton « Revoir les étapes », rythme posé par défaut, contexte envoyé au modèle.
 - **Retours de test de l'entretien, 2026-11-23** (branche `retours-entretien-2026-11-23`, 5 commits). Termes dans `GLOSSARY.md`. À vérifier dans un vrai entretien :
   - « Terminer l'entretien » quand l'essentiel manque : le scénariste complète-t-il vraiment tout, moments compris ?
   - la carte synopsis arrive en premier (3 à 5 phrases sans la fin) ; ensuite, ton → héros → basculement → moments → fin : plus de fin demandée d'emblée ;
