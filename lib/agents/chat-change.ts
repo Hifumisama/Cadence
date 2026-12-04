@@ -243,12 +243,16 @@ export function conceptionApresDecision(c: Conception, carte: CarteChangement, c
   return { ...c, ...(d !== undefined ? { dureeSecondes: d, dureeChoisie: true } : {}), ...(l !== undefined ? { langue: l, langueChoisie: true } : {}) };
 }
 
-const resumePoints = (carte: CarteChangement, cote: "avant" | "apres"): string => carte.points.map((p) => `${p.libelle} : ${p[cote].replace(/[.!…\s]+$/, "")}`).join(" ; ");
+const KEEP_DIRECTION = "Je garde l'ancienne version";
+const TAKE_DIRECTION = "Je prends la nouvelle direction";
 
-/** The message the choice sends (the notes and the screenwriter read it as the user's answer). « Un mélange » is a draft to complete. */
+/** Older replies begin with the same wording and include the previews. */
+export const isChangeDecision = (message: string): boolean => message.startsWith(KEEP_DIRECTION) || message.startsWith(TAKE_DIRECTION);
+
+/** The choice is already applied to the sheet. « Un mélange » is a draft to complete. */
 export function messageDecision(carte: CarteChangement, choix: ChoixChangement): string {
-  if (choix === "garder") return `Je garde l'ancienne version (${resumePoints(carte, "avant")}).`;
-  if (choix === "nouveau") return `Je prends la nouvelle direction (${resumePoints(carte, "apres")}).${carte.aRevoir.length ? ` Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.` : ""}`;
+  if (choix === "garder") return `${KEEP_DIRECTION}.`;
+  if (choix === "nouveau") return `${TAKE_DIRECTION}.${carte.aRevoir.length ? ` Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.` : ""}`;
   return `Un mélange : de l'ancienne version je garde … ; de la nouvelle je prends …`;
 }
 

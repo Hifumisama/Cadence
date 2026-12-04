@@ -6,12 +6,12 @@ import { sortieVersBrief } from "../../lib/agents/brief";
 import { ecrireBrouillon } from "../../lib/agents/brief-db";
 import { entreeTour, messageBriefPret } from "../../lib/agents/brief-input";
 import { contenuPourLlm, normaliserSequence, sequenceValidee } from "../../lib/agents/chat-sequence";
-import { normaliserSynopsis, synopsisValide } from "../../lib/agents/chat-synopsis";
-import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, manquesEssentiels, manquesFiche } from "../../lib/agents/sheet";
+import { applyValidatedSynopsis, normaliserSynopsis, synopsisValide } from "../../lib/agents/chat-synopsis";
+import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, manquesEssentiels, manquesFiche, type Fiche } from "../../lib/agents/sheet";
 import { ficheCourante, enregistrerFiche } from "../../lib/agents/sheet-db";
 import { informationsFormat, verrousDeConception } from "../../lib/projects/design";
-import { arretDemande, demandeAuScenariste, valeurVide } from "../../lib/agents/sheet";
-import { carteChangement, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
+import { arretDemande, demandeAuScenariste } from "../../lib/agents/sheet";
+import { carteChangement, isChangeDecision, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
 import { normaliserQuestions } from "../../lib/agents/chat-questions";
 import { lireConception } from "../../lib/projects/design-db";
 import { creerRun } from "../../lib/agents/runs";
@@ -95,35 +95,40 @@ export function resteADefinirDe(sortie: { resteADefinir?: unknown }): string[] {
   return [...new Set(l.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean))].slice(0, 12);
 }
 
+export function processInterviewNotes(avant: Fiche, sortie: unknown, history: readonly MessageConversation[], verrous: readonly string[]) {
+  const messages = history.map((m) => ({ role: m.role, content: contenuPourLlm(m) }));
+  const utilisateur = messages.filter((m) => m.role === "user").map((m) => m.content);
+  const last = history.at(-1);
+  // The card handler already applied the decision. There are no new facts for the notes to write.
+  if (last?.role === "user" && (last.decision || isChangeDecision(last.content))) {
+    return { messages, utilisateur, fiche: avant, changements: [], cadre: [] };
+  }
+  // The whole conversation (the agent's questions included) bounds the delegations: « je te laisse décider » only counts for the question asked.
+  // The frame of a designed project (duration, language, style, music « aucune ») has one source, the form: the notes never write it.
+  const notee = appliquerNotes(avant, sortie, utilisateur, messages, verrous);
+  // The card's « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
+  const validee = sequenceValidee(history);
+  const avecSequence = validee ? { ...notee, contenu: { ...notee.contenu, moments: validee }, statuts: { ...notee.statuts, moments: "fourni" as const } } : notee;
+  const synopsis = synopsisValide(history);
+  const fiche = synopsis === null ? avecSequence : applyValidatedSynopsis(avecSequence, synopsis);
+  const changements = changementsDeFiche(avant, fiche, sortie, utilisateur).filter(({ cle }) => synopsis === null || cle !== "arc");
+  const cadre = pointsCadre(avant, sortie, verrous, utilisateur);
+  return { messages, utilisateur, fiche, changements, cadre };
+}
+
 /** Interview notes (skill `notes-entretien`): a short call posted BEFORE each agent turn. It returns a PATCH of the notes sheet with the quotes that prove it; the code checks the quotes, applies the patch, decides by itself what is missing
  * and when the sheet is complete (then it becomes the draft brief, without any writing call). This is where the agent's turn is posted, with the updated sheet and what remains to ask (or « c'est complet »). */
 async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   if (run.conversationId == null) return;
   const [conv] = await tx.select().from(agentConversations).where(eq(agentConversations.id, run.conversationId));
   if (!conv) return; // conversation overwritten in the meantime
-  const messages = ((conv.messages as MessageConversation[]) ?? []).map((m) => ({ role: m.role, content: contenuPourLlm(m) }));
-  const utilisateur = messages.filter((m) => m.role === "user").map((m) => m.content);
   const avant = await ficheCourante(tx, conv);
-  // The whole conversation (the agent's questions included) bounds the delegations: « je te laisse décider » only counts for the question asked.
-  // The frame of a designed project (duration, language, style, music « aucune ») has one source, the form: the notes never write it.
   const conception = await lireConception(tx, conv.projectId);
-  const notee = appliquerNotes(avant, sortie, utilisateur, messages, verrousDeConception(conception));
-  // The card's « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
-  const validee = sequenceValidee((conv.messages as MessageConversation[]) ?? []);
-  const avecSequence = validee ? { ...notee, contenu: { ...notee.contenu, moments: validee }, statuts: { ...notee.statuts, moments: "fourni" as const } } : notee;
-  // The card's « Valider le synopsis »: the notes write it into `arc` (keeping an ending already said); the code makes it the user's.
-  const synopsis = synopsisValide((conv.messages as MessageConversation[]) ?? []);
-  const fiche =
-    synopsis !== null
-      ? { ...avecSequence, contenu: { ...avecSequence.contenu, arc: valeurVide(avecSequence.contenu.arc) ? synopsis : avecSequence.contenu.arc }, statuts: { ...avecSequence.statuts, arc: "fourni" as const } }
-      : avecSequence;
+  const { messages, utilisateur, fiche, changements, cadre } = processInterviewNotes(avant, sortie, (conv.messages as MessageConversation[]) ?? [], verrousDeConception(conception));
   // The tone or the heart that changes is applied at once (the user said it); the card can put it back (« Garder l'ancien »).
   const complete = await enregistrerFiche(tx, conv, fiche, utilisateur);
   // A settled point the user just changed (the story, or the frame of a designed project): the screenwriter says it and a card under his
   // message lets the user keep the old version, take the new one or mix them (lib/agents/chat-change.ts), before anything is announced.
-  const verrous = verrousDeConception(conception);
-  const changements = changementsDeFiche(avant, fiche, sortie, utilisateur);
-  const cadre = pointsCadre(avant, sortie, verrous, utilisateur);
   const carte = carteChangement(avant, changements, cadre);
   const pourLaNote = [...cadre.map((c) => ({ cle: c.cle, libelle: c.cle, avant: String(avant.contenu[c.cle] ?? ""), apres: String(c.valeur) })), ...changements];
   // A question or a request (« Propose-m'en d'autres ») is answered by the screenwriter first; the « prêt » state follows anyway (postTour).
@@ -150,6 +155,15 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
 
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
+export function visibleInterviewReply(response: string, hasCard: boolean): string {
+  // Numbered planning and simultaneous references to a card field and the reply field (trace 485).
+  const cardField = /\bdans le champ\s+[«`"]\s*(?:sequence|synopsis|questions|choix)\s*[»`"]/i;
+  const replyField = /[«`"]\s*r[ée]ponse\s*[»`"]/i;
+  const planning = /^\s*\d+[.)]\s+(?:Je vais (?:générer|rédiger)|Ma réponse doit)\b/im;
+  if (!cardField.test(response) || !replyField.test(response) || !planning.test(response)) return response;
+  return hasCard ? "Voici la carte pour poursuivre." : "Je n’ai pas pu formuler ma réponse. Tu peux me demander de reprendre.";
+}
+
 async function postTour(tx: Tx, run: RunAgent, sortie: { reponse: string; resteADefinir?: string[]; choix?: unknown; sequence?: unknown; questions?: unknown; synopsis?: unknown }) {
   if (run.conversationId == null) return;
   const [conv] = await tx.select().from(agentConversations).where(eq(agentConversations.id, run.conversationId));
@@ -166,7 +180,7 @@ async function postTour(tx: Tx, run: RunAgent, sortie: { reponse: string; resteA
   const questions = changement ? null : normaliserQuestions(sortie.questions);
   const message: MessageConversation = {
     role: "assistant",
-    content: sortie.reponse,
+    content: visibleInterviewReply(sortie.reponse, Boolean(choix || sequence || synopsis || changement || questions)),
     at: new Date().toISOString(),
     // A change card replaces the answer cards: the user decides with the card first.
     ...(choix && !changement && !questions ? { choix } : {}),

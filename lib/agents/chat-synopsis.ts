@@ -1,7 +1,9 @@
+import type { Fiche } from "./sheet";
+
 /** The synopsis the screenwriter proposes IN the chat (test feedback 2026-11-23): the FIRST milestone of the interview, before the tone, the
  * hero and the moments. 3 to 5 sentences: where we are, who the hero is, what they want, what stands in the way; never the ending (it comes
  * once the moments are laid). A card under the message with « Valider le synopsis »; the models read it as text (`contenuPourLlm`), and the
- * notes write it into `arc` on validation. Pure. */
+ * card's text is written into `arc` on validation. Pure. */
 
 /** Bounds: under ~40 characters it is not a synopsis; past ~1200 it is no longer 3 to 5 sentences. */
 const MIN = 40;
@@ -27,6 +29,13 @@ export function synopsisValide(messages: readonly { role: string; content: strin
   const dernier = messages[messages.length - 1];
   if (!dernier || dernier.role !== "user" || !estValidation(dernier.content)) return null;
   return [...messages].reverse().find((x) => x.role === "assistant" && x.synopsis)?.synopsis ?? null;
+}
+
+/** The card sets the synopsis. The notes can append the ending already given by the user. */
+export function applyValidatedSynopsis(sheet: Fiche, synopsis: string): Fiche {
+  const notedArc = sheet.contenu.arc;
+  const arc = typeof notedArc === "string" && notedArc.startsWith(synopsis) ? notedArc : synopsis;
+  return { ...sheet, contenu: { ...sheet.contenu, arc }, statuts: { ...sheet.statuts, arc: "fourni" } };
 }
 
 /** The card's state: `validee` when a validation answered THIS card, `remplacee` when a later card replaced it, else `proposee`. */

@@ -272,7 +272,7 @@ async function entreeNotesDuProjet(tx: Parameters<typeof lireConception>[0], pro
 
 /** The user's choice on a « changement de direction » card (lib/agents/chat-change.ts): only on the screenwriter's last message, once.
  * « garder » puts the story back as it was; « nouveau » takes the new frame into the design itself (the steps ribbon follows) and settles it in
- * the sheet. Then the choice is sent as the user's answer, like any message (notes, then the screenwriter's turn). « Un mélange » stays on
+ * the sheet. The choice then joins the history, and the screenwriter reads the resulting sheet on the next turn. « Un mélange » stays on
  * the screen: the user writes it. */
 export async function trancherChangement(conversationUuid: string, indexMessage: number, choix: "garder" | "nouveau"): Promise<Resultat<{ runUuid: string }>> {
   const conv = await conversationParUuid(conversationUuid);
