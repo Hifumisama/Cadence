@@ -90,9 +90,9 @@ test("décision : garder remet l'histoire d'avant, prendre le nouveau écrit le 
   assert.deepEqual(conceptionApresDecision(c, carte, "nouveau"), { ...c, dureeSecondes: 180, dureeChoisie: true });
   assert.equal(conceptionApresDecision(c, carte, "garder"), null);
 
-  assert.equal(messageDecision(carte, "garder"), "Je garde l'ancienne version.");
-  assert.equal(messageDecision(carte, "nouveau"), `Je prends la nouvelle direction. Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.`);
-  assert.equal(messageDecision({ ...carte, aRevoir: [] }, "nouveau"), "Je prends la nouvelle direction.");
+  assert.equal(messageDecision(carte, "garder"), "Je garde l'ancienne version (durée du film ; genre et ton).");
+  assert.equal(messageDecision(carte, "nouveau"), `Je prends la nouvelle direction (durée du film ; genre et ton). Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.`);
+  assert.equal(messageDecision({ ...carte, aRevoir: [] }, "nouveau"), "Je prends la nouvelle direction (durée du film ; genre et ton).");
 });
 
 test("normaliserCarteChangement : aller-retour, forme abîmée refusée ; la vue ne garde que l'affichage", () => {

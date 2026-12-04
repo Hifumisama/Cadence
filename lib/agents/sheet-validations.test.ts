@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { isCardMessage } from "./card-messages";
 import { messageValiderSequence, normaliserSequence, sequenceValidee } from "./chat-sequence";
 import { MESSAGE_VALIDER_SYNOPSIS } from "./chat-synopsis";
-import { MESSAGE_ARRET, PLAFOND_MESSAGES_DETAILS, SECTIONS_CADRE, appliquerNotes, demandeAuScenariste, ficheComplete, lireFiche, type Fiche } from "./sheet";
+import { MESSAGE_ARRET, PLAFOND_MESSAGES_DETAILS, SECTIONS_CADRE, appliquerNotes, contredit, demandeAuScenariste, ficheComplete, lireFiche, suppositions, type Fiche } from "./sheet";
+import { carteChangement, ficheApresDecision, messageDecision } from "./chat-change";
+import { closesInterview } from "../../worker/agents/postProcessing";
 
 type Turn = { trace: number; entree: { fiche: unknown; conversation: { qui: string; texte: string }[] }; sortie: unknown };
 const interview = JSON.parse(readFileSync(new URL("./fixtures/entretien-lion.json", import.meta.url), "utf-8")) as {
@@ -35,11 +37,17 @@ const settled: Fiche = {
 };
 settled.contenu.personnages = [{ nom: "Théo", tenue: { coupe: "parka", couleurs: "gris", evolution: "aucune" } }];
 
-test("messages de carte : reconnus, et eux seuls", () => {
-  for (const m of [MESSAGE_VALIDER_SYNOPSIS, messageValiderSequence(null), messageValiderSequence(3), "Je garde l'ancienne version (arc : A).", "Je prends la nouvelle direction (arc : B). Revois ce qui en dépend : x."])
-    assert.ok(isCardMessage(m), m);
-  for (const m of ["Je valide la séquence telle quelle, mais ajoute une fin.", "Un mélange : de l'ancienne version je garde …", "Conte de fées ce sera très bien !", MESSAGE_ARRET])
+test("1. messages de carte : les métadonnées, sinon les seules formes générées (anciennes comprises)", () => {
+  const generated = [
+    MESSAGE_VALIDER_SYNOPSIS, messageValiderSequence(null), messageValiderSequence(3),
+    "Je garde l'ancienne version.", "Je garde l'ancienne version (genre et ton).", "Je prends la nouvelle direction (arc : B). Revois ce qui en dépend : x.",
+    "Je prends la nouvelle direction. Revois ce qui en dépend : les moments du film seront réécrits pour suivre.",
+  ];
+  for (const m of generated) assert.ok(isCardMessage(m), m);
+  for (const m of ["Je garde l'ancienne version, mais le lion devient un tigre.", "Je prends la nouvelle direction, mais le lion reste dans la savane.", "Je valide la séquence telle quelle, mais ajoute une fin.", MESSAGE_ARRET])
     assert.ok(!isCardMessage(m), m);
+  assert.ok(isCardMessage({ content: "texte", decision: "garder" }) && isCardMessage({ content: "texte", via: "sequence" }));
+  assert.ok(!isCardMessage({ content: "Vif", via: "choix" }));
 });
 
 test("entretien du lion : les moments ne sont jamais « fourni » avant la validation de la séquence", () => {
@@ -60,13 +68,13 @@ test("trace 460 : une citation d'un message de carte ne prouve rien, même sur l
   assert.equal(sheet.statuts.arc, "fourni", "ce qui était tranché le reste");
 });
 
-test("trace 474 : demander des idées ne délègue pas les lieux, et la fiche n'est pas complète sur ce message", () => {
+test("trace 474 : demander des idées ne délègue pas les lieux, et l'entretien ne se ferme pas sur ce message", () => {
   const sheet = replay().get(474)!;
   const author = authorOf(turn(474));
   assert.equal(author.at(-1), "Tu as des idées ? hésite pas à me les proposer :).");
   assert.equal(sheet.statuts.lieux, "deduit");
   assert.equal(sheet.details?.["lieu:la savane"], "deduit");
-  assert.equal(ficheComplete(sheet, author), false);
+  assert.equal(closesInterview(sheet, true, author, false), false);
   assert.equal(replay().get(476)!.statuts.lieux, "delegue", "la réponse suivante, elle, laisse choisir");
 });
 
@@ -80,30 +88,101 @@ test("une délégation formulée avec une demande reste reconnue : globale, expl
   assert.equal(apply("Propose-moi un rythme.", "Propose-moi un rythme"), "deduit");
 });
 
-test("moments : ceux que l'auteur écrit lui-même sont les siens, pas une réponse brève sur un temps", () => {
-  const moments = ["La souris observe le lion."];
-  const apply = (message: string) =>
-    appliquerNotes({ contenu: {}, statuts: {} }, { modifications: { moments }, sources: [{ section: "moments", origine: "dit", citation: message }] }, [message]).statuts.moments;
-  assert.equal(apply("La souris observe le lion pris au filet."), "fourni");
-  assert.equal(apply("Rapide et fluide"), "deduit");
+test("3. message de décision : les libellés des points, sans les valeurs", () => {
+  const avant: Fiche = { contenu: { genreTon: "Drame" }, statuts: { genreTon: "fourni" } };
+  const carte = carteChangement(avant, [{ cle: "genreTon", libelle: "ton", avant: "Drame", apres: "Comédie" }], [])!;
+  assert.equal(messageDecision(carte, "garder"), "Je garde l'ancienne version (genre et ton).");
+  assert.doesNotMatch(messageDecision(carte, "nouveau"), /Drame|Comédie/);
+  assert.ok(isCardMessage(messageDecision(carte, "garder")) && isCardMessage(messageDecision(carte, "nouveau")));
 });
 
-test("ficheComplete : jamais en pleine demande, sauf arrêt demandé", () => {
-  assert.equal(ficheComplete(settled, ["Un phare.", "ok"]), true);
-  assert.equal(ficheComplete(settled, ["Un phare.", "Tu as des idées ?"]), false);
-  assert.equal(ficheComplete(settled, ["Un phare.", "Propose-moi la suite."]), false);
-  assert.equal(ficheComplete(settled, ["Un phare.", "Je te laisse tout le reste, d'accord ?"]), false, "la délégation compte, mais la question attend sa réponse");
-  assert.equal(ficheComplete(settled, ["Un phare.", "On peut s'arrêter là ?"]), true, "un arrêt demandé clôt, même en question");
-  assert.equal(ficheComplete(settled, ["Un phare.", MESSAGE_VALIDER_SYNOPSIS]), true);
+test("4. « prendre la nouvelle » : les sections dépendantes absentes de la carte sont à revalider", () => {
+  const avant: Fiche = { contenu: { arc: "A", moments: ["Il court."], genreTon: "T" }, statuts: { arc: "fourni", moments: "fourni", genreTon: "fourni" } };
+  const carte = carteChangement(avant, [{ cle: "arc", libelle: "synopsis", avant: "A", apres: "B" }], [])!;
+  assert.deepEqual(ficheApresDecision(avant, carte, "nouveau").statuts, { arc: "fourni", moments: "deduit", genreTon: "fourni" });
+  assert.equal(ficheApresDecision(avant, carte, "garder").statuts.moments, "fourni");
 });
 
-test("ficheComplete : les clics sur les cartes ne comptent pas dans le plafond des détails", () => {
+test("6. moments : les siens s'il les écrit tous, pas sur une précision ni un long assentiment", () => {
+  const moments = ["La souris court.", "Le lion rugit. (temps fort)"];
+  const apply = (message: string, citation = message) =>
+    appliquerNotes({ contenu: {}, statuts: {} }, { modifications: { moments }, sources: [{ section: "moments", origine: "dit", citation }] }, [message]).statuts.moments;
+  assert.equal(apply("La souris court. Puis le lion rugit !", "La souris court"), "fourni");
+  assert.equal(apply("La souris court.", "La souris court"), "deduit");
+  assert.equal(apply("Oui ça me va très bien comme ça"), "deduit");
+  assert.equal(apply("1. La souris court — Comment ? La souris court. Le lion rugit.", "La souris court"), "fourni");
+  assert.equal(apply("1. La souris court. Le lion rugit. — Ça va ? Oui", "La souris court"), "deduit", "l'intitulé d'une question n'est pas son texte");
+});
+
+test("6. un assentiment court sous la seule carte de séquence vaut le clic", () => {
+  const sequence = { moments: ["La souris court.", "Le lion rugit."], tempsFort: 2 };
+  const card = { role: "assistant", content: "Voici.", sequence };
+  const answer = (content: string, previous: object = card) => sequenceValidee([previous as typeof card, { role: "user", content }]);
+  for (const m of ["Ça me va", "ok", "Oui, c'est parfait !"]) assert.deepEqual(answer(m), ["La souris court.", "Le lion rugit. (temps fort)"], m);
+  for (const m of ["ok ?", "ça me va mais enlève la fin", "Oui, et pour la musique du piano"]) assert.equal(answer(m), null, m);
+  assert.equal(answer("ok", { ...card, questions: { sujet: "La fin", questions: [] } }), null, "autre chose est soumis");
+  assert.equal(answer("ok", { role: "assistant", content: "Et le ton ?" }), null, "sans carte juste avant");
+});
+
+test("7. une demande ne retient pas la fiche, seulement la clôture automatique ; la réponse de carte se juge sur ce qui est tapé", () => {
+  const asked = ["Un phare.", "Tu as des idées ?"];
+  assert.equal(ficheComplete(settled, asked), true, "après la réponse du scénariste, la fiche seule décide");
+  const open: Fiche = { ...settled, statuts: {} };
+  assert.equal(closesInterview(open, true, asked, false), false);
+  assert.equal(closesInterview(open, true, ["Un phare.", "ok"], false), true);
+  assert.equal(closesInterview(open, true, ["Un phare.", "ok"], true), false, "une carte attend");
+  assert.equal(closesInterview(open, true, ["Un phare.", "On peut s'arrêter là ?"], true), true);
+  assert.equal(closesInterview(settled, true, ["Un phare.", "ok", "merci"], false), false, "déjà prête : pas de seconde annonce");
+  const reply = "1. Rythme — Tu le vois comment ? Vif";
+  assert.equal(demandeAuScenariste(reply), false);
+  assert.equal(demandeAuScenariste("1. Rythme — Tu le vois comment ? Tu as des idées ?"), true);
+  assert.equal(closesInterview(open, true, ["Un phare.", reply], false), true);
+});
+
+test("7. plafond des détails : validations et décisions ne comptent pas, les réponses aux cartes si", () => {
   const open: Fiche = { ...settled, details: {} };
   const author = (n: number) => Array.from({ length: n }, (_, i) => `message ${i}`);
   assert.equal(ficheComplete(open, author(PLAFOND_MESSAGES_DETAILS)), true);
   assert.equal(ficheComplete(open, [...author(PLAFOND_MESSAGES_DETAILS - 1), MESSAGE_VALIDER_SYNOPSIS]), false);
-  const users = authorOf(turn(474));
-  assert.equal(users.length, PLAFOND_MESSAGES_DETAILS);
-  assert.ok(users.filter(isCardMessage).length > 0);
-  assert.equal(ficheComplete(open, users.map((m) => (demandeAuScenariste(m) ? "ok" : m))), false, "même sans la demande, le plafond n'est pas atteint");
+  assert.equal(ficheComplete(open, [...author(PLAFOND_MESSAGES_DETAILS - 1), "1. Rythme — Lequel ? Vif"]), true);
+});
+
+test("8. délégation : une cession affirmative ou impérative, jamais une question ni une négation", () => {
+  const apply = (message: string, citation: string) =>
+    appliquerNotes({ contenu: {}, statuts: {} }, { modifications: { rythme: "vif" }, sources: [{ section: "rythme", origine: "delegue", citation }] }, ["Un phare.", message]).statuts.rythme;
+  const yes: [string, string][] = [
+    ["Je te laisse tout le reste, d'accord ?", "Je te laisse tout le reste"],
+    ["Le rythme, choisis toi-même, d'accord ?", "choisis toi-même"],
+    ["Le rythme, je te laisse choisir, ça te va ?", "je te laisse choisir"],
+    ["Fais comme tu veux. Tu me proposes un titre ?", "Fais comme tu veux"],
+    ["On peut s'arrêter là ?", "On peut s'arrêter là"],
+    ["Conte de fées ce sera très bien !", "Conte de fées ce sera très bien"],
+    ["1. Rythme — Tu veux que je choisisse ? Je te laisse choisir", "Je te laisse choisir"],
+  ];
+  const no: [string, string][] = [
+    ["Tu veux que je te laisse décider du rythme ?", "je te laisse décider"],
+    ["On garde le même rythme pour le reste ?", "le reste"],
+    ["T'aurais des idées de rythme", "des idées de rythme"],
+    ["Je ne te laisse pas décider du rythme.", "décider du rythme"],
+    ["Ne choisis pas le reste.", "le reste"],
+    ["Tu as des idées ? hésite pas à me les proposer :).", "hésite pas à me les proposer"],
+    ["Propose-moi un rythme.", "Propose-moi un rythme"],
+  ];
+  for (const [m, c] of yes) assert.equal(apply(m, c), "delegue", m);
+  for (const [m, c] of no) assert.equal(apply(m, c), "deduit", m);
+});
+
+test("9. suppositions : un détail déduit sous une section déléguée reste listé", () => {
+  const sheet: Fiche = { contenu: { personnages: [{ nom: "Théo", tenue: { couleurs: "gris", coupe: "parka" } }] }, statuts: { personnages: "delegue" }, details: { "tenue:theo": "deduit" } };
+  assert.deepEqual(suppositions(sheet), ["tenue:theo"]);
+  assert.deepEqual(suppositions({ ...sheet, details: { "tenue:theo": "delegue" } }), []);
+  assert.deepEqual(suppositions({ ...sheet, statuts: { personnages: "deduit" } }), ["personnages"]);
+});
+
+test("10. contredit : les pièces s'apparient une à une", () => {
+  const gloves = [{ piece: "gant", couleur: "ocre" }, { piece: "gant", couleur: "bleu" }];
+  assert.equal(contredit(gloves, structuredClone(gloves)), false);
+  assert.equal(contredit(gloves, [...gloves].reverse()), false);
+  assert.equal(contredit([gloves[0], gloves[0]], [gloves[0]]), true, "un des deux gants identiques retiré");
+  assert.equal(contredit([{ piece: "gant" }, gloves[0]], [gloves[0], { piece: "gant", couleur: "vert" }]), false, "chacun trouve sa suite");
 });

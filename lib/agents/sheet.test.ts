@@ -319,7 +319,10 @@ test("appliquerNotes : les moments dits ou validés sont notés ; une suite ajou
     { role: "user", content: "Ça me va, garde cette suite." },
   ];
   const utilisateur = conversation.filter((m) => m.role === "user").map((m) => m.content);
-  const valide = appliquerNotes(fiche120([], "deduit"), { modifications: { moments: momentsDe(12) }, sources: [{ section: "moments", origine: "dit", citation: "Ça me va, garde cette suite" }] }, utilisateur, conversation);
+  const approuvee = appliquerNotes(fiche120([], "deduit"), { modifications: { moments: momentsDe(12) }, sources: [{ section: "moments", origine: "dit", citation: "Ça me va, garde cette suite" }] }, utilisateur, conversation);
+  assert.equal(approuvee.statuts.moments, "deduit", "approuver n'est pas écrire : la validation passe par la carte");
+  const ecrits = [...utilisateur, momentsDe(12).join(" ")];
+  const valide = appliquerNotes(fiche120([], "deduit"), { modifications: { moments: momentsDe(12) }, sources: [{ section: "moments", origine: "dit", citation: momentsDe(1)[0] }] }, ecrits);
   assert.deepEqual(valide.contenu.moments, momentsDe(12));
   assert.equal(valide.statuts.moments, "fourni");
   assert.equal(ficheComplete(valide, utilisateur), true);
@@ -373,7 +376,7 @@ test("suppositions : ni les clés internes (source, episodes), ni les sections o
   };
   assert.deepEqual(suppositions(f), ["titre", "personnages"], "la tenue de Théo est couverte par « personnages » (déduit) : pas de doublon");
   f.statuts.personnages = "delegue";
-  assert.deepEqual(suppositions(f), ["titre"], "une section déléguée délègue aussi ses détails");
+  assert.deepEqual(suppositions(f), ["titre", "tenue:theo"], "section déléguée, détail déduit : il reste à relire");
   f.statuts.personnages = "fourni";
   f.details = { "tenue:theo": "delegue" };
   assert.deepEqual(suppositions(f), ["titre"], "un détail délégué n'est pas une supposition");

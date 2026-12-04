@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entreeTour } from "../lib/agents/brief-input";
 import { carteChangement, ficheApresDecision, messageDecision } from "../lib/agents/chat-change";
+import { MESSAGE_VALIDER_SEQUENCE, normaliserSequence } from "../lib/agents/chat-sequence";
 import { MESSAGE_VALIDER_SYNOPSIS, synopsisValide } from "../lib/agents/chat-synopsis";
 import fixture from "../lib/agents/fixtures/entretien-lion.json";
-import { lireFiche } from "../lib/agents/sheet";
+import { SECTIONS_CADRE, lireFiche, sectionsCitees, type Fiche } from "../lib/agents/sheet";
 import type { MessageConversation } from "../lib/agents/types";
 import { processInterviewNotes, visibleInterviewReply } from "./agents/postProcessing";
 
@@ -30,7 +31,7 @@ test("valider le synopsis garde le texte de la carte si les notes l'omettent ou 
   for (const modifications of [{}, { arc: `Le lion domine la savane. ${card}` }]) {
     const result = processInterviewNotes(before, { ...validation.sortie, modifications }, messages, []);
     assert.deepEqual(result.changements, []);
-    assert.equal(result.fiche.contenu.arc, card);
+    assert.equal(result.fiche.contenu.arc, `${card} ${validation.sortie.fin.citation}`);
     assert.equal(result.fiche.statuts.arc, "fourni");
   }
 });
@@ -100,4 +101,75 @@ test("seule la fuite de réflexion de la trace 485 est remplacée parmi les rép
 test("une fuite sans carte reçoit un message qui invite à reprendre", () => {
   const response = fixture.scenariste.find(({ trace }) => trace === 485)!.sortie.reponse;
   assert.equal(visibleInterviewReply(response, false), "Je n’ai pas pu formuler ma réponse. Tu peux me demander de reprendre.");
+});
+
+test("2. un tour de validation n'ouvre ni carte ni changement de cadre, et ne réécrit rien de tranché", () => {
+  const before: Fiche = {
+    contenu: { genreTon: "Fable douce", moments: ["La souris court."], lieux: [{ nom: "La savane" }], dureeEpisodeSecondes: 60 },
+    statuts: { genreTon: "fourni", moments: "fourni", lieux: "delegue", dureeEpisodeSecondes: "fourni" },
+  };
+  const synopsis = "Dans la savane, une souris découvre un lion prisonnier et veut le libérer.";
+  const sequence = { moments: ["Le lion rugit."], tempsFort: null };
+  for (const [card, content, validated] of [
+    [{ synopsis }, MESSAGE_VALIDER_SYNOPSIS, "arc"],
+    [{ sequence }, MESSAGE_VALIDER_SEQUENCE, "moments"],
+    [{ sequence }, "ça me va", "moments"],
+  ] as const) {
+    const history: MessageConversation[] = [{ role: "assistant", content: "Voici.", at: "", ...card }, { role: "user", content, at: "" }];
+    const notes = {
+      modifications: { genreTon: "Drame sombre", moments: ["La souris s'enfuit."], lieux: [{ nom: "La jungle" }], dureeEpisodeSecondes: 180, titre: "Le filet" },
+      sources: ["genreTon", "moments", "dureeEpisodeSecondes"].map((section) => ({ section, origine: "dit", citation: content })),
+    };
+    const result = processInterviewNotes(before, notes, history, ["dureeEpisodeSecondes"]);
+    assert.deepEqual([result.changements, result.cadre], [[], []], content);
+    assert.equal(result.fiche.contenu.genreTon, "Fable douce");
+    assert.equal(result.fiche.statuts.genreTon, "fourni");
+    assert.deepEqual(result.fiche.contenu.lieux, before.contenu.lieux);
+    assert.equal(result.fiche.statuts.lieux, "delegue");
+    assert.equal(result.fiche.contenu.titre, "Le filet", "un ajout reste");
+    assert.deepEqual(result.fiche.contenu.moments, validated === "moments" ? sequence.moments : before.contenu.moments);
+    assert.equal(result.fiche.statuts.moments, "fourni");
+  }
+  assert.equal(sectionsCitees({ sources: [{ section: "genreTon", origine: "dit", citation: "Je valide" }] }, [MESSAGE_VALIDER_SEQUENCE]).size, 0);
+});
+
+test("5. la fin survit à la validation du synopsis, ou redevient à demander", () => {
+  const before = lireFiche(validation.entree.fiche);
+  const card = synopsisValide(messages)!;
+  const reworded = processInterviewNotes(before, { modifications: { arc: card.replace(/'/g, "’") + "  Fin heureuse." } }, messages, []);
+  assert.match(String(reworded.fiche.contenu.arc), /Fin heureuse\.$/, "apostrophes et espaces ne comptent pas");
+  const lost = processInterviewNotes(before, { modifications: {}, fin: { origine: "dit", citation: "une fin inventée" } }, messages, []);
+  assert.equal(lost.fiche.contenu.arc, card);
+  assert.equal(lost.fiche.statuts.fin, undefined);
+});
+
+test("11. un nom de champ entre backticks suffit à masquer la réponse", () => {
+  for (const field of ["sequence", "synopsis", "questions", "choix", "reponse", "resteADefinir"])
+    assert.notEqual(visibleInterviewReply(`Je mets la liste dans \`${field}\`.`, false).includes(field), true, field);
+  assert.equal(visibleInterviewReply("La séquence te convient ?", false), "La séquence te convient ?");
+});
+
+test("12. rejeu complet de l'entretien avec la copie du worker : à 486 les moments sont ceux de la carte", () => {
+  let sheet = lireFiche(fixture.notes[0]!.entree.fiche);
+  for (const note of fixture.notes) {
+    const history = note.entree.conversation.map(({ qui, texte }): MessageConversation => {
+      const [withoutSequence = "", list] = texte.split("\n\nSéquence proposée :\n");
+      const [content = "", synopsis] = withoutSequence.split("\n\nSynopsis proposé :\n");
+      const sequence = list
+        ?.split("\n\n")[0]!.split("\n")
+        .map((l) => l.replace(/^\d+\. /, ""));
+      const strong = sequence?.findIndex((m) => m.endsWith(" (temps fort)")) ?? -1;
+      return {
+        role: qui === "utilisateur" ? "user" : "assistant", content, at: "",
+        ...(synopsis ? { synopsis } : {}),
+        ...(sequence ? { sequence: { moments: sequence.map((m) => m.replace(/ \(temps fort\)$/, "")), tempsFort: strong < 0 ? null : strong + 1 } } : {}),
+      };
+    });
+    sheet = processInterviewNotes(sheet, note.sortie, history, SECTIONS_CADRE).fiche;
+    if (note.trace < 486) assert.notEqual(sheet.statuts.moments, "fourni", `trace ${note.trace}`);
+  }
+  const card = normaliserSequence(fixture.scenariste.find(({ trace }) => trace === 485)!.sortie.sequence)!;
+  assert.equal(fixture.notes.at(-1)!.trace, 486);
+  assert.equal(sheet.statuts.moments, "fourni");
+  assert.deepEqual(sheet.contenu.moments, card.moments.map((m, i) => (card.tempsFort === i + 1 ? `${m} (temps fort)` : m)));
 });

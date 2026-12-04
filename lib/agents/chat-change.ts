@@ -211,7 +211,7 @@ function safeParse(t: string): unknown {
 }
 
 /** The sheet once the user has chosen. « Garder l'ancien »: the story sections come back as they were (dependants included); « Prendre le
- * nouveau »: the frame values are written, settled (the story's new version is already in the sheet); « Un mélange »: nothing yet, the user writes it. */
+ * nouveau »: the frame values are written, settled (the story's new version is already in the sheet), the dependants go back to "déduit"; « Un mélange »: nothing yet, the user writes it. */
 export function ficheApresDecision(fiche: Fiche, carte: CarteChangement, choix: ChoixChangement): Fiche {
   const contenu = { ...fiche.contenu };
   const statuts = { ...fiche.statuts };
@@ -225,8 +225,11 @@ export function ficheApresDecision(fiche: Fiche, carte: CarteChangement, choix: 
       else statuts[k] = s;
     }
   }
-  if (choix === "nouveau" && carte.cadre) {
-    for (const [k, v] of Object.entries(carte.cadre)) {
+  if (choix === "nouveau") {
+    // What depends on a changed point and is not on the card was settled for the old direction: to be validated again.
+    const shown = new Set(carte.points.map((p) => p.cle));
+    for (const k of carte.points.flatMap((p) => DEPENDANCES_CHANGEMENT[p.cle] ?? [])) if (!shown.has(k) && statuts[k]) statuts[k] = "deduit";
+    for (const [k, v] of Object.entries(carte.cadre ?? {})) {
       if (v === undefined) continue;
       contenu[k] = v;
       statuts[k] = "fourni";
@@ -243,16 +246,12 @@ export function conceptionApresDecision(c: Conception, carte: CarteChangement, c
   return { ...c, ...(d !== undefined ? { dureeSecondes: d, dureeChoisie: true } : {}), ...(l !== undefined ? { langue: l, langueChoisie: true } : {}) };
 }
 
-const KEEP_DIRECTION = "Je garde l'ancienne version";
-const TAKE_DIRECTION = "Je prends la nouvelle direction";
-
-/** Older replies begin with the same wording and include the previews. */
-export const isChangeDecision = (message: string): boolean => message.startsWith(KEEP_DIRECTION) || message.startsWith(TAKE_DIRECTION);
-
-/** The choice is already applied to the sheet. « Un mélange » is a draft to complete. */
+/** The message the choice sends: the points' labels without their values (the values are in the sheet; a refused one repeated here would be
+ * read back as the user's). The forms are recognized by lib/agents/card-messages.ts. « Un mélange » is a draft to complete. */
 export function messageDecision(carte: CarteChangement, choix: ChoixChangement): string {
-  if (choix === "garder") return `${KEEP_DIRECTION}.`;
-  if (choix === "nouveau") return `${TAKE_DIRECTION}.${carte.aRevoir.length ? ` Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.` : ""}`;
+  const points = [...new Set(carte.points.map((p) => p.libelle))].join(" ; ");
+  if (choix === "garder") return `Je garde l'ancienne version (${points}).`;
+  if (choix === "nouveau") return `Je prends la nouvelle direction (${points}).${carte.aRevoir.length ? ` Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.` : ""}`;
   return `Un mélange : de l'ancienne version je garde … ; de la nouvelle je prends …`;
 }
 
