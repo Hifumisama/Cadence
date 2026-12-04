@@ -24,7 +24,7 @@ import { FilmSynopsis } from "./FilmSynopsis";
 /** « Scénario » scene: the interview with the screenwriter. The engine is that of the existing intake interview (notes sheet kept by the
  * code, one turn of the agent = one task in the queue); only the presentation changes: a thread of messages, and beside it the notes sheet, which
  * fills in as the conversation goes on and whose long notes each expand. What the design has already set does not appear there. */
-export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; rafraichir: () => Promise<void> }) {
+export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation & { /** The project's brief is validated (given by the view). */ briefValide?: boolean }; rafraichir: () => Promise<void> }) {
   const [texte, setTexte] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -100,10 +100,12 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
   // follows the card when it moves down.
   const placements = sheetPlacements(conv.messages);
   const [brouillons, setBrouillons] = useState<Record<string, SheetDraft>>({});
-  const fiche = (view: SheetCardView, dernier: boolean) => {
+  const fiche = (view: SheetCardView) => {
     const cle = `${conv.uuid}:${view.key}`;
     const garder = (d: SheetDraft) => setBrouillons((b) => ({ ...b, [cle]: d }));
     const brouillon = brouillons[cle] ?? emptyDraft();
+    // Once the server accepted, only the retouches attached to the variants stay.
+    const solder = () => setBrouillons((b) => ({ ...b, [cle]: { edits: b[cle]?.edits ?? {} } }));
     const cible = { cible: view.cible, nom: view.nom };
     return (
       <ChatSheet
@@ -111,12 +113,12 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
         view={view}
         draft={brouillon}
         setDraft={garder}
-        isLast={dernier}
         busy={actif || occupe}
+        locked={conv.briefValide === true}
         waiting={actif && awaitingVariants(conv.messages, view)}
-        validate={(valeurs) => void agirSurFiche(() => validerFiche(conv.uuid, { ...cible, valeurs }), () => garder({ edits: brouillon.edits }))}
-        skip={() => void agirSurFiche(() => ecarterFiche(conv.uuid, cible), () => garder({ edits: brouillon.edits }))}
-        others={() => void agirSurFiche(() => demanderAutresVariantes(conv.uuid, view.nom))}
+        validate={(valeurs) => void agirSurFiche(() => validerFiche(conv.uuid, { ...cible, valeurs }), solder)}
+        skip={() => void agirSurFiche(() => ecarterFiche(conv.uuid, cible), solder)}
+        others={() => void agirSurFiche(() => demanderAutresVariantes(conv.uuid, view.nom), solder)}
       />
     );
   };
@@ -206,7 +208,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
                       }}
                     />
                   ) : null}
-                  {placement?.kind === "card" ? fiche(placement.view, i === conv.messages.length - 1) : placement?.kind === "trace" ? <SheetTrace name={placement.nom} /> : null}
+                  {placement?.kind === "card" ? fiche(placement.view) : placement?.kind === "trace" ? <SheetTrace name={placement.nom} /> : null}
                   {m.changement ? (
                     <ChatChange
                       carte={m.changement}

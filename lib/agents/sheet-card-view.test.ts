@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as view from "./sheet-card-view";
+import { checkSheetValues } from "./sheet-values";
 import type { SheetHistoryMessage } from "./sheet-card-view";
 import { sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, type CreatureVariant, type HumanoidVariant, type PlaceVariant, type SheetCard } from "./visual-sheet";
 
@@ -69,10 +70,45 @@ test("retouche demandée dans le chat : carte rouverte en bas, trace à la place
   assert.equal(placed(refused, 4).validated, human);
   assert.ok(view.keptOldVersion(refused, 5));
 
-  const ignored = placed([...messages, writes("autre chose"), says()], 4);
-  assert.equal(ignored.etat, "validee");
-  assert.ok(ignored.lapsed);
-  assert.equal(ignored.validated, human);
+});
+
+test("une proposition reste ouverte tant qu'elle n'est ni validée ni écartée, même si des messages ont suivi", () => {
+  const first = [says(card(human, human)), writes("la première me plaît"), says()];
+  assert.equal(placed(first, 0).etat, "proposee");
+  assert.equal(placed([...first, skips("Le Maître")], 0).etat, "proposee");
+  const change = [says(card(human, human)), validates(human), says(card({ ...human, cheveux: "Courts" })), writes("autre chose"), says()];
+  assert.equal(placed(change, 2).etat, "modification");
+});
+
+test("une édition commencée avant une décision ou sur une autre proposition ne revient pas", () => {
+  const messages = [says(card(human, human)), validates(human)];
+  const saved = placed(messages, 0);
+  const draft: view.SheetDraft = { edits: {}, modifying: { stamp: saved.stamp, value: human } };
+  assert.equal(view.editedValues(placed([...messages, writes(), says()], 0), draft), human);
+  assert.equal(view.editedValues(placed([...messages, validates(human)], 0), draft), null);
+
+  const change = [...messages, says(card(human))];
+  const open = placed(change, 2);
+  assert.equal(view.editedValues(open, draft), null);
+  const retouch: view.SheetDraft = { edits: {}, modifying: { stamp: open.stamp, value: human } };
+  assert.equal(view.editedValues(placed([...change, skips()], 2), retouch), null);
+});
+
+test("champs obligatoires vides : signalés, comme le contrôle de la validation les refuse", () => {
+  const hen: CreatureVariant = { ...(view.switchNature(human, "creature") as CreatureVariant), espece: "Poule" };
+  const cases: [HumanoidVariant | CreatureVariant | PlaceVariant, view.RequiredField[]][] = [
+    [human, []],
+    [{ ...human, age: " " }, ["age"]],
+    [{ ...human, nom: "Le " , palette: [] }, ["nom", "palette"]],
+    [hen, []],
+    [{ ...hen, espece: "" }, ["espece"]],
+    [{ ...place, palette: human.palette.map((c) => ({ ...c, role: "ciel" as const })).slice(0, 1) }, []],
+    [{ ...place, description: "" }, ["description", "palette"]],
+  ];
+  for (const [variant, missing] of cases) {
+    assert.deepEqual(view.missingRequired(variant), missing);
+    assert.equal(checkSheetValues(variant.nature === "lieu" ? "lieu" : "personnage", view.cleanVariant(variant)).ok, missing.length === 0);
+  }
 });
 
 test("« Plus tard » sur une fiche jamais validée n'est pas une ancienne version gardée", () => {

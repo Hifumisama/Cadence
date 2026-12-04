@@ -4,9 +4,12 @@ import { useId, useState, type ReactNode } from "react";
 import {
   advisedIndex,
   cleanVariant,
-  paletteRoles,
   colorOf,
+  editedValues,
+  missingRequired,
+  paletteRoles,
   pickedVariant,
+  requiredLabels,
   sameVariant,
   sheetTitle,
   shownSeries,
@@ -30,8 +33,8 @@ export function ChatSheet({
   view,
   draft,
   setDraft,
-  isLast,
   busy,
+  locked,
   waiting,
   validate,
   skip,
@@ -40,10 +43,10 @@ export function ChatSheet({
   view: SheetCardView;
   draft: SheetDraft;
   setDraft: (d: SheetDraft) => void;
-  /** The card sits under the last message: its buttons work. */
-  isLast: boolean;
-  /** A turn or a send is running. */
+  /** A turn or a send is running: nothing is edited nor sent. */
   busy: boolean;
+  /** The brief is validated: the interview no longer writes the sheet, the card is only read. */
+  locked: boolean;
   /** Other variants were asked for and are being written. */
   waiting: boolean;
   validate: (values: SheetVariant) => void;
@@ -52,13 +55,18 @@ export function ChatSheet({
 }) {
   const [open, setOpen] = useState(false);
   const body = useId();
-  const actions = isLast && !busy;
   const kind = view.cible === "lieu" ? "Décor" : "Personnage";
-  const modifying = draft.modifying && draft.modifying.at === view.at && (view.etat === "validee" || view.etat === "modification") ? draft.modifying.value : null;
-  const setModifying = (value: SheetVariant | undefined) => setDraft({ ...draft, modifying: value ? { at: view.at, value } : undefined });
-  const validateButton = (label: string, values: SheetVariant, enabled: boolean) => (
-    <button type="button" className="btn mf-valider" disabled={!enabled || !values.nom.trim()} onClick={() => validate(cleanVariant(values))}>{label}</button>
+  const modifying = locked ? null : editedValues(view, draft);
+  const setModifying = (value: SheetVariant | undefined) => setDraft({ ...draft, modifying: value ? { stamp: view.stamp, value } : undefined });
+  const validateButton = (label: string, values: SheetVariant) => (
+    <button type="button" className="btn mf-valider" disabled={busy || missingRequired(values).length > 0} onClick={() => validate(cleanVariant(values))}>{label}</button>
   );
+  const missingNote = (values: SheetVariant) => {
+    const missing = missingRequired(values);
+    return missing.length ? <p className="mf-manque is-pied" role="status">À remplir avant de valider : {requiredLabels(missing)}.</p> : null;
+  };
+  const lockedNote = <p className="mf-avis">Le brief est validé : corrige le personnage ou le lieu dans le Brief.</p>;
+  const othersButton = <button type="button" className="btn" disabled={busy} onClick={others}>Proposer d’autres variantes</button>;
   const head = (badge: string, name?: string) => (
     <div className="cs-tete mf-tete">
       <span className="mf-genre">{kind}</span>
@@ -76,11 +84,12 @@ export function ChatSheet({
         <section className="mf" aria-label={`Fiche de ${view.nom}`}>
           {head("modification en cours", modifying.nom)}
           <div className="mf-contenu">
-            <SheetBody variant={modifying} reference={saved} editable change={setModifying} />
+            <SheetBody variant={modifying} reference={saved} editable={!busy} required change={setModifying} />
           </div>
+          {missingNote(modifying)}
           <div className="mf-pied">
-            {validateButton("Revalider la fiche", modifying, !busy)}
-            <button type="button" className="btn" onClick={() => setModifying(undefined)}>Annuler la modification</button>
+            {validateButton("Revalider la fiche", modifying)}
+            <button type="button" className="btn" disabled={busy} onClick={() => setModifying(undefined)}>Annuler la modification</button>
             <span className="cs-meta mf-note-pied">La fiche validée reste en place tant que tu ne revalides pas.</span>
           </div>
         </section>
@@ -98,15 +107,14 @@ export function ChatSheet({
           <span className="mf-nuancier" aria-hidden="true">{paletteRoles(saved).map((r) => <Swatch key={r} hex={colorOf(saved, r)?.hex} />)}</span>
           <span className="cs-meta">{open ? "Replier" : "Revoir"}</span>
         </button>
-        {view.lapsed ? <p className="mf-avis">La modification proposée n’a pas été validée : la fiche reste telle quelle.</p> : null}
         {open ? (
           <div id={body}>
             <div className="mf-contenu is-sous-tete">
               <SheetBody variant={saved} editable={false} change={() => {}} />
             </div>
             <div className="mf-pied">
-              <button type="button" className="btn" disabled={busy} onClick={() => setModifying(saved)}>Modifier</button>
-              <span className="cs-meta mf-note-pied">Écrite dans la fiche du film.</span>
+              {locked ? null : <button type="button" className="btn" disabled={busy} onClick={() => setModifying(saved)}>Modifier</button>}
+              <span className="cs-meta mf-note-pied">{locked ? "Le brief est validé : corrige-la dans le Brief." : "Écrite dans la fiche du film."}</span>
             </div>
           </div>
         ) : null}
@@ -139,28 +147,35 @@ export function ChatSheet({
     const values = modifying ?? proposed;
     return (
       <section className="mf is-modification" aria-label={`Fiche de ${view.nom}, modification proposée`}>
-        {head(modifying ? "modification en cours" : "modification proposée", values.nom)}
+        {head(locked ? "non validée" : modifying ? "modification en cours" : "modification proposée", values.nom)}
         <div className="mf-contenu">
           <p className="mf-bandeau"><b>Modification demandée dans le chat.</b> Les champs surlignés changent ; rien n’est écrit avant ta validation.</p>
-          <SheetBody key={series.at} variant={values} before={view.validated} reference={proposed} editable={!!modifying && actions} change={setModifying} />
+          <SheetBody key={series.at} variant={values} before={view.validated} reference={proposed} editable={!!modifying && !busy} required={!locked} change={setModifying} />
         </div>
-        <div className="mf-pied">
-          {validateButton("Valider la modification", values, actions)}
-          {modifying ? (
-            <button type="button" className="btn" disabled={!actions || sameVariant(modifying, proposed)} onClick={() => setModifying(proposed)}>Revenir à la proposition</button>
-          ) : (
-            <button type="button" className="btn" disabled={!actions} onClick={() => setModifying(proposed)}>Retoucher</button>
-          )}
-          <button type="button" className="btn" disabled={!actions} onClick={skip}>Garder l’ancienne</button>
-        </div>
+        {locked ? (
+          lockedNote
+        ) : (
+          <>
+            {missingNote(values)}
+            <div className="mf-pied">
+              {validateButton("Valider la modification", values)}
+              {modifying ? (
+                <button type="button" className="btn" disabled={busy || sameVariant(modifying, proposed)} onClick={() => setModifying(proposed)}>Revenir à la proposition</button>
+              ) : (
+                <button type="button" className="btn" disabled={busy} onClick={() => setModifying(proposed)}>Retoucher</button>
+              )}
+              <button type="button" className="btn" disabled={busy} onClick={skip}>Garder l’ancienne</button>
+              {othersButton}
+            </div>
+          </>
+        )}
       </section>
     );
   }
 
   // --- Proposed: choose, then retouch -------------------------------------------
-  const picked = pickedVariant(view, draft);
-  const skipButton = <button type="button" className="btn btn-ghost" disabled={!actions} onClick={skip}>Plus tard</button>;
-  const stale = !isLast && !busy ? <p className="mf-avis">La conversation a continué : demande la fiche au scénariste pour pouvoir la valider.</p> : null;
+  const picked = locked ? null : pickedVariant(view, draft);
+  const skipButton = <button type="button" className="btn btn-ghost" disabled={busy} onClick={skip}>Plus tard</button>;
 
   if (picked) {
     return (
@@ -168,12 +183,13 @@ export function ChatSheet({
         {head("à valider", picked.value.nom)}
         <div className="mf-contenu">
           {picked.advised ? <p className="mf-bandeau"><b>Choisie par le scénariste.</b> {picked.series.card.raison} À toi de valider.</p> : null}
-          <SheetBody key={picked.id} variant={picked.value} reference={picked.original} editable={!busy} change={(v) => setDraft({ ...draft, edits: { ...draft.edits, [picked.id]: v } })} />
+          <SheetBody key={picked.id} variant={picked.value} reference={picked.original} editable={!busy} required change={(v) => setDraft({ ...draft, edits: { ...draft.edits, [picked.id]: v } })} />
         </div>
-        {stale}
+        {missingNote(picked.value)}
         <div className="mf-pied">
-          {validateButton("Valider la fiche", picked.value, actions)}
-          <button type="button" className="btn" onClick={() => setDraft({ ...draft, chosen: undefined, tab: { series: view.series.indexOf(picked.series), seriesCount: view.series.length } })}>Revenir aux variantes</button>
+          {validateButton("Valider la fiche", picked.value)}
+          <button type="button" className="btn" disabled={busy} onClick={() => setDraft({ ...draft, chosen: undefined, tab: { series: view.series.indexOf(picked.series), seriesCount: view.series.length } })}>Revenir aux variantes</button>
+          {othersButton}
           {skipButton}
           <span className="cs-meta mf-note-pied">{sameVariant(picked.value, picked.original) ? "Écrite telle quelle dans la fiche du film." : "Tes retouches restent attachées à cette variante."}</span>
         </div>
@@ -186,7 +202,7 @@ export function ChatSheet({
   const advise = () => setDraft({ ...draft, chosen: { id: variantId(series.at, advisedIndex(series.card)), seriesCount: view.series.length, advised: true } });
   return (
     <section className="mf" aria-label={`Fiche de ${view.nom}, à choisir`}>
-      {head("à choisir")}
+      {head(locked ? "non validée" : "à choisir")}
       <div className="mf-contenu">
         <div className="mf-intro">
           <span>{series.card.variantes.length > 1 ? "Des versions complètes : choisis-en une, tu retoucheras ensuite." : "Une version complète : choisis-la pour la retoucher."}</span>
@@ -198,15 +214,18 @@ export function ChatSheet({
             </div>
           ) : null}
         </div>
-        <Variants view={view} draft={draft} setDraft={setDraft} choose={busy ? undefined : (id) => setDraft({ ...draft, chosen: { id, seriesCount: view.series.length, advised: false } })} />
+        <Variants view={view} draft={draft} setDraft={setDraft} choose={busy || locked ? undefined : (id) => setDraft({ ...draft, chosen: { id, seriesCount: view.series.length, advised: false } })} />
         {waiting ? <p className="mf-attente" role="status">Le scénariste écrit d’autres versions…</p> : null}
       </div>
-      {waiting ? null : stale}
-      <div className="mf-pied">
-        <button type="button" className="btn" disabled={!actions} onClick={others}>Proposer d’autres variantes</button>
-        <button type="button" className="btn" disabled={!actions} onClick={advise}>Je te laisse décider</button>
-        {skipButton}
-      </div>
+      {locked ? (
+        lockedNote
+      ) : (
+        <div className="mf-pied">
+          {othersButton}
+          <button type="button" className="btn" disabled={busy} onClick={advise}>Je te laisse décider</button>
+          {skipButton}
+        </div>
+      )}
     </section>
   );
 }

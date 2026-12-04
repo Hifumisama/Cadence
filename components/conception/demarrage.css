@@ -360,6 +360,10 @@ dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-
 .mf-pied .mf-valider:hover:not(:disabled) { background: var(--or-glow); border-color: var(--or-glow); }
 .mf-note-pied { margin-left: auto; }
 .mf-avis { margin: 0; padding: 0 14px 10px; font-size: calc(12.5px * var(--cn-echelle, 1)); color: var(--ink-3); }
+.mf-manque { margin: 0; font-size: calc(12.5px * var(--cn-echelle, 1)); color: var(--or-glow); }
+.mf-manque.is-pied { padding: 0 14px 10px; }
+.mf-cel.is-manquant { border: 1px dashed var(--or); }
+.mf-cel-nom strong { font-weight: 500; color: var(--or-glow); }
 .mf-bandeau { margin: 0; padding: 8px 11px; border-radius: 8px; background: var(--surface-2); font-size: calc(13px * var(--cn-echelle, 1)); line-height: 1.45; color: var(--ink-2); }
 .mf-bandeau b { color: var(--or-glow); font-weight: 500; }
 .mf-ancienne { flex: 0 0 auto; align-self: stretch; max-width: 860px; margin: 0; padding: 8px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; font-size: calc(12.5px * var(--cn-echelle, 1)); color: var(--ink-3); overflow-wrap: anywhere; }

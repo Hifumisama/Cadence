@@ -13,14 +13,18 @@ export function SheetBody({
   reference,
   before,
   editable,
+  required,
   change,
 }: {
   variant: SheetVariant;
   reference?: SheetVariant;
   before?: SheetVariant;
   editable: boolean;
+  /** The sheet is about to be validated: what is still empty is pointed out. */
+  required?: boolean;
   change: (v: SheetVariant) => void;
 }) {
+  const missing: string[] = required ? view.missingRequired(variant) : [];
   const [open, setOpen] = useState<FieldKey | null>(null);
   const [role, setRole] = useState<PaletteRole | null>(null);
   // What the variant said under its other nature, so that going there and back loses nothing.
@@ -40,11 +44,12 @@ export function SheetBody({
     const proposed = !!proposedFields?.has(f.key);
     const color = f.color ? view.colorOf(variant, f.color) : undefined;
     const toPalette = f.key === "peau";
+    const empty = missing.includes(f.key);
     return (
       <div key={f.key} className={`mf-champ is-${isOpen ? "full" : f.width}`}>
         <button
           type="button"
-          className={`mf-cel${proposed ? " is-propose" : ""}`}
+          className={`mf-cel${proposed ? " is-propose" : ""}${empty ? " is-manquant" : ""}`}
           aria-expanded={toPalette ? editedRole === "peau" : isOpen}
           disabled={!editable}
           onClick={() => {
@@ -56,6 +61,7 @@ export function SheetBody({
           <span className="mf-cel-nom">
             {f.label}
             {proposed ? <em> · proposé</em> : retouched?.has(f.key) ? <span> · retouché</span> : null}
+            {empty ? <strong> · à remplir</strong> : null}
           </span>
           <span className="mf-cel-valeur">
             {color ? <Swatch hex={color.hex} /> : null}
@@ -111,6 +117,7 @@ export function SheetBody({
             );
           })}
         </div>
+        {missing.includes("palette") ? <p className="mf-manque">Choisis au moins une couleur.</p> : null}
         {editedRole ? <PaletteEditor key={editedRole} variant={variant} role={editedRole} change={change} close={() => setRole(null)} /> : null}
       </div>
 
