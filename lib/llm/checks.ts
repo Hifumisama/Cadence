@@ -3,6 +3,7 @@ import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
 import { delegatedLooksLeftBlank, immobiliteDansNotes } from "../agents/sheet";
 import { normaliseSheetCard } from "../agents/sheet-card";
+import { readTurnCard, type SheetTurn } from "../agents/sheet-flow";
 import { contexteDepuisEntree, controlerSortieIterationPlan, type SortieIterationPlan } from "../agents/iteration-clip";
 import { problemesDeRelecture, type EntreeRelecture, type SortieRelecture } from "../agents/review";
 import {
@@ -22,7 +23,7 @@ import { corrigerCodesReferencesPlan, problemesReferencesPlan, SKILL_REFERENCES_
  * a resend; warnings are read in the review. */
 export type Controleur = (json: unknown) => string[];
 
-export function controleurPourSkill(skill: string, entree: unknown): Controleur | undefined {
+export function controleurPourSkill(skill: string, entree: unknown, options?: unknown): Controleur | undefined {
   if (skill === SKILL_REFERENCES_PLAN) {
     // Known codes (a misquoted linking word is matched first), no sound or voice, 6 images and 2 missing at most, a missing one that does not duplicate the existing one.
     const e = (entree ?? {}) as EntreeSkillReferencesPlan;
@@ -62,12 +63,15 @@ export function controleurPourSkill(skill: string, entree: unknown): Controleur 
     };
   }
   if (skill === "conversation-agent") {
-    // A mini sheet card nothing can be read from would leave a reply announcing a card that is not there: one resend.
+    // The mini sheet card: missing when the turn calls for one, on another subject, or with nothing that could be validated: one resend.
+    // `sheetTurn` travels with the task (worker/agents/postProcessing.ts); null under a change card, where any sheet card is dropped.
+    const turn = (options as { sheetTurn?: SheetTurn | null } | null | undefined)?.sheetTurn;
+    if (turn === null) return undefined;
     return (json) => {
       const card = (json as { carteFiche?: unknown }).carteFiche;
-      return card && !normaliseSheetCard(card)
-        ? ["La carte « carteFiche » est inexploitable : chaque variante doit avoir un nom, une palette (rôle et nom français de chaque couleur) et ses champs (âge, silhouette, visage, cheveux, tenue ; ou espèce et corps ; ou description d'un lieu)."]
-        : [];
+      if (!turn) return card && !normaliseSheetCard(card) ? ["La carte « carteFiche » est inexploitable : reprends-la avec tous ses champs."] : [];
+      const { problem } = readTurnCard(card, turn);
+      return problem ? [problem] : [];
     };
   }
   if (skill === "notes-entretien") {

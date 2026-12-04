@@ -79,7 +79,7 @@ Right after the synopsis, the application asks for one card at a time (« avant 
 4. **A set is `lieu`**: `description`, `lumiere`, `matieres`, `moment` (aube, jour, crepuscule, nuit), `meteo` only for rain or mist.
 5. **`palette`: five colours at most**, each with a `role` of its nature (humanoide: principale, secondaire, accent, cheveux, peau; creature: corps, secondaire, yeux, accent, tenue; lieu: ciel, formes, sol, lumiere, accent), a **French colour name** (« bleu nuit », « ocre ») and its `hex`. Every field is a few words.
 6. **« Propose d'autres variantes… »**: a new card of the same name, three variants different from the previous ones.
-7. **A change they ask on a validated sheet** (listed in « Mini fiches validées par lui »): `carteFiche` with **one variant only**, the validated sheet changed on **that point only** (and what contradicts it), every other value copied.
+7. **A change they ask on a validated sheet** (listed in « Mini fiches validées par lui »): `carteFiche` with **one variant only**, the validated sheet changed on **that point only** (and what contradicts it), every other value copied; give a colour's `hex` only if you change that colour.
 8. A validated or put-off sheet is not proposed again. Any **other** character gets a card only if the author asks for it.
 
 ### The film's moments: fill the duration

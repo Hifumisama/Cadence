@@ -1,8 +1,9 @@
 /** The `carteFiche` field of a screenwriter's turn, checked (contract: lib/agents/visual-sheet.ts). A small local model strays: a gender or a
- * colour role badly written, a missing hex value, too many powers. What can be repaired is; a card with nothing usable is dropped (null) and
- * the message stays text only. Pure. */
+ * colour role badly written, a missing hex value, too many powers. What can be repaired is; a variant that « Valider » would refuse
+ * (lib/agents/sheet-values.ts) is never shown, and a card with none left is dropped (null). Pure. */
 
 import { colorName } from "./color-names";
+import { checkSheetValues } from "./sheet-values";
 import {
   CHARACTER_SHAPES,
   DAY_MOMENTS,
@@ -82,6 +83,33 @@ const NATURE_ROLES: Record<SheetNature, Partial<Record<PaletteRole, PaletteRole>
   lieu: { principale: "formes", secondaire: "formes" },
 };
 
+/** The hex value of a colour NAME, read back from `colorName`: the average of the sampled colours it gives that name to. */
+let namedHexes: Map<string, string> | undefined;
+function hexOfName(name: string): string | null {
+  if (!namedHexes) {
+    const samples = new Map<string, number[][]>();
+    const hex = (rgb: number[]) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
+    for (let r = 0; r < 256; r += 15)
+      for (let g = 0; g < 256; g += 15)
+        for (let b = 0; b < 256; b += 15) {
+          const key = bare(colorName(hex([r, g, b])));
+          const list = samples.get(key);
+          if (list) list.push([r, g, b]);
+          else samples.set(key, [[r, g, b]]);
+        }
+    namedHexes = new Map(
+      [...samples].map(([key, list]) => {
+        const mean = [0, 1, 2].map((i) => list.reduce((sum, rgb) => sum + rgb[i]!, 0) / list.length);
+        return [key, bare(colorName(hex(mean))) === key ? hex(mean) : hex(list[Math.floor(list.length / 2)]!)];
+      }),
+    );
+  }
+  // « bleu nuit profond », « cheveux roux », « bruns »: the longest known name the words hold.
+  const words = ` ${bare(name).replace(/(\w{3,})s\b/g, "$1")} `;
+  const known = [...namedHexes.keys()].filter((k) => words.includes(` ${k.replace(/(\w{3,})s\b/g, "$1")} `)).sort((a, b) => b.length - a.length)[0];
+  return known ? namedHexes.get(known)! : null;
+}
+
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const bare = (t: string): string => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/œ/g, "oe").trim();
 
@@ -137,8 +165,9 @@ function readHex(raw: unknown): string | null {
   return /^[0-9a-f]{3}$/.test(h) ? `#${[...h].map((c) => c + c).join("")}` : null;
 }
 
-/** One colour per role, the model's names kept. `validated`: the palette of the sheet being retouched; a colour whose name did not change
- * keeps its validated swatch (the model never sees hex values), and a role the model left out keeps its validated colour. */
+/** One colour per role, the model's names kept. A valid hex value given is applied; without one the swatch follows the name.
+ * `validated`: the palette of the sheet being retouched; a colour whose name did not change keeps its validated swatch (the model never
+ * sees hex values), and a role the model left out keeps its validated colour. */
 function readPalette(raw: unknown, nature: SheetNature, validated: readonly SheetColor[] = []): SheetColor[] {
   const res: SheetColor[] = [];
   for (const x of Array.isArray(raw) ? raw : []) {
@@ -150,7 +179,7 @@ function readPalette(raw: unknown, nature: SheetNature, validated: readonly Shee
     if (!name) continue;
     const before = validated.find((c) => c.role === role);
     const unchanged = before && bare(before.nom) === bare(name);
-    res.push({ role, nom: name, hex: unchanged ? before.hex : (hex ?? DEFAULT_HEX[role]) });
+    res.push({ role, nom: name, hex: hex ?? (unchanged ? before.hex : (hexOfName(name) ?? DEFAULT_HEX[role])) });
   }
   for (const c of validated) if (!res.some((x) => x.role === c.role)) res.push(c);
   const order: readonly PaletteRole[] = PALETTE_ROLES[nature];
@@ -180,11 +209,22 @@ function readMoment(raw: unknown): (typeof DAY_MOMENTS)[number] {
   return "jour";
 }
 
-/** One variant, or null when it holds too little to be drawn. `base`: the validated sheet it retouches (what the model leaves out stays). */
-function readVariant(raw: Record<string, unknown>, target: SheetTarget, cardName: string, base?: SheetVariant): SheetVariant | null {
+/** What the film sheet already says of a character or a set: where a required field the model forgot is taken from. */
+export type FilmEntry = { cible: SheetTarget; nom: string; age?: string; description?: string };
+
+/** Fields « Valider » requires: left empty by a retouch, the validated value stays. */
+const REQUIRED = ["nom", "age", "espece", "description"];
+
+type Source = { cardName: string; base?: SheetVariant; film?: FilmEntry; siblings: Record<string, unknown>[] };
+
+const fromSiblings = (siblings: Record<string, unknown>[], key: string): string => siblings.map((s) => text(s[key], 60)).find(Boolean) ?? "";
+
+/** One variant, or null when it holds too little to be drawn. `base`: the validated sheet it retouches (what the model leaves out stays).
+ * A required field the model forgot is filled from the film sheet, the other variants or the name. */
+function readVariant(raw: Record<string, unknown>, target: SheetTarget, { cardName, base, film, siblings }: Source): SheetVariant | null {
   const nature = readNature(target, base && !text(raw.nature) ? { ...raw, nature: base.nature } : raw);
   const kept = base && base.nature === nature ? base : undefined;
-  const given = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== null));
+  const given = Object.fromEntries(Object.entries(raw).filter(([k, v]) => v !== undefined && v !== null && !(kept && REQUIRED.includes(k) && !text(v))));
   const v: Record<string, unknown> = kept ? { ...kept, ...given } : given;
   const nom = text(v.nom, MAX_NAME) || cardName;
   const palette = readPalette(raw.palette, nature, kept?.palette);
@@ -192,7 +232,7 @@ function readVariant(raw: Record<string, unknown>, target: SheetTarget, cardName
   const resume = text(v.resume);
 
   if (nature === "lieu") {
-    const description = text(v.description, 600);
+    const description = text(v.description, 600) || text(film?.description, 600) || text([resume, text(v.lumiere), text(v.matieres)].filter(Boolean).join(". "), 600);
     if (!description) return null;
     const weather = bare(text(v.meteo));
     const meteo = /pluie|orage|averse/.test(weather) ? "pluie" : /brum|brouillard/.test(weather) ? "brume" : undefined;
@@ -215,11 +255,12 @@ function readVariant(raw: Record<string, unknown>, target: SheetTarget, cardName
   if (nature === "creature") {
     const body = { espece: text(v.espece), taille: text(v.taille), corps: text(v.corps), revetement: text(v.revetement), tete: text(v.tete) };
     if (!(body.espece || body.corps) || Object.values(body).filter(Boolean).length < 2) return null;
-    return { nature, ...common, ...body };
+    return { nature, ...common, ...body, espece: body.espece || fromSiblings(siblings, "espece") || cardName.replace(/^(le |la |les |un |une |l['’])/i, "") };
   }
   const look = { age: text(v.age, 60), silhouette: text(v.silhouette), visage: text(v.visage), cheveux: text(v.cheveux) };
   if (Object.values(look).filter(Boolean).length + (common.tenue.pieces.length ? 1 : 0) < 2) return null;
-  return { nature, ...common, ...look, genre: readGender(v.genre) };
+  const age = look.age || text(film?.age, 60) || fromSiblings(siblings, "age") || "non précisé";
+  return { nature, ...common, ...look, age, genre: readGender(v.genre) };
 }
 
 type Validated = Extract<SheetDecision, { etat: "validee" }>;
@@ -230,7 +271,7 @@ const validatedSheet = (decisions: readonly SheetDecision[], target: SheetTarget
 
 /** The card of a turn, or null when it cannot be shown. A card with a SINGLE variant of an already validated sheet is a retouch: it is read
  * over the validated values and keeps the sheet's name. The model counts `conseillee` from 1; the card stores the index in `variantes`. */
-export function normaliseSheetCard(raw: unknown, decisions: readonly SheetDecision[] = []): SheetCard | null {
+export function normaliseSheetCard(raw: unknown, decisions: readonly SheetDecision[] = [], film: readonly FilmEntry[] = []): SheetCard | null {
   const o = record(raw);
   const rawVariants = (Array.isArray(o.variantes) ? o.variantes : o.variantes ? [o.variantes] : []).map(record);
   if (!rawVariants.length) return null;
@@ -240,7 +281,14 @@ export function normaliseSheetCard(raw: unknown, decisions: readonly SheetDecisi
   const retouched = rawVariants.length === 1 ? validatedSheet(decisions, cible, givenName) : undefined;
   const nom = retouched?.nom ?? givenName;
 
-  const read = rawVariants.map((v, i) => ({ i, variant: readVariant(v, cible, nom, retouched?.valeurs) })).filter((x): x is { i: number; variant: SheetVariant } => x.variant !== null);
+  const entry = film.find((e) => e.cible === cible && sheetKey(cible, e.nom) === sheetKey(cible, nom));
+  const source: Source = { cardName: nom, base: retouched?.valeurs, film: entry, siblings: rawVariants };
+  const read = rawVariants.flatMap((v, i) => {
+    const variant = readVariant(v, cible, source);
+    // The very check « Valider » runs: a card on screen can always be validated.
+    const checked = variant && checkSheetValues(cible, variant);
+    return checked && checked.ok ? [{ i, variant: checked.values }] : [];
+  });
   const kept = read.slice(0, MAX_VARIANTS);
   if (!kept.length) return null;
   const advised = kept.findIndex((x) => x.i === Number(o.conseillee) - 1);

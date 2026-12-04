@@ -3,15 +3,16 @@
 
 import { isCardMessage, isSequenceValidation, type SentMessage } from "./card-messages";
 import { synopsisDejaValide } from "./chat-synopsis";
-import { normaliseSheetCard } from "./sheet-card";
+import { normaliseSheetCard, type FilmEntry } from "./sheet-card";
 import { PLAFOND_MESSAGES_FERME, arretDemande, demandeAuScenariste, momentsTranches, type Fiche } from "./sheet";
 import { MAX_CHARACTER_SHEETS, sheetDecisions, sheetKey, type SheetCard, type SheetDecision, type SheetSkip, type SheetTarget, type SheetValidation, type SheetVariant } from "./visual-sheet";
 
 /** A stored message, as far as the sheets read it. */
 export type SheetMessage = Exclude<SentMessage, string> & { role: string; carteFiche?: SheetCard; validationFiche?: SheetValidation; ficheEcartee?: SheetSkip };
 
-/** `nom` null: the sheet of the film does not name it yet, the screenwriter takes it from the synopsis. */
-export type SheetRef = { cible: SheetTarget; nom: string | null };
+/** `nom` null: the sheet of the film does not name it yet, the screenwriter takes it from the synopsis. `unlisted` (set step): the notes
+ * may not list every main character of the synopsis yet, one of them may still come first. */
+export type SheetRef = { cible: SheetTarget; nom: string | null; unlisted?: boolean };
 
 /** What this turn expects as a card: the next sheet of the order (`due`), or new variants the author asked for (`others`). */
 export type ExpectedSheet = SheetRef & { why: "due" | "others" };
@@ -43,24 +44,27 @@ function alreadyPast(sheet: Fiche, history: readonly SheetMessage[]): boolean {
   return history.slice(synopsis + 1).some((m) => m.role === "assistant");
 }
 
-/** The next main sheet neither validated nor put off; null when there is none to ask. It holds the interview open, so the same bounds
- * release it: a stop asked by the author, and the cap on their messages. */
+/** The next main sheet neither validated nor put off; null when there is none to ask. The main characters are the first ones the film
+ * sheet lists, the main set its first place: a sheet the author asked for beyond them counts for neither. It holds the interview open, so
+ * the same bounds release it: a stop asked by the author, and the cap on their messages (« D'autres variantes » included). */
 export function pendingSheet(sheet: Fiche, history: readonly SheetMessage[]): SheetRef | null {
   const author = authorMessages(history);
   if (!synopsisDejaValide(author.map((m) => m.content))) return null;
-  if (author.some(arretDemande) || author.filter((m) => !isCardMessage(m)).length >= PLAFOND_MESSAGES_FERME) return null;
+  if (author.some(arretDemande) || author.filter((m) => !isCardMessage(m) || m.via === "fiche-autres").length >= PLAFOND_MESSAGES_FERME) return null;
   if (alreadyPast(sheet, history)) return null;
   const decisions = sheetDecisions(history);
-  const characterSheets = [...decisions.values()].filter((d) => d.cible === "personnage").length;
-  if (characterSheets < MAX_CHARACTER_SHEETS) {
-    const main = names(sheet.contenu.personnages).slice(0, MAX_CHARACTER_SHEETS);
-    if (!main.length && !characterSheets) return { cible: "personnage", nom: null };
-    const next = main.find((n) => !findDecision(decisions, "personnage", n));
-    if (next) return { cible: "personnage", nom: next };
-  }
-  // One main set: any set sheet already decided settles it.
-  if ([...decisions.values()].some((d) => d.cible === "lieu")) return null;
-  return { cible: "lieu", nom: names(sheet.contenu.lieux)[0] ?? null };
+  const characters = [...decisions.values()].filter((d) => d.cible === "personnage");
+  const listed = names(sheet.contenu.personnages);
+  const main = listed.slice(0, MAX_CHARACTER_SHEETS);
+  if (!main.length && !characters.length) return { cible: "personnage", nom: null };
+  const next = main.find((n) => !findDecision(decisions, "personnage", n));
+  if (next) return { cible: "personnage", nom: next };
+  const set = names(sheet.contenu.lieux)[0] ?? null;
+  // With no place noted, the set sheet already decided is the only main set there is.
+  if (set ? findDecision(decisions, "lieu", set) : [...decisions.values()].some((d) => d.cible === "lieu")) return null;
+  // Room left among the three: those listed, and those put off without ever being listed.
+  const putOff = characters.filter((d) => d.etat === "passee" && !listed.some((n) => sheetKey("personnage", n) === sheetKey("personnage", d.nom))).length;
+  return { cible: "lieu", nom: set, ...(main.length + putOff < MAX_CHARACTER_SHEETS ? { unlisted: true } : {}) };
 }
 
 /** What the screenwriter's turn answering the last message is expected to show. An explicit request of the author comes first: the next
@@ -79,27 +83,97 @@ export function expectedSheet(sheet: Fiche, history: readonly SheetMessage[]): E
   return next ? { ...next, why: "due" } : null;
 }
 
-/** The expected name is the card's name: a model that rewrites it (« La petite souris » for « La souris ») would be asked the same sheet
- * again. A card naming another known character or set, or one the author just named, keeps its own. */
+const words = (key: string): string[] => key.slice(key.indexOf(":") + 1).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+
+/** The expected name is the card's name when the model only rewrote it (« La petite souris » for « La souris »: a word in common), else the
+ * same sheet would be asked again. A card naming another known character or set, or one the author just named, keeps its own. */
 export function adoptExpectedName(card: SheetCard, expected: ExpectedSheet | null, known: readonly string[], lastText: string): SheetCard {
   if (!expected?.nom || expected.cible !== card.cible) return card;
   const key = sheetKey(card.cible, card.nom);
   if (key === sheetKey(card.cible, expected.nom)) return { ...card, nom: expected.nom };
+  const rewritten = words(sheetKey(card.cible, expected.nom)).some((w) => words(key).includes(w));
   const named = sheetKey(card.cible, lastText).includes(key.slice(card.cible.length + 1));
-  return named || known.some((n) => sheetKey(card.cible, n) === key) ? card : { ...card, nom: expected.nom };
+  return !rewritten || named || known.some((n) => sheetKey(card.cible, n) === key) ? card : { ...card, nom: expected.nom };
 }
 
-/** The card to show under the screenwriter's answer to `history` (the conversation before it), or null. Never before the synopsis, and never
- * the very sheet the author has just validated or put off. */
-export function turnSheetCard(raw: unknown, sheet: Fiche, history: readonly SheetMessage[]): SheetCard | null {
+/** What the code knows of a screenwriter's turn to judge its card. Plain data: it travels with the task, so that the output is checked
+ * (and sent back once) against the same facts it is filed with. */
+export type SheetTurn = {
+  expected: ExpectedSheet | null;
+  decisions: SheetDecision[];
+  film: FilmEntry[];
+  known: string[];
+  /** The author's last message when they wrote it; "" for a card's button. */
+  typed: string;
+  /** The sheet the last message validated or put off. */
+  justDecided: string | null;
+};
+
+const filmEntries = (sheet: Fiche): FilmEntry[] =>
+  (["personnage", "lieu"] as const).flatMap((cible) => {
+    const list = sheet.contenu[cible === "personnage" ? "personnages" : "lieux"];
+    return (Array.isArray(list) ? list : []).flatMap((x) => {
+      const o = (x && typeof x === "object" ? x : {}) as { nom?: unknown; age?: unknown; description?: unknown };
+      const said = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+      const nom = said(o.nom);
+      return nom ? [{ cible, nom, age: said(o.age), description: said(o.description) }] : [];
+    });
+  });
+
+/** The turn answering `history` (the conversation before it); null before the synopsis, when no card is shown. */
+export function sheetTurn(sheet: Fiche, history: readonly SheetMessage[]): SheetTurn | null {
   if (!synopsisDejaValide(authorMessages(history).map((m) => m.content))) return null;
-  const decisions = sheetDecisions(history);
-  const read = normaliseSheetCard(raw, [...decisions.values()]);
-  if (!read) return null;
   const last = history.at(-1);
-  const card = adoptExpectedName(read, expectedSheet(sheet, history), knownNames(sheet, history), last?.content ?? "");
-  const justDecided = last?.validationFiche ?? last?.ficheEcartee;
-  return justDecided && sheetKey(justDecided.cible, justDecided.nom) === sheetKey(card.cible, card.nom) ? null : card;
+  const decided = last?.validationFiche ?? last?.ficheEcartee;
+  return {
+    expected: expectedSheet(sheet, history),
+    decisions: [...sheetDecisions(history).values()],
+    film: filmEntries(sheet),
+    known: knownNames(sheet, history),
+    typed: last?.role === "user" && !last.via && !decided ? last.content : "",
+    justDecided: decided ? sheetKey(decided.cible, decided.nom) : null,
+  };
+}
+
+const designates = (message: string, card: SheetCard): boolean => !!message && sheetKey(card.cible, message).includes(sheetKey(card.cible, card.nom).slice(card.cible.length + 1));
+
+/** Whether the card answers the turn: the subject the author asked other variants of; in an automatic turn, the sheet that is due, a
+ * change of a validated sheet or a subject the author just wrote about, or a main character the notes do not know yet. */
+function onSubject(card: SheetCard, turn: SheetTurn): boolean {
+  const { expected, known, typed } = turn;
+  if (!expected) return true;
+  const key = sheetKey(card.cible, card.nom);
+  const validated = turn.decisions.some((d) => d.etat === "validee" && sheetKey(d.cible, d.nom) === key);
+  const matches = card.cible === expected.cible && (expected.nom === null ? !turn.decisions.some((d) => sheetKey(d.cible, d.nom) === key) : key === sheetKey(card.cible, expected.nom));
+  if (matches) return true;
+  if (expected.why === "others") return false;
+  if ((validated && card.variantes.length === 1 && typed) || designates(typed, card)) return true;
+  return !!expected.unlisted && card.cible === "personnage" && !known.some((n) => sheetKey("personnage", n) === key);
+}
+
+const UNREADABLE =
+  "La carte « carteFiche » est inexploitable : chaque variante doit avoir un nom, une palette (rôle et nom français de chaque couleur) et ses champs (âge, silhouette, visage, cheveux, tenue ; ou espèce et corps ; ou description d'un lieu).";
+
+const wanted = (e: ExpectedSheet): string => `« carteFiche » (cible « ${e.cible} »${e.nom ? `, nom exact « ${e.nom} »` : ""})`;
+
+/** The card of a turn's output: the one to show, or null with what is wrong with the output (null: nothing is, there is just no card). */
+export function readTurnCard(raw: unknown, turn: SheetTurn): { card: SheetCard | null; problem: string | null } {
+  const { expected } = turn;
+  const missing = expected ? `La carte attendue manque : remplis le champ ${wanted(expected)}, avec ses variantes.` : null;
+  if (!raw) return { card: null, problem: missing };
+  const read = normaliseSheetCard(raw, turn.decisions, turn.film);
+  if (!read) return { card: null, problem: UNREADABLE };
+  const card = adoptExpectedName(read, expected, turn.known, turn.typed);
+  // Never the very sheet the author has just validated or put off.
+  if (sheetKey(card.cible, card.nom) === turn.justDecided) return { card: null, problem: missing };
+  if (!onSubject(card, turn)) return { card: null, problem: `La carte porte sur « ${card.nom} », ce n'est pas le sujet de ce tour : remplis le champ ${wanted(expected!)}.` };
+  return { card, problem: null };
+}
+
+/** The card to show under the screenwriter's answer to `history`, or null. */
+export function turnSheetCard(raw: unknown, sheet: Fiche, history: readonly SheetMessage[]): SheetCard | null {
+  const turn = sheetTurn(sheet, history);
+  return turn ? readTurnCard(raw, turn).card : null;
 }
 
 /** A detail's name as `sheet.ts` keys it (normalised), comparable with a sheet's name. */

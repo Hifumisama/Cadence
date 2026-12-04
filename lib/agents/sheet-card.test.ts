@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { colorName } from "./color-names";
 import { normaliseSheetCard } from "./sheet-card";
+import { checkSheetValues } from "./sheet-values";
 import { compactValues } from "./sheet-flow";
 import type { CreatureVariant, HumanoidVariant, PlaceVariant, SheetDecision } from "./visual-sheet";
 
@@ -79,11 +81,42 @@ const validated = normaliseSheetCard(card([student("Kaori", { palette: [colour("
 const decision: SheetDecision = { etat: "validee", cible: "personnage", nom: "L'Élève", valeurs: validated };
 
 test("retouche d'une fiche validée : le modèle ne redonne que ce qu'il change, le reste et les teintes validées restent", () => {
+  const same = normaliseSheetCard({ cible: "personnage", nom: "Kaori", variantes: [{ palette: [{ role: "principale", nom: "écarlate" }] }] }, [decision])!;
+  assert.equal(same.variantes[0]!.palette[0]!.hex, "#aa0011", "même nom, sans hex : la teinte validée reste");
   const c = normaliseSheetCard({ cible: "personnage", nom: "Kaori", variantes: [{ nature: "humanoide", cheveux: "courts, dégradés", accessoires: [], palette: [{ role: "principale", nom: "écarlate", hex: "#ff0000" }, { role: "cheveux", nom: "roux", hex: "#a3471f" }] }] }, [decision])!;
   assert.equal(c.nom, "L'Élève", "la fiche garde son nom");
   const v = c.variantes[0] as HumanoidVariant;
   assert.deepEqual([v.nom, v.age, v.cheveux, v.accessoires, v.tenue.matieres], ["Kaori", "19 ans", "courts, dégradés", [], "soie"]);
-  assert.deepEqual(v.palette.map((x) => [x.nom, x.hex]), [["écarlate", "#aa0011"], ["roux", "#a3471f"], ["hâlée", "#b47c52"]]);
+  assert.deepEqual(v.palette.map((x) => [x.nom, x.hex]), [["écarlate", "#ff0000"], ["roux", "#a3471f"], ["hâlée", "#b47c52"]], "un hex fourni et valide s'applique");
+});
+
+test("retouche de teinte sans hex : la teinte suit le nom", () => {
+  const retouch = (nom: string) => normaliseSheetCard({ cible: "personnage", nom: "Kaori", variantes: [{ palette: [{ role: "principale", nom }] }] }, [decision])!.variantes[0]!.palette[0]!.hex;
+  for (const nom of ["bleu nuit", "rouge", "vert sapin", "ocre", "noir", "blanc", "roux"]) assert.equal(colorName(retouch(nom)), nom);
+  assert.equal(colorName(retouch("cheveux bleu nuit profonds")), "bleu nuit");
+  assert.equal(colorName(retouch("bruns")), "brun");
+  assert.match(retouch("couleur d'orage"), /^#[0-9a-f]{6}$/);
+});
+
+test("une carte affichée est toujours validable : le champ requis oublié est complété", () => {
+  const colours = [{ role: "principale", nom: "ocre" }];
+  const human = { nature: "humanoide", silhouette: "sec", visage: "anguleux", palette: colours };
+  const age = (variantes: unknown[], film: Parameters<typeof normaliseSheetCard>[2] = []) => (normaliseSheetCard(card(variantes), [], film)!.variantes[0] as HumanoidVariant).age;
+  assert.equal(age([human], [{ cible: "personnage", nom: "Élève", age: "17 ans" }]), "17 ans");
+  assert.equal(age([human, { ...human, age: "30 ans" }]), "30 ans");
+  assert.equal(age([human]), "non précisé");
+  const beast = normaliseSheetCard({ cible: "personnage", nom: "Le dragon", variantes: [{ nature: "creature", corps: "long", taille: "haut comme une maison", palette: [{ role: "corps", nom: "rouge" }] }] })!;
+  assert.equal((beast.variantes[0] as CreatureVariant).espece, "dragon");
+  const set = normaliseSheetCard({ cible: "lieu", nom: "La grotte", variantes: [{ resume: "Humide et bleue", palette: [{ role: "sol", nom: "ardoise" }] }] })!;
+  assert.equal((set.variantes[0] as PlaceVariant).description, "Humide et bleue");
+  const emptied = normaliseSheetCard({ cible: "personnage", nom: "Kaori", variantes: [{ age: "", cheveux: "courts" }] }, [decision])!;
+  assert.equal((emptied.variantes[0] as HumanoidVariant).age, "19 ans", "un champ requis vidé par une retouche garde la valeur validée");
+  for (const c of [beast, set, emptied]) for (const v of c.variantes) assert.equal(checkSheetValues(c.cible, v).ok, true);
+});
+
+test("la palette n'a jamais deux fois un rôle ni plus de cinq couleurs", () => {
+  const all = ["principale", "secondaire", "accent", "cheveux", "peau", "tenue", "yeux"].map((role) => ({ role, nom: role }));
+  assert.equal(normaliseSheetCard(card([student("A", { palette: all })]))!.variantes[0]!.palette.length, 5);
 });
 
 test("la fiche validée vue par le scénariste : compacte, sans hex ni champs vides", () => {

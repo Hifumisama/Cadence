@@ -132,7 +132,7 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
       variante: options.variante,
       // A brief update starts again from a draft: the reasoning only served the first version.
       corps: options.sansReflexion ? CORPS_SANS_REFLEXION : undefined,
-      controler: controleurPourSkill(run.skill, prep.controle),
+      controler: controleurPourSkill(run.skill, prep.controle, run.options),
       signal: abandon.signal,
       surProgres: (jetons) => {
         if (peutEcrire()) enfiler(() => db.update(agentRuns).set({ progressionJetons: jetons }).where(eq(agentRuns.id, run.id)));
