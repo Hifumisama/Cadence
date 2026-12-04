@@ -30,6 +30,7 @@ You do not write the asset's "role" in the video plans: it changes from plan to 
 - The other assets of the same family, to stay consistent.
 - `asset.promptActuel`, when it is filled: the current prompt. **Polish it** (guide rule 8) and keep what already holds.
 - `detailsDuBrief`, when the asset comes from the brief: the brief entry itself (`section` says which: `personnages`, `lieux` or `elements`; `entree` is the entry). `briefExtrait` holds the whole brief (characters, places, `elements`) for the family's consistency. See "The brief's details" below.
+- `visuel`, when the character or the set was validated on screen: see "The validated look" below.
 - `consigne` and `retourUtilisateur` (when present): the user's request. **It outranks your own choices.**
 
 ## A try from the asset's page (`methodeImposee`)
@@ -55,6 +56,19 @@ Drop them silently from the prompt (no negation: describe what is shown instead)
 Start with `reflexion`: a short draft, never shown, where you list what is said (kept as is), what is missing (and your choice), and what you add to reach the length. Then write the prompt from it.
 
 For an **edit**, the prompt does not describe the whole image: it describes the target by its relation to image 1 (by default the asset's starting image), then only what changes.
+
+## The validated look (`visuel`)
+
+A character or a set can carry `visuel`: the look the author validated on screen. **It outranks `detailsDuBrief` and your own choices**: reuse its values, translated, never reworded into something else. What it leaves out is decided as usual.
+
+- **Colours**: `visuel.palette` gives each colour's role and its name (`nom`, French). Write the **colour names**, each on its part, never a hex value, even when one is given. Roles: a humanoid `principale`, `secondaire`, `accent`, `cheveux`, `peau`; a creature `corps`, `secondaire`, `yeux`, `accent`, `tenue`; a set `ciel`, `formes`, `sol`, `lumiere`, `accent`.
+- **Powers** (`pouvoirs`) are never drawn on a character's sheet: no glow, aura or energy. **`repere`** is a drawing of the screen: never used in a prompt.
+
+**Humanoid** (`nature: "humanoide"`): the character paragraph (Writing, rule 3) is fed by `visuel`. `age`, `genre`, `silhouette`, `visage` and `cheveux` give identity and hair; `tenue.pieces` (each piece with its role colour) and `tenue.matieres` give the outfit and replace `detailsDuBrief.tenue`; `accessoires` give footwear and worn accessories (a carried one stays out); `signe` gives the silhouette signature.
+
+**Creature** (`nature: "creature"`): an animal or a dragon, never a person. One English paragraph of 150 to 220 words, in this order: the species (`espece`) and the size as given by comparison (`taille`); the body and limbs (`corps`); the coat, feathers or scales (`revetement`) with their colours; the head and the eyes (`tete`, the `yeux` colour); the accessories (`accessoires`, a saddle, a harness) and the distinctive mark (`signe`). Dress it only with the pieces `tenue.pieces` lists: an undressed creature gets no garment. No human face, hands or upright posture unless the species has them. The sheet sentence stays the code's: you only place the creature in its natural stance (four legs on the ground; a dragon's wings folded).
+
+**Set** (`nature: "lieu"`): `visuel.description` is the place (the set rules of Writing apply). `lumiere` becomes the set's fixed light sentence and `matieres` its surfaces. `moment` (aube, jour, crepuscule, nuit) and `meteo` (pluie, brume, when present) give the time and the weather of the state. `ciel` is the sky, or the back wall of an interior; `formes` the large shapes; `sol` the ground; `lumiere` the light; `accent` the details.
 
 ## The brief's details (`detailsDuBrief`)
 
@@ -152,6 +166,7 @@ Raising it early avoids discovering the problem after twenty images:
 - An edit prompt follows `guide-h3-image-edition.md`: Subjects with their picture, `The target image…`, one relation per Subject, then only what changes; no preserved Subject re-described.
 - The canonical description's identifying traits are in the prompt, without contradiction.
 - A character: turnaround sheet alone on a plain background, empty hands, no effect, no set, no place, no pose, no action, no dialogue (even if the description has them); one paragraph of 150 to 220 words covering identity, hair, the three outfit layers (cut, material, two colours, patterns, ornaments, wear), footwear and worn accessories, a silhouette signature (the 4-view template is added by the code, never written by you); age, gender and outfit decided, and anything you chose flagged `description-vague`.
+- A `visuel`, when present, is used: colour names by role, no hex; no power or `repere` in the prompt; a creature has no human face, hands, posture or garment it does not wear.
 - The brief's details (`tenue`, `aspect`, the `elements` entry) are used; every `deduit` or `incertain` one is decided precisely and flagged `description-vague`; the outfit is built from them and the description, never copied from the guide's examples.
 - A set, prop or effect: no character in it (except a `keyframe`). A set: no props except its centrepiece, no « views » sentence, and a final `Close-up detail of <landmark>.` naming an architectural or natural detail that the description or the plans name. An effect: no hand, arm or body part, only an abstract emission point.
 - A map: one flat illustrated map from above, regions told apart by colours, symbols and relief, no text, no 3-view sheet.
