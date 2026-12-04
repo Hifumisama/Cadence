@@ -88,8 +88,8 @@ export async function positionsFile(): Promise<Map<number, number>> {
  * so the user can cancel it. Priority to the oldest running one, otherwise to the oldest pending one. */
 export type TacheBloquante = { runUuid: string; skill: string; but: ButRun; statut: "en_attente" | "en_cours"; libelle: string | null };
 
-export async function tacheBloquante(conversationId: number, buts?: ButRun[]): Promise<TacheBloquante | null> {
-  const l = await db
+export async function tacheBloquante(conversationId: number, buts?: ButRun[], d: DbOuTx = db): Promise<TacheBloquante | null> {
+  const l = await d
     .select({ uuid: agentRuns.uuid, skill: agentRuns.skill, statut: agentRuns.statut, but: agentRuns.but, libelle: agentRuns.libelleSousTache })
     .from(agentRuns)
     .where(eq(agentRuns.conversationId, conversationId))

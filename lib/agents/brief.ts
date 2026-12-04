@@ -1,4 +1,5 @@
 import schemaBrief from "./brief-schema.json";
+import { keepValidatedEntries } from "./sheet-values";
 import { SECTIONS_BRIEF, type BriefContenu, type CleSectionBrief, type SectionBrief, type StatutChamp } from "./types";
 
 /** The brief — pure functions (no database or disk access): from the interview's sheet (`notes-entretien`) to the content +
@@ -170,7 +171,7 @@ export function construireSections(
 }
 
 /** The draft the agent writes, WITHOUT overwriting what the user set by hand in a
- * partial brief: the partial's "fourni" sections win (style, notes…). */
+ * partial brief: the partial's "fourni" sections win (style, notes…), except over what a validated mini sheet wrote. */
 export function fusionnerPartielDansBrouillon(
   brouillon: { contenu: BriefContenu; statuts: Record<string, StatutChamp> },
   partiel: { contenu: BriefContenu; statuts: Record<string, StatutChamp> },
@@ -180,7 +181,7 @@ export function fusionnerPartielDansBrouillon(
   const posees = partiel.contenu as unknown as Record<string, unknown>;
   for (const cle of CLES_SECTION) {
     if (partiel.statuts[cle] !== "fourni" || posees[cle] === undefined) continue;
-    contenu[cle] = posees[cle];
+    contenu[cle] = keepValidatedEntries(cle, contenu[cle], posees[cle]);
     statuts[cle] = "fourni";
   }
   return { contenu: contenu as unknown as BriefContenu, statuts };

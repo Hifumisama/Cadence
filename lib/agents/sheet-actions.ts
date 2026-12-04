@@ -1,0 +1,53 @@
+import type { Fiche } from "./sheet";
+import { checkSheetValues } from "./sheet-values";
+import { writeSheet } from "./sheet-write";
+import type { MessageConversation } from "./types";
+import { isOpenProposal, sheetNames, sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, sheetKey, type SheetSkip, type SheetTarget, type SheetValidation } from "./visual-sheet";
+
+/** What the three mini sheet buttons decide, from the history and the film sheet as read at the time of writing (the service reads
+ * both inside the transaction that writes). Pure. */
+
+type Refusal = { ok: false; error: string };
+export type SheetDecided = { ok: true; message: MessageConversation } | Refusal;
+export type SheetValidated = { ok: true; message: MessageConversation; fiche: Fiche } | Refusal;
+
+const GONE: Refusal = { ok: false, error: "Cette fiche n'est plus proposée : réponds dans la zone de saisie." };
+
+/** Whether a proposal of that character or set is still open (`isOpenProposal`), whatever followed it. Without `cible`: by name only. */
+function hasOpenProposal(history: readonly MessageConversation[], nom: string, cible?: SheetTarget): boolean {
+  return history.some((m, i) => {
+    const card = m.carteFiche;
+    if (!card || (cible && card.cible !== cible) || !isOpenProposal(history, i)) return false;
+    return sheetNames(history, card.cible, card.nom).has(sheetKey(card.cible, nom));
+  });
+}
+
+const alreadyValidated = (history: readonly MessageConversation[], cible: SheetTarget, nom: string): boolean => {
+  const names = sheetNames(history, cible, nom);
+  return history.some((m) => m.role === "user" && m.validationFiche?.cible === cible && names.has(sheetKey(cible, m.validationFiche.nom)));
+};
+
+/** « Valider »: accepted on an open proposal, or on a sheet validated before (« Modifier » then « Revalider »). The values are checked
+ * in full, then written into the film sheet. */
+export function decideValidation(history: readonly MessageConversation[], fiche: Fiche, validation: SheetValidation, at: string): SheetValidated {
+  const { cible, nom } = validation;
+  if (!hasOpenProposal(history, nom, cible) && !alreadyValidated(history, cible, nom)) return GONE;
+  const checked = checkSheetValues(cible, validation.valeurs);
+  if (!checked.ok) return checked;
+  const accepted: SheetValidation = { cible, nom, valeurs: checked.values };
+  const written = writeSheet(fiche, accepted, history);
+  if (!written.ok) return written;
+  return { ok: true, fiche: written.fiche, message: { role: "user", content: sheetValidationMessage(checked.values.nom), at, via: "fiche", validationFiche: accepted } };
+}
+
+/** « Plus tard », and « Garder l'ancienne » on a change asked in the chat: on an open proposal; nothing is written into the film sheet. */
+export function decideSkip(history: readonly MessageConversation[], { cible, nom }: SheetSkip, at: string): SheetDecided {
+  if (!hasOpenProposal(history, nom, cible)) return GONE;
+  return { ok: true, message: { role: "user", content: sheetSkipMessage(nom), at, via: "fiche-plus-tard", ficheEcartee: { cible, nom } } };
+}
+
+/** « D'autres variantes »: on an open proposal of that name. */
+export function decideOthers(history: readonly MessageConversation[], nom: string, at: string): SheetDecided {
+  if (!hasOpenProposal(history, nom)) return GONE;
+  return { ok: true, message: { role: "user", content: sheetOthersMessage(nom), at, via: "fiche-autres" } };
+}

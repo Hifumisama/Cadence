@@ -195,8 +195,6 @@ test("notes : l'ancien nom ne revient pas en double, un décor validé n'est pas
   assert.deepEqual((swapped.contenu.lieux as { nom: string }[]).map((l) => l.nom), ["Arène céleste", "La jungle"]);
   const rename = appliquerNotes(f, { modifications: { personnages: [{ nom: "Mei" }] } }, ["Renomme Kaori en Mei."]);
   assert.deepEqual(people(rename).map((p) => p.nom), ["Kaori"]);
-  const gone = appliquerNotes(f, { modifications: { personnages: [{ nom: "Kaori" }] } }, ["Enlève Kaori."]);
-  assert.deepEqual(people(gone), [], "un retrait demandé reste un retrait");
 });
 
 test("notes : un message de carte de fiche n'apporte rien et ne prouve rien", () => {

@@ -118,3 +118,33 @@ export function sheetDecisions(history: readonly HistoryMessage[]): Map<string, 
   }
   return res;
 }
+
+type ProposalMessage = HistoryMessage & { carteFiche?: SheetCard };
+
+/** The keys one sheet goes by in this conversation: the name given, and those a validation tied to it (« L'Élève » validated as « Kaori »). */
+export function sheetNames(history: readonly HistoryMessage[], cible: SheetTarget, nom: string): Set<string> {
+  const names = new Set([sheetKey(cible, nom)]);
+  let size = 0;
+  while (names.size !== size) {
+    size = names.size;
+    for (const m of history) {
+      const v = m.role === "user" ? m.validationFiche : undefined;
+      if (!v || v.cible !== cible) continue;
+      const pair = [sheetKey(cible, v.nom), sheetKey(cible, v.valeurs.nom)];
+      if (pair.some((k) => names.has(k))) for (const k of pair) names.add(k);
+    }
+  }
+  return names;
+}
+
+/** Whether the card of the message at `index` can still be decided (« Valider », « Plus tard », « D'autres variantes »): it is the latest
+ * card of its sheet, and that sheet was neither validated nor put off since, whatever else followed. A change asked in the chat on a
+ * validated sheet follows the same rule. A running task is the caller's to check. */
+export function isOpenProposal(history: readonly ProposalMessage[], index: number): boolean {
+  const message = history[index];
+  const card = message?.role === "assistant" ? message.carteFiche : undefined;
+  if (!card) return false;
+  const names = sheetNames(history, card.cible, card.nom);
+  const same = (other: { cible: SheetTarget; nom: string } | undefined) => !!other && other.cible === card.cible && names.has(sheetKey(other.cible, other.nom));
+  return !history.slice(index + 1).some((m) => (m.role === "assistant" ? same(m.carteFiche) : same(m.validationFiche) || same(m.ficheEcartee)));
+}

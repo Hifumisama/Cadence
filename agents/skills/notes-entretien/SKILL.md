@@ -82,7 +82,7 @@ Your `origine` becomes the stored status of the section: `dit` = `fourni`, `dele
 ## Mini sheets
 
 1. **A sheet's messages are card messages**: « Je valide la fiche de Kaori. », « La fiche de Kaori : plus tard. », « Propose d'autres variantes pour la fiche de Kaori. » are sent by buttons. The application has already written what was validated: **extract nothing** from them (`modifications` `{}`, `sources` and `details` `[]`, `fin` `aucune`), and never quote them as a proof.
-2. **A validated sheet is settled** (`fichesValidees`): do not rewrite its name, age, look, outfit, description, light, materials or colours, even when the user later asks to change one (« finalement, cheveux courts »): the screenwriter reopens the card, and only its validation writes. What the sheet does not hold (`gestuelle`, `voix`, `role`, `tenue.evolution`, `aspect.ambiance`) is yours as usual.
+2. **A validated sheet is settled** (`fichesValidees`): do not rewrite its name, age, look, outfit, description, light, materials or colours, even when the user later asks to change one (« finalement, cheveux courts »): the screenwriter reopens the card, and only its validation writes. What the sheet does not hold (`gestuelle`, `voix`, `role`, `tenue.evolution`, `aspect.ambiance`) is yours as usual. A validated entry is never removed either: leaving it out keeps it.
 3. **Never write `visuel`**, nor a `role` inside a `nuancier`: the application sets them.
 
 ## Two examples
