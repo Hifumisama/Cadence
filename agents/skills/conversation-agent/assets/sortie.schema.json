@@ -35,10 +35,6 @@
         "options"
       ],
       "properties": {
-        "question": {
-          "type": "string",
-          "description": "(French) Short question shown above the cards."
-        },
         "multiple": {
           "type": "boolean"
         },
@@ -55,9 +51,7 @@
             "properties": {
               "libelle": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 60,
-                "description": "(French) Label."
+                "description": "(French) Label, two to five words."
               },
               "description": {
                 "type": "string",
@@ -76,7 +70,6 @@
                   "properties": {
                     "nom": {
                       "type": "string",
-                      "minLength": 1,
                       "description": "(French) Colour name."
                     },
                     "hex": {
@@ -93,6 +86,10 @@
               }
             }
           }
+        },
+        "question": {
+          "type": "string",
+          "description": "(French) Short question shown above the cards."
         }
       },
       "description": "Optional, usually omitted. Clickable answer cards under your reponse. See « Answer cards » in the rules."

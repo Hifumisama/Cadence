@@ -58,11 +58,35 @@ test("schéma : les formes que normaliserChoix refuserait en silence sont refus�
     { options: [{ libelle: "A" }, DECIDE] },
     { multiple: false, options: [DECIDE] },
     { multiple: false, options: [{ description: "sans libellé" }, DECIDE] },
-    { multiple: false, options: [{ libelle: "x".repeat(61) }, DECIDE] },
     { multiple: false, options: [{ libelle: "A", palette: [] }, DECIDE] },
     { multiple: false, options: [{ libelle: "A", couleurs: ["ambre"] }, DECIDE] },
   ];
   for (const c of refused) assert.ok(!valider(skill.schema, turn(c)).ok, JSON.stringify(c));
+});
+
+test("schéma : longueur et espaces du libellé sont l'affaire de normaliserChoix, jamais un tour perdu", () => {
+  const padded = { multiple: false, options: [{ libelle: `${" ".repeat(60)}Ambrée` }, DECIDE] };
+  assert.deepEqual(valider(skill.schema, turn(padded)), { ok: true });
+  assert.equal(normaliserChoix(padded)!.options[0]!.libelle, "Ambrée");
+  for (const libelle of ["x".repeat(61), "   "]) {
+    const bad = { multiple: false, options: [{ libelle }, DECIDE] };
+    assert.deepEqual(valider(skill.schema, turn(bad)), { ok: true });
+    assert.equal(normaliserChoix(bad), null, "la carte tombe, le texte du tour reste");
+  }
+  const emptyName = { multiple: false, options: [{ libelle: "A", couleurs: [{ nom: "", hex: "#000000" }] }, DECIDE] };
+  assert.deepEqual(valider(skill.schema, turn(emptyName)), { ok: true });
+});
+
+test("skill : les exemples de choix suivent l'ordre des propriétés que la grammaire écrit", () => {
+  const properties = (skill.schema as { properties: { choix: { required: string[]; properties: Record<string, unknown> } } }).properties.choix;
+  const order = Object.keys(properties.properties);
+  assert.deepEqual(order.slice(0, properties.required.length), properties.required, "requises d'abord, comme dans la grammaire");
+  const examples = [...skill.systeme.matchAll(/`choix`: `([{].*[}])`/g)].map((m) => JSON.parse(m[1]!) as object);
+  assert.equal(examples.length, 2);
+  for (const e of examples) {
+    assert.deepEqual(Object.keys(e), order.filter((k) => k in e));
+    assert.deepEqual(valider(skill.schema, turn(e)), { ok: true });
+  }
 });
 
 test("schéma : ce que le code sait rattraper ne fait pas perdre le tour", () => {
@@ -82,20 +106,46 @@ const interview = [
 ];
 const sheet = lion.notes.at(-1)!.entree.fiche as unknown as Fiche;
 const note = (messages: typeof interview, rappel: Parameters<typeof entreeTour>[2]) => entreeTour(messages, sheet, rappel).at(-1)!.content.split("\n\n[État de l'entretien")[1]!;
+const DETAILS = { manques: [], details: ["le décor « La savane » (lumière, matières, palette)"], complete: false };
+const NOTHING_LEFT = { manques: [], details: [], complete: false };
+/** A big first message asks for three messages at least: with its validation, the user has still hardly spoken. */
+const hardlySpoken = [{ role: "user" as const, content: "Un lion pris dans un filet, une souris. ".repeat(30) }, ...interview.slice(1)];
 const allNotes = () => [
   note(interview.slice(0, 1), { manques: ["le ton et le genre"], complete: false }),
   note(interview, { manques: ["les moments du film"], complete: false }),
-  note(interview, { manques: [], details: ["le décor « La savane » (lumière, matières, palette)"], complete: false }),
-  note(interview, { manques: [], details: [], complete: false }),
+  note(interview, DETAILS),
+  note(hardlySpoken, NOTHING_LEFT),
   note(interview, { manques: [], complete: true }),
 ];
 
-test("note des détails : un sujet, ses questions groupées, des cartes quand elles aident, des directions si on demande des idées", () => {
+const asking = (text: string) => [...interview, { role: "assistant" as const, content: "Et ensuite ?" }, { role: "user" as const, content: text }];
+
+test("note des détails : un sujet, ses questions groupées, des cartes quand elles aident", () => {
   const details = allNotes()[2]!;
-  assert.match(details, /Ton sujet : le premier détail de la liste, ses questions groupées \(trois au plus, champ `questions`\)/);
-  assert.match(details, /une carte `choix` à la place/);
-  assert.match(details, /demande des idées, propose des directions concrètes \(pour une apparence ou un lieu : des palettes/);
-  for (const n of allNotes()) assert.ok(!/UNE question|une seule\./i.test(n), n);
+  assert.ok(details.includes("Ton sujet : le premier détail de la liste, ses questions groupées (trois au plus, champ `questions`)"));
+  assert.ok(details.includes("une carte `choix` à la place"));
+  for (const n of allNotes()) assert.ok(!/UNE question|une seule/i.test(n), n);
+});
+
+test("demande explicite : la note ne désigne qu'elle, l'ordre reprend au tour suivant (trace 475)", () => {
+  const messages = asking("Tu as des idées ?");
+  for (const rappel of [{ manques: ["les moments du film", "la fin"], complete: false }, DETAILS, NOTHING_LEFT, { manques: [], complete: true }]) {
+    const n = note(messages, rappel);
+    assert.match(n, /ton sujet de ce tour est sa demande/);
+    assert.ok(!/PREMIER point|premier détail de la liste|à toi de proposer|étape en cours/.test(n), n);
+  }
+  assert.match(note(asking("Propose-moi la suite des moments."), { manques: ["les moments du film"], complete: false }), /sa demande.*Les moments sont l'étape en cours/);
+  assert.ok(!/sa demande/.test(note(asking("Une savane dorée."), DETAILS)));
+  assert.match(skill.systeme, /Their request comes first.+only subject of this turn.+the order resumes on the next turn/);
+});
+
+test("fiche notée : « encore jeune » seulement quand l'auteur a à peine parlé", () => {
+  assert.ok(note(hardlySpoken, NOTHING_LEFT).includes("tout ce qui se demande est noté, mais l'entretien est encore jeune."));
+  const long = note(asking("Tu as des idées ?"), NOTHING_LEFT);
+  assert.ok(long.includes("tout ce qui se demande est noté."));
+  assert.ok(!long.includes("encore jeune"));
+  assert.match(skill.systeme, /one question of substance/);
+  assert.ok(!/already announced/.test(skill.systeme));
 });
 
 test("moments : la skill exige de garder la fin déjà dite, que la séquence réelle avait perdue (trace 485)", () => {
@@ -123,7 +173,8 @@ test("les marqueurs des notes d'état sont ceux que la skill cite", () => {
     [moments, "Les moments sont l'étape en cours"],
     [moments, "l'histoire se construit dans cet ordre, et voici ce qui reste"],
     [details, "l'essentiel est noté. Détails à préciser, dans cet ordre"],
-    [young, "tout ce qui se demande est noté, mais l'entretien est encore jeune"],
+    [young, "tout ce qui se demande est noté"],
+    [young, "l'entretien est encore jeune"],
     [complete, "la fiche est complète et l'utilisateur continue à l'affiner"],
   ];
   for (const [n, marker] of pairs) {
