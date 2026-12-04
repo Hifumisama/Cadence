@@ -13,22 +13,89 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 900,
-      "description": "(French) Your draft, NEVER shown to the user, in 4 to 6 short numbered lines: (0) reread the conversation: what the user has ALREADY said or decided (duration, ending, tone, style, rhythm, names, taboos…) and what you have ALREADY asked, so you do not ask it again; (1) what their last message really asks (answer a question? hand you the lead? react? tell a story?); (2) the most alive or the vaguest detail of what they just said; (3) the step you work on: the synopsis while it is not validated, otherwise the FIRST point of what remains (the application's note gives the order); (4) if you bring an idea of your own, which, in one sentence; (5) your way of opening your message, different from the previous turn's."
+      "description": "(French) Your draft, NEVER shown to the user, in 4 to 6 short numbered lines: (0) reread the conversation: what the user has ALREADY said or decided (duration, ending, tone, style, rhythm, names, taboos…) and what you have ALREADY asked, so you do not ask it again; (1) what their last message really asks (answer a question? hand you the lead? react? tell a story?); (2) the most alive or the vaguest detail of what they just said; (3) the step you work on: the one the application's note gives; (4) if you bring an idea of your own, which, in one sentence; (5) your way of opening your message, different from the previous turn's."
     },
     "reponse": {
       "type": "string",
       "minLength": 1,
-      "description": "(French) Your message to the user, like a collaborator speaking: you react to what they just said (a reaction, an idea, a remark, not a paraphrase), then, if appropriate, ONE question that hooks onto it, or two or three short questions on the same theme about the practical. If they ask you for ideas or let you decide, you propose some. Plain text."
+      "description": "(French) Your message to the user, plain text."
     },
     "resteADefinir": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "(French) Your gray areas that only you see (an ambiguity, a point to specify, a contradiction), in short phrases, the most important first, without what the user just decided. The application adds by itself what it finds unsaid. May be empty."
+      "description": "(French) See « resteADefinir » in the rules."
     },
     "choix": {
-      "description": "(French labels) Optional, usually omitted. Clickable answer cards shown under your reponse: { \"question\": optional short question, \"multiple\": false (true only for a list of characters, places or taboos), \"options\": 2 to 4 items, each { \"libelle\": short label, \"description\": optional short line, and for a PALETTE card (an outfit, the look of a place) \"couleurs\": 2 to 5 { \"nom\": French colour name, \"hex\": \"#rrggbb\" } and \"matieres\": the materials in a few words }, one of them labelled \"Je te laisse décider\" }. See the skill for when to offer them."
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "multiple",
+        "options"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "(French) Short question shown above the cards."
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "libelle"
+            ],
+            "properties": {
+              "libelle": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "(French) Label."
+              },
+              "description": {
+                "type": "string",
+                "description": "(French) One short line."
+              },
+              "couleurs": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "nom",
+                    "hex"
+                  ],
+                  "properties": {
+                    "nom": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "(French) Colour name."
+                    },
+                    "hex": {
+                      "type": "string",
+                      "description": "#rrggbb"
+                    }
+                  }
+                },
+                "description": "Palette card: the colours of THIS option, inside the option."
+              },
+              "matieres": {
+                "type": "string",
+                "description": "(French) Palette card: the materials of THIS option, a few words."
+              }
+            }
+          }
+        }
+      },
+      "description": "Optional, usually omitted. Clickable answer cards under your reponse. See « Answer cards » in the rules."
     },
     "sequence": {
       "type": "object",
@@ -45,21 +112,21 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "(French) The film's moments in order, the WHOLE list, one short sentence each (who does what, where, with a visible action), without numbers: the application numbers them."
+          "description": "(French) The film's moments, in order."
         },
         "tempsFort": {
           "type": "integer",
           "minimum": 1,
-          "description": "1-based rank of the strong moment (the transformation, the burst, the reveal), highlighted on the card. Omit if there is none yet."
+          "description": "1-based rank of the strong moment. Omit if there is none yet."
         }
       },
-      "description": "Optional, usually omitted. The sequence you propose or show again, displayed as a card under your reponse with a « Valider la séquence » button. Whenever you propose or revise the sequence, it goes HERE, never as a list in reponse. See the skill."
+      "description": "Optional, usually omitted. The sequence card. See « The film's moments » in the rules."
     },
     "synopsis": {
       "type": "string",
       "minLength": 40,
       "maxLength": 1200,
-      "description": "(French) Optional, usually omitted. The synopsis you propose or show again: 3 to 5 sentences, where we are, who the hero is, what they want, what stands in their way, WITHOUT the ending. Displayed as a card under your reponse with a « Valider le synopsis » button; never written in reponse. See the skill."
+      "description": "(French) Optional, usually omitted. The synopsis card. See « The synopsis » in the rules."
     },
     "questions": {
       "type": "object",
@@ -89,7 +156,7 @@
               "question": {
                 "type": "string",
                 "minLength": 1,
-                "description": "(French) One short question, without number."
+                "description": "(French) One short question."
               },
               "reponses": {
                 "type": "array",
@@ -98,13 +165,13 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "description": "(French) 0 to 4 quick answers, two to five words each (« Oui », « Non », « Un objet », « Je te laisse décider »). Never « Autre »: the free field is always there. Omit for an open question."
+                "description": "(French) Quick answers. Omit for an open question."
               }
             }
           }
         }
       },
-      "description": "Optional. The questions of this turn, ONE subject, up to three, shown as a card with quick answers and a free field each, and one « Répondre » button. Whenever you ask questions, they go HERE, never numbered in reponse. Usually omitted with `sequence` or `choix`. See the skill."
+      "description": "Optional. The questions card of this turn. See « One subject per message » in the rules."
     }
   }
 }

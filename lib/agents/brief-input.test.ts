@@ -39,9 +39,7 @@ test("tour : la fiche rejoint le dernier message utilisateur (sans les sections 
 test("tour : le synopsis d'abord ; tant qu'il n'est pas validé, rien d'autre ne se creuse (retours 2026-11-23)", () => {
   const e = entreeTour(conv, fiche, { manques: ["le ton et le genre", "la durée visée"], complete: false })[2]!.content;
   assert.match(e, /première étape, le synopsis, pas encore validé/);
-  assert.match(e, /champ « synopsis » : 3 à 5 phrases.*SANS la fin/);
-  assert.match(e, /Ne passe ni au ton, ni au héros, ni aux moments tant qu'il n'est pas validé/);
-  assert.ok(!/voici ce qui reste/.test(e));
+  assert.ok(!/voici ce qui reste/.test(e), "rien d'autre n'est mis au programme");
   // Interview already complete (started before the change): it keeps refining, no synopsis forced.
   assert.ok(!/le synopsis, pas encore validé/.test(entreeTour(conv, fiche, { manques: [], complete: true })[2]!.content));
 });
@@ -49,17 +47,15 @@ test("tour : le synopsis d'abord ; tant qu'il n'est pas validé, rien d'autre ne
 test("tour : le synopsis validé, ce qui reste se construit dans l'ordre, le premier point d'abord", () => {
   const e = entreeTour(convS, fiche, { manques: ["le ton et le genre", "la durée visée"], complete: false })[2]!.content;
   assert.match(e, /dans cet ordre, et voici ce qui reste : le ton et le genre ; la durée visée/);
-  assert.match(e, /avance sur le PREMIER point de cette liste, et seulement lui/);
+  assert.match(e, /Ton sujet : le PREMIER point de cette liste/);
   assert.ok(!/dans l'ordre que tu veux/.test(e));
 });
 
-test("tour : fiche complète et l'utilisateur continue, l'agent creuse ce qui est supposé sans jamais annoncer la fin", () => {
+test("tour : fiche complète et l'utilisateur continue, la note dit ce qui reste supposé", () => {
   const f: Fiche = { contenu: { arc: "A", titre: "Un titre" }, statuts: { arc: "fourni", titre: "deduit" } };
   const e = entreeTour(conv, f, { manques: [], complete: true });
   assert.match(e[2]!.content, /la fiche est complète et l'utilisateur continue à l'affiner/);
   assert.match(e[2]!.content, /Ce qui reste supposé : titre/);
-  assert.match(e[2]!.content, /Ne dis jamais que le briefing est prêt/);
-  assert.match(entreeTour(conv, f, { manques: ["le ton"], complete: false })[2]!.content, /Ne dis jamais que le briefing est prêt/);
 });
 
 test("message de fin d'entretien écrit par le code : résumé, suppositions, la main à l'utilisateur", () => {
@@ -88,8 +84,7 @@ test("tour : ce que l'agent a proposé et que l'utilisateur n'a pas contesté ne
 test("tour : l'essentiel noté, l'agent passe aux détails, un par un et dans l'ordre", () => {
   const e = entreeTour(convS, fiche, { manques: [], details: ["la tenue de Théo (coupe, couleurs, matières)", "le décor « La rue » (lumière, matières, palette)"], complete: false });
   assert.match(e[2]!.content, /Détails à préciser, dans cet ordre : la tenue de Théo/);
-  assert.match(e[2]!.content, /UNE question ciblée sur le premier détail/);
-  assert.match(e[2]!.content, /Ne dis jamais que le briefing est prêt/);
+  assert.match(e[2]!.content, /le premier détail de la liste, ses questions groupées \(trois au plus/);
   // Everything is noted but the interview is young (big first block): never an empty list of gaps.
   const jeune = entreeTour(convS, fiche, { manques: [], details: [], complete: false });
   assert.ok(!/pas encore dit : \./.test(jeune[2]!.content));
@@ -102,21 +97,19 @@ test("tour : un gros premier message se déplie en plusieurs échanges", () => {
   assert.ok(!/gros bloc/.test(entreeTour(conv, fiche, { manques: ["la fin"], complete: false })[2]!.content));
 });
 
-test("tour : les moments sont l'étape en cours : le scénariste vérifie le basculement, propose la suite lui-même et la fait valider", () => {
+test("tour : les moments sont l'étape en cours : la note donne les comptes et demande la suite", () => {
   const f: Fiche = { contenu: { arc: "Une danseuse bascule dans un enfer vert.", dureeEpisodeSecondes: 120, moments: ["a", "b", "c"] }, statuts: { arc: "fourni", dureeEpisodeSecondes: "fourni", moments: "fourni" } };
   const manques = manquesEssentiels(f).filter((m) => m.startsWith("les moments"));
   assert.deepEqual(manques, ["les moments du film (3 sur 12)"]);
   const e = entreeTour(convS, f, { manques, complete: false })[2]!.content;
   assert.match(e, /voici ce qui reste : les moments du film \(3 sur 12\)/);
   assert.match(e, /Les moments sont l'étape en cours \(3 notés ; la durée en appelle au moins 12/);
-  assert.match(e, /ce qui fait basculer l'histoire/);
-  assert.match(e, /propose toi-même la suite complète dans le champ « sequence »/);
-  assert.match(e, /demande-lui de la valider ou de la changer/);
+  assert.match(e, /à toi de proposer la suite, dans le champ « sequence »/);
   const tranche = /Déjà tranché par l'utilisateur, à ne JAMAIS redemander : ([^.]*)\./.exec(e)?.[1] ?? "";
   assert.ok(tranche.includes("le synopsis") && !tranche.includes("moments"), "une suite trop courte n'est pas « déjà tranchée »");
   // The moments are not the next step yet (the hero comes first): no instruction to propose the sequence.
   const sansCoeur = entreeTour(convS, { contenu: {}, statuts: {} }, { manques: ["le héros : son âge et son apparence", "les moments du film"], complete: false })[2]!.content;
-  assert.ok(!/propose toi-même la suite/.test(sansCoeur));
+  assert.ok(!/proposer la suite/.test(sansCoeur));
 });
 
 test("tour : si le dernier message n'est pas de l'utilisateur, rien n'est ajouté", () => {
