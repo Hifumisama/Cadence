@@ -262,7 +262,8 @@ export async function validerFiche(conversationUuid: string, validation: SheetVa
   });
 }
 
-/** « Plus tard » on a mini sheet card: nothing is written, the point falls back to the ordinary details. */
+/** « Plus tard » on a mini sheet card: nothing is written, the point falls back to the ordinary details. Also « Garder l'ancienne » on
+ * a change asked in the chat for a validated sheet: it stays validated (`sheetDecisions`), and the film sheet does not move. */
 export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
   const found = await sheetConversation(conversationUuid);
   if ("erreur" in found) return found;

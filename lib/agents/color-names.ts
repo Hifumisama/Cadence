@@ -16,6 +16,7 @@ const TABLE: readonly (readonly [string, string])[] = [
   ["taupe", "#8b7d6b"],
   // Browns and hair
   ["brun", "#5c4030"],
+  ["brun", "#4a2e20"],
   ["chocolat", "#3d2618"],
   ["châtain", "#6e4a2e"],
   ["brun foncé", "#2b1d16"],
@@ -30,6 +31,7 @@ const TABLE: readonly (readonly [string, string])[] = [
   ["chair claire", "#e3bf9f"],
   ["peau mate", "#c99a76"],
   ["hâlé", "#b47c52"],
+  ["peau dorée", "#c8925c"],
   ["brun doré", "#8a5a3b"],
   ["brun profond", "#5e3a26"],
   ["ébène", "#3b2619"],
