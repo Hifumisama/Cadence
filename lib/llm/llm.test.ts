@@ -447,7 +447,7 @@ test("config : LLM_MAX_TOKENS_<SKILL> prime sur LLM_MAX_TOKENS, valeurs absurdes
   assert.equal(maxTokensPourSkill("brief-projet", { LLM_MAX_TOKENS_PROMPT_ASSET: "32768", LLM_MAX_TOKENS: "8000" }), 8000);
   assert.equal(maxTokensPourSkill("brief-projet", {}), null);
   // A conversation turn has a low cap by default (a repetition loop fails fast), a variable exceeds it.
-  assert.equal(maxTokensPourSkill("conversation-agent", {}), 3000);
+  assert.equal(maxTokensPourSkill("conversation-agent", {}), 5000);
   assert.equal(maxTokensPourSkill("conversation-agent", { LLM_MAX_TOKENS: "8000" }), 8000);
   assert.throws(() => maxTokensPourSkill("prompt-asset", { LLM_MAX_TOKENS: "12" }), /au moins 256/);
 });

@@ -1,6 +1,7 @@
 import { SEQUENCE_VALIDATION, isSequenceValidation, type SentMessage } from "./card-messages";
 import { questionsPourLlm, type QuestionsCarte } from "./chat-questions";
 import { MAX_MOMENTS, SECONDES_PAR_MOMENT, momentsRequis } from "./sheet";
+import type { SheetCard, SheetValidation } from "./visual-sheet";
 
 /** The sequence the screenwriter proposes IN the chat (2026-11-18, mock-up « Maquettes entretien »): a card under its message, with
  * « Valider la séquence ». The moments travel in their own field of the turn (`sequence`), never in the text, so the card is the only list shown;
@@ -39,9 +40,19 @@ export function normaliserSequence(v: unknown): SequenceProposee | null {
   return { moments, tempsFort };
 }
 
+/** A mini sheet card as the models read it: one line per variant, no field nor hex value (a validated sheet's values travel in the
+ * screenwriter's note and in the film sheet). */
+function sheetCardText(card: SheetCard): string {
+  const lines = card.variantes.map((v, i) => `${i + 1}. ${v.nom}${v.resume ? ` : ${v.resume}` : ` : ${v.palette.map((c) => c.nom).join(", ")}`}`);
+  return `Mini fiche proposée (${card.cible} « ${card.nom} ») :\n${lines.join("\n")}`;
+}
+
 /** A message as the models read it: its text, then the proposed sequence as a numbered list (the notes copy it on validation). */
-export function contenuPourLlm(m: { content: string; sequence?: SequenceProposee | null; questions?: QuestionsCarte | null; synopsis?: string | null }): string {
+export function contenuPourLlm(m: { content: string; sequence?: SequenceProposee | null; questions?: QuestionsCarte | null; synopsis?: string | null; carteFiche?: SheetCard | null; validationFiche?: SheetValidation | null }): string {
   let texte = m.content;
+  if (m.carteFiche) texte += `\n\n${sheetCardText(m.carteFiche)}`;
+  // The validation's own message names the sheet; the author may have renamed the subject.
+  if (m.validationFiche && m.validationFiche.valeurs.nom !== m.validationFiche.nom) texte += ` (Nom retenu : « ${m.validationFiche.valeurs.nom} ».)`;
   // The proposed synopsis (lib/agents/chat-synopsis.ts): a card on screen, text for the models (the notes copy it into `arc` on validation).
   if (m.synopsis) texte += `\n\nSynopsis proposé :\n${m.synopsis}`;
   if (m.sequence?.moments.length) {

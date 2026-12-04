@@ -11,6 +11,9 @@ import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, ke
 import { ficheCourante, enregistrerFiche } from "../../lib/agents/sheet-db";
 import { informationsFormat, verrousDeConception } from "../../lib/projects/design";
 import { arretDemande, demandeAuScenariste } from "../../lib/agents/sheet";
+import { normaliseSheetCard } from "../../lib/agents/sheet-card";
+import { coveredBySheet, pendingSheet, turnSheetCard } from "../../lib/agents/sheet-flow";
+import type { SheetCard } from "../../lib/agents/visual-sheet";
 import { isChangeDecision, type SentMessage } from "../../lib/agents/card-messages";
 import { carteChangement, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
 import { normaliserQuestions } from "../../lib/agents/chat-questions";
@@ -131,10 +134,11 @@ export function processInterviewNotes(avant: Fiche, sortie: unknown, history: re
 
 /** Whether the CODE closes the interview right after the notes, without a screenwriter's turn: the sheet has just become complete, and
  * nothing waits for an answer (a change card, a question or a request: the screenwriter answers first, then `postTour` publishes the
- * « prêt » state). A stop asked by the user (button or sentence) closes right away. */
-export function closesInterview(avant: Fiche, complete: boolean, utilisateur: readonly SentMessage[], hasCard: boolean): boolean {
+ * « prêt » state). A stop asked by the user (button or sentence) closes right away. `complete`: the sheet is complete AND no main mini
+ * sheet is pending; `heldBefore`: one was pending before this message (the interview was then not closed, however complete the sheet). */
+export function closesInterview(avant: Fiche, complete: boolean, utilisateur: readonly SentMessage[], hasCard: boolean, heldBefore = false): boolean {
   const dernier = utilisateur[utilisateur.length - 1] ?? "";
-  return complete && (arretDemande(dernier) || (!hasCard && !demandeAuScenariste(dernier))) && !ficheComplete(avant, utilisateur.slice(0, -1));
+  return complete && (arretDemande(dernier) || (!hasCard && !demandeAuScenariste(dernier))) && (heldBefore || !ficheComplete(avant, utilisateur.slice(0, -1)));
 }
 
 /** Interview notes (skill `notes-entretien`): a short call posted BEFORE each agent turn. It returns a PATCH of the notes sheet with the quotes that prove it; the code checks the quotes, applies the patch, decides by itself what is missing
@@ -145,14 +149,16 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   if (!conv) return; // conversation overwritten in the meantime
   const avant = await ficheCourante(tx, conv);
   const conception = await lireConception(tx, conv.projectId);
-  const { messages, sent, fiche, changements, cadre } = processInterviewNotes(avant, sortie, (conv.messages as MessageConversation[]) ?? [], verrousDeConception(conception));
+  const history = (conv.messages as MessageConversation[]) ?? [];
+  const { messages, sent, fiche, changements, cadre } = processInterviewNotes(avant, sortie, history, verrousDeConception(conception));
   // The tone or the heart that changes is applied at once (the user said it); the card can put it back (« Garder l'ancien »).
-  const complete = await enregistrerFiche(tx, conv, fiche, sent);
+  // A main mini sheet neither validated nor put off holds the interview open, however complete the sheet.
+  const complete = (await enregistrerFiche(tx, conv, fiche, sent)) && !pendingSheet(fiche, history);
   // A settled point the user just changed (the story, or the frame of a designed project): the screenwriter says it and a card under his
   // message lets the user keep the old version, take the new one or mix them (lib/agents/chat-change.ts), before anything is announced.
   const carte = carteChangement(avant, changements, cadre);
   const pourLaNote = [...cadre.map((c) => ({ cle: c.cle, libelle: c.cle, avant: String(avant.contenu[c.cle] ?? ""), apres: String(c.valeur) })), ...changements];
-  if (closesInterview(avant, complete, sent, carte !== null)) {
+  if (closesInterview(avant, complete, sent, carte !== null, pendingSheet(avant, history.slice(0, -1)) !== null)) {
     // The sheet has just become complete: it is the CODE that announces it (summary, assumptions, « étape suivante » button), without an agent
     // turn. If the user carries on, the agent resumes to refine (« complète » note of entreeTour).
     const messagesStockes = [...((conv.messages as unknown[]) ?? []), { role: "assistant", content: messageBriefPret(fiche), at: new Date().toISOString() }];
@@ -161,7 +167,13 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   }
   await creerRun(tx, {
     skill: "conversation-agent",
-    entree: entreeTour(messages, fiche, { manques: manquesEssentiels(fiche), details: detailsAPreciser(fiche, sent).map((d) => d.libelle), complete, sent }, conception ? informationsFormat(conception) : undefined, pourLaNote),
+    entree: entreeTour(
+      messages,
+      fiche,
+      { manques: manquesEssentiels(fiche), details: detailsAPreciser(fiche, sent).filter((d) => !coveredBySheet(d.cle, history)).map((d) => d.libelle), complete, sent, history },
+      conception ? informationsFormat(conception) : undefined,
+      pourLaNote,
+    ),
     but: "tour",
     ...(carte ? { options: { changement: carte } } : {}),
     projectId: conv.projectId,
@@ -173,9 +185,9 @@ const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function visibleInterviewReply(response: string, hasCard: boolean): string {
   // A field name between backticks: the screenwriter has no reason to write one to the user.
-  const fieldName = /`(?:sequence|synopsis|questions|choix|r[ée]ponse|reflexion|resteADefinir)`/i;
+  const fieldName = /`(?:sequence|synopsis|questions|choix|carteFiche|r[ée]ponse|reflexion|resteADefinir)`/i;
   // Numbered planning and simultaneous references to a card field and the reply field (trace 485).
-  const cardField = /\bdans le champ\s+[«`"]\s*(?:sequence|synopsis|questions|choix)\s*[»`"]/i;
+  const cardField = /\bdans le champ\s+[«`"]\s*(?:sequence|synopsis|questions|choix|carteFiche)\s*[»`"]/i;
   const replyField = /[«`"]\s*r[ée]ponse\s*[»`"]/i;
   const planning = /^\s*\d+[.)]\s+(?:Je vais (?:générer|rédiger)|Ma réponse doit)\b/im;
   const leaked = fieldName.test(response) || (cardField.test(response) && replyField.test(response) && planning.test(response));
@@ -183,24 +195,33 @@ export function visibleInterviewReply(response: string, hasCard: boolean): strin
   return hasCard ? "Voici la carte pour poursuivre." : "Je n’ai pas pu formuler ma réponse. Tu peux me demander de reprendre.";
 }
 
-type TurnOutput = { reponse: string; resteADefinir?: string[]; choix?: unknown; sequence?: unknown; questions?: unknown; synopsis?: unknown };
+type TurnOutput = { reponse: string; resteADefinir?: string[]; choix?: unknown; sequence?: unknown; questions?: unknown; synopsis?: unknown; carteFiche?: unknown };
 
 /** The screenwriter's message as stored. Under a change card, the card is alone: the user decides the change first, and what the turn
- * also proposed (answer cards, questions, sequence, synopsis) is dropped. Each card is optional and dropped when malformed. */
-export function turnMessage(sortie: TurnOutput, choix: ReturnType<typeof normaliserChoix>, changement: ReturnType<typeof normaliserCarteChangement>): MessageConversation {
-  const sequence = changement ? null : normaliserSequence(sortie.sequence);
-  const synopsis = changement ? null : normaliserSynopsis(sortie.synopsis);
-  const questions = changement ? null : normaliserQuestions(sortie.questions);
-  const cards = changement ? null : choix;
+ * also proposed (answer cards, questions, sequence, synopsis, mini sheet) is dropped. A mini sheet card is alone too. Each card is optional
+ * and dropped when malformed. `sheet`: the mini sheet card as the conversation allows it (lib/agents/sheet-flow.ts). */
+export function turnMessage(
+  sortie: TurnOutput,
+  choix: ReturnType<typeof normaliserChoix>,
+  changement: ReturnType<typeof normaliserCarteChangement>,
+  sheet: SheetCard | null = normaliseSheetCard(sortie.carteFiche),
+): MessageConversation {
+  const carteFiche = changement ? null : sheet;
+  const alone = Boolean(changement || carteFiche);
+  const sequence = alone ? null : normaliserSequence(sortie.sequence);
+  const synopsis = alone ? null : normaliserSynopsis(sortie.synopsis);
+  const questions = alone ? null : normaliserQuestions(sortie.questions);
+  const cards = alone ? null : choix;
   return {
     role: "assistant",
-    content: visibleInterviewReply(sortie.reponse, Boolean(cards || sequence || synopsis || changement || questions)),
+    content: visibleInterviewReply(sortie.reponse, Boolean(cards || sequence || synopsis || changement || questions || carteFiche)),
     at: new Date().toISOString(),
     ...(cards && !questions ? { choix: cards } : {}),
     ...(questions ? { questions } : {}),
     ...(sequence ? { sequence } : {}),
     ...(synopsis ? { synopsis } : {}),
     ...(changement ? { changement } : {}),
+    ...(carteFiche ? { carteFiche } : {}),
   };
 }
 
@@ -215,13 +236,15 @@ async function postTour(tx: Tx, run: RunAgent, sortie: TurnOutput) {
   const choix = normaliserChoix(sortie.choix);
   // The change card was built by the notes step (postNotes) and travels with this turn's task.
   const changement = normaliserCarteChangement((run.options as { changement?: unknown } | null)?.changement);
-  const message = turnMessage(sortie, choix, changement);
-  const messages = [...((conv.messages as unknown[]) ?? []), message];
-  const utilisateur = (messages as MessageConversation[]).filter((m) => m.role === "user");
-  // « Prêt » is decided IN CODE, from the notes sheet (postNotes): the essentials and the details settled, after enough exchanges.
+  const history = (conv.messages as MessageConversation[]) ?? [];
   const fiche = await ficheCourante(tx, conv);
-  // Once the screenwriter has answered, the sheet alone decides; the draft brief is written in the same transaction as the button.
-  const pret = readyAfterTurn(await enregistrerFiche(tx, conv, fiche, utilisateur), message);
+  const message = turnMessage(sortie, choix, changement, turnSheetCard(sortie.carteFiche, fiche, history));
+  const messages = [...history, message];
+  const utilisateur = messages.filter((m) => m.role === "user");
+  // « Prêt » is decided IN CODE, from the notes sheet (postNotes): the essentials and the details settled, after enough exchanges.
+  // Once the screenwriter has answered, the sheet alone decides (with the pending mini sheets); the draft brief is written in the same transaction as the button.
+  const complete = (await enregistrerFiche(tx, conv, fiche, utilisateur)) && !pendingSheet(fiche, history);
+  const pret = readyAfterTurn(complete, message);
   // The displayed list: what the code notes as not said, then the nuances the agent has noted.
   const reste = [...manquesFiche(fiche).map(majuscule), ...resteADefinirDe(sortie)].filter((x, i, l) => l.indexOf(x) === i);
   await tx

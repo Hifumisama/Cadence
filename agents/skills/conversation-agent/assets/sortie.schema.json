@@ -169,6 +169,190 @@
         }
       },
       "description": "Optional. The questions card of this turn. See « One subject per message » in the rules."
+    },
+    "carteFiche": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cible",
+        "nom",
+        "variantes"
+      ],
+      "properties": {
+        "cible": {
+          "type": "string",
+          "enum": [
+            "personnage",
+            "lieu"
+          ]
+        },
+        "nom": {
+          "type": "string",
+          "description": "(French) Name of the character or set; the one the note gives."
+        },
+        "variantes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "nature",
+              "resume",
+              "nom",
+              "palette"
+            ],
+            "properties": {
+              "nature": {
+                "type": "string",
+                "enum": [
+                  "humanoide",
+                  "creature",
+                  "lieu"
+                ]
+              },
+              "resume": {
+                "type": "string",
+                "description": "(French) One line telling this variant apart."
+              },
+              "nom": {
+                "type": "string"
+              },
+              "palette": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "nom"
+                  ],
+                  "properties": {
+                    "role": {
+                      "type": "string"
+                    },
+                    "nom": {
+                      "type": "string"
+                    },
+                    "hex": {
+                      "type": "string",
+                      "description": "#rrggbb"
+                    }
+                  }
+                }
+              },
+              "age": {
+                "type": "string"
+              },
+              "genre": {
+                "type": "string",
+                "description": "Femme, Homme or Autre."
+              },
+              "silhouette": {
+                "type": "string"
+              },
+              "visage": {
+                "type": "string"
+              },
+              "cheveux": {
+                "type": "string"
+              },
+              "espece": {
+                "type": "string"
+              },
+              "taille": {
+                "type": "string"
+              },
+              "corps": {
+                "type": "string"
+              },
+              "revetement": {
+                "type": "string"
+              },
+              "tete": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "lumiere": {
+                "type": "string"
+              },
+              "matieres": {
+                "type": "string"
+              },
+              "moment": {
+                "type": "string"
+              },
+              "meteo": {
+                "type": "string"
+              },
+              "tenue": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pieces"
+                ],
+                "properties": {
+                  "pieces": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "piece",
+                        "role"
+                      ],
+                      "properties": {
+                        "piece": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "matieres": {
+                    "type": "string"
+                  }
+                }
+              },
+              "accessoires": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "signe": {
+                "type": "string"
+              },
+              "pouvoirs": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "conseillee": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "description": "Number of the variant you advise."
+        },
+        "raison": {
+          "type": "string",
+          "description": "(French) Why, in one sentence."
+        }
+      },
+      "description": "Optional, usually omitted. The mini sheet card. See « Mini sheets » in the rules."
     }
   }
 }

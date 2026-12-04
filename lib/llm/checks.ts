@@ -2,6 +2,7 @@ import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerStructure
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
 import { delegatedLooksLeftBlank, immobiliteDansNotes } from "../agents/sheet";
+import { normaliseSheetCard } from "../agents/sheet-card";
 import { contexteDepuisEntree, controlerSortieIterationPlan, type SortieIterationPlan } from "../agents/iteration-clip";
 import { problemesDeRelecture, type EntreeRelecture, type SortieRelecture } from "../agents/review";
 import {
@@ -58,6 +59,15 @@ export function controleurPourSkill(skill: string, entree: unknown): Controleur 
         ...controlerDescriptionsImmobiles(sortie),
         ...controlerPersonnagesNommes(sortie, { ...ctx, nomsDuBrief: nomsPersonnagesDuBrief(entree) }),
       ];
+    };
+  }
+  if (skill === "conversation-agent") {
+    // A mini sheet card nothing can be read from would leave a reply announcing a card that is not there: one resend.
+    return (json) => {
+      const card = (json as { carteFiche?: unknown }).carteFiche;
+      return card && !normaliseSheetCard(card)
+        ? ["La carte « carteFiche » est inexploitable : chaque variante doit avoir un nom, une palette (rôle et nom français de chaque couleur) et ses champs (âge, silhouette, visage, cheveux, tenue ; ou espèce et corps ; ou description d'un lieu)."]
+        : [];
     };
   }
   if (skill === "notes-entretien") {

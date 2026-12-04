@@ -73,7 +73,8 @@ export type CharacterVariant = HumanoidVariant | CreatureVariant;
 export type SheetVariant = CharacterVariant | PlaceVariant;
 
 /** The card under a screenwriter's message. Three variants for a proposal; a single one for a change the author asked
- * for in the chat on an already validated sheet. `conseillee` and `raison` answer « Je te laisse décider » on the screen. */
+ * for in the chat on an already validated sheet. `conseillee` (index in `variantes`, from 0) and `raison` answer « Je te laisse
+ * décider » on the screen. */
 export type SheetCard = { cible: SheetTarget; nom: string; variantes: SheetVariant[]; conseillee?: number; raison?: string };
 
 /** Carried by the user message the « Valider » button sends. */
