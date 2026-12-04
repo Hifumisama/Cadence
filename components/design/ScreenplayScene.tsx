@@ -1,13 +1,14 @@
 "use client";
 
 import { Fragment, useId, useRef, useState } from "react";
-import { envoyerMessage, relancerAccroche, repondreAuChoix, trancherChangement } from "@/app/agents/actions";
+import { demanderAutresVariantes, ecarterFiche, envoyerMessage, relancerAccroche, repondreAuChoix, trancherChangement, validerFiche } from "@/app/agents/actions";
 import { EtatTacheAgent } from "@/components/agents/AgentTaskState";
 import { estTacheActive } from "@/lib/agents/agents-display";
 import { estDecider, messageAutresPalettes } from "@/lib/agents/choice";
 import { etatSequence, messageValiderSequence } from "@/lib/agents/chat-sequence";
 import type { NoteAffichee } from "@/lib/agents/sheet-display";
-import type { Choix, VueConversation } from "@/lib/agents/types";
+import { awaitingVariants, emptyDraft, keptOldVersion, sheetPlacements, type SheetCardView, type SheetDraft } from "@/lib/agents/sheet-card-view";
+import type { Choix, Resultat, VueConversation } from "@/lib/agents/types";
 import { useDefilementBas } from "@/components/ui/useScrollToBottom";
 import { EnteteScene } from "./Scenes";
 import { ChatSequence } from "./ChatSequence";
@@ -16,6 +17,7 @@ import { ChatQuestions } from "./ChatQuestions";
 import { traceMessage, type ViaMessage } from "@/lib/agents/chat-trace";
 import { MESSAGE_ARRET } from "@/lib/agents/sheet";
 import { MESSAGE_VALIDER_SYNOPSIS, etatSynopsis } from "@/lib/agents/chat-synopsis";
+import { ChatSheet, SheetTrace } from "./ChatSheet";
 import { ChatSynopsis } from "./ChatSynopsis";
 import { FilmSynopsis } from "./FilmSynopsis";
 
@@ -94,6 +96,50 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
     }
   };
 
+  // The mini sheets: one card per character or set, where it was last proposed. What is edited and not sent yet is kept here, so that it
+  // follows the card when it moves down.
+  const placements = sheetPlacements(conv.messages);
+  const [brouillons, setBrouillons] = useState<Record<string, SheetDraft>>({});
+  const fiche = (view: SheetCardView, dernier: boolean) => {
+    const cle = `${conv.uuid}:${view.key}`;
+    const garder = (d: SheetDraft) => setBrouillons((b) => ({ ...b, [cle]: d }));
+    const brouillon = brouillons[cle] ?? emptyDraft();
+    const cible = { cible: view.cible, nom: view.nom };
+    return (
+      <ChatSheet
+        key={view.key}
+        view={view}
+        draft={brouillon}
+        setDraft={garder}
+        isLast={dernier}
+        busy={actif || occupe}
+        waiting={actif && awaitingVariants(conv.messages, view)}
+        validate={(valeurs) => void agirSurFiche(() => validerFiche(conv.uuid, { ...cible, valeurs }), () => garder({ edits: brouillon.edits }))}
+        skip={() => void agirSurFiche(() => ecarterFiche(conv.uuid, cible), () => garder({ edits: brouillon.edits }))}
+        others={() => void agirSurFiche(() => demanderAutresVariantes(conv.uuid, view.nom))}
+      />
+    );
+  };
+  /** A mini sheet button: the server writes and sends the message; the edits are only dropped once it accepted. */
+  const agirSurFiche = async (appel: () => Promise<Resultat<{ runUuid: string }>>, reussi?: () => void) => {
+    if (occupe || actif) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      const r = await appel();
+      if (!r.ok) {
+        setErreur(r.erreur);
+        return;
+      }
+      reussi?.();
+      await rafraichir();
+    } catch {
+      setErreur("La fiche n’a pas pu être envoyée.");
+    } finally {
+      setOccupe(false);
+    }
+  };
+
   /** The hook could not be written (model unreachable, output refused): the conversation is empty, so we relaunch it. */
   const relancer = async () => {
     setOccupe(true);
@@ -126,65 +172,69 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
             <div><b>Votre scénariste</b><span>écrit avec vous, une question à la fois</span></div>
           </div>
           <div className="cn-fil" role="log" aria-live="polite" aria-label="Conversation avec le scénariste">
-            {conv.messages.map((m, i) => (
-              <Fragment key={`${m.at}-${i}`}>
-                {/* A card's button sent this answer: the card's « ✓ » line already says it. */}
-                {m.decision ? null : m.via ? (
-                  <p className="cn-trace">
-                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12l5 5L19 8" /></svg>
-                    {traceMessage(m.via, m.content, m.choisis)}
-                  </p>
-                ) : <p className={`cn-msg ${m.role === "user" ? "is-moi" : "is-agent"}`}>{m.content}</p>}
-                {m.sequence ? (
-                  <ChatSequence
-                    sequence={m.sequence}
-                    etat={etatSequence(m.sequence, i === derniereSequence, sequenceNotes)}
-                    dureeSecondes={conv.synopsis?.sequence.durationSeconds ?? null}
-                    actions={i === conv.messages.length - 1 && !actif && !occupe}
-                    valider={(fort) => void envoyer(messageValiderSequence(fort), "sequence")}
-                    proposerSuite={(t) => void envoyer(t, "suite")}
-                    changer={changerMoment}
-                  />
-                ) : null}
-                {m.synopsis ? (
-                  <ChatSynopsis
-                    texte={m.synopsis}
-                    etat={etatSynopsis(i, conv.messages)}
-                    actions={i === conv.messages.length - 1 && !actif && !occupe}
-                    valider={() => void envoyer(MESSAGE_VALIDER_SYNOPSIS, "synopsis")}
-                    corriger={() => {
-                      setTexte((t) => t || "Dans le synopsis, je change ");
-                      saisie.current?.focus();
-                    }}
-                  />
-                ) : null}
-                {m.changement ? (
-                  <ChatChange
-                    carte={m.changement}
-                    actions={i === conv.messages.length - 1 && !actif && !occupe}
-                    garder={() => void trancher(i, "garder")}
-                    prendre={() => void trancher(i, "nouveau")}
-                  />
-                ) : null}
-                {m.questions ? (
-                  <ChatQuestions
-                    key={`q-${m.at}`}
-                    carte={m.questions}
-                    actions={i === conv.messages.length - 1 && !actif && !occupe}
-                    envoyer={(t) => void envoyer(t, "questions")}
-                  />
-                ) : null}
-                {m.choix ? (
-                  <CartesChoix
-                    choix={m.choix}
-                    choisis={conv.messages[i + 1]?.choisis ?? []}
-                    disponibles={i === conv.messages.length - 1 && !actif && !occupe}
-                    repondre={(libelles) => void repondre(libelles)}
-                    autres={() => void envoyer(messageAutresPalettes(m.choix!), "autres")}
-                  />
-                ) : null}
-              </Fragment>
-            ))}
+            {conv.messages.map((m, i) => {
+              const placement = placements.get(i);
+              return (
+                <Fragment key={`${m.at}-${i}`}>
+                  {/* A card's button sent this answer: the card's « ✓ » line already says it. */}
+                  {m.decision ? null : m.via ? (
+                    <p className="cn-trace">
+                      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12l5 5L19 8" /></svg>
+                      {keptOldVersion(conv.messages, i) ? `Ancienne version gardée : ${m.ficheEcartee!.nom}` : traceMessage(m.via, m.content, m.choisis)}
+                    </p>
+                  ) : <p className={`cn-msg ${m.role === "user" ? "is-moi" : "is-agent"}`}>{m.content}</p>}
+                  {m.sequence ? (
+                    <ChatSequence
+                      sequence={m.sequence}
+                      etat={etatSequence(m.sequence, i === derniereSequence, sequenceNotes)}
+                      dureeSecondes={conv.synopsis?.sequence.durationSeconds ?? null}
+                      actions={i === conv.messages.length - 1 && !actif && !occupe}
+                      valider={(fort) => void envoyer(messageValiderSequence(fort), "sequence")}
+                      proposerSuite={(t) => void envoyer(t, "suite")}
+                      changer={changerMoment}
+                    />
+                  ) : null}
+                  {m.synopsis ? (
+                    <ChatSynopsis
+                      texte={m.synopsis}
+                      etat={etatSynopsis(i, conv.messages)}
+                      actions={i === conv.messages.length - 1 && !actif && !occupe}
+                      valider={() => void envoyer(MESSAGE_VALIDER_SYNOPSIS, "synopsis")}
+                      corriger={() => {
+                        setTexte((t) => t || "Dans le synopsis, je change ");
+                        saisie.current?.focus();
+                      }}
+                    />
+                  ) : null}
+                  {placement?.kind === "card" ? fiche(placement.view, i === conv.messages.length - 1) : placement?.kind === "trace" ? <SheetTrace name={placement.nom} /> : null}
+                  {m.changement ? (
+                    <ChatChange
+                      carte={m.changement}
+                      actions={i === conv.messages.length - 1 && !actif && !occupe}
+                      garder={() => void trancher(i, "garder")}
+                      prendre={() => void trancher(i, "nouveau")}
+                    />
+                  ) : null}
+                  {m.questions ? (
+                    <ChatQuestions
+                      key={`q-${m.at}`}
+                      carte={m.questions}
+                      actions={i === conv.messages.length - 1 && !actif && !occupe}
+                      envoyer={(t) => void envoyer(t, "questions")}
+                    />
+                  ) : null}
+                  {m.choix ? (
+                    <CartesChoix
+                      choix={m.choix}
+                      choisis={conv.messages[i + 1]?.choisis ?? []}
+                      disponibles={i === conv.messages.length - 1 && !actif && !occupe}
+                      repondre={(libelles) => void repondre(libelles)}
+                      autres={() => void envoyer(messageAutresPalettes(m.choix!), "autres")}
+                    />
+                  ) : null}
+                </Fragment>
+              );
+            })}
             {tourEnCours ? <div className="cn-msg-attente"><EtatTacheAgent tache={tache} /></div> : null}
             {tache && tache.statut === "echoue" ? <div className="cn-msg-attente"><EtatTacheAgent tache={tache} /></div> : null}
             {conv.messages.length === 0 && !actif ? (
