@@ -37,7 +37,8 @@ export type SheetHistoryMessage = { role: string; content: string; at: string; v
 export type SheetSeries = { at: string; card: SheetCard };
 
 /** `proposee`: variants to choose from; `modification`: a change asked in the chat on a validated sheet, to accept or refuse; `validee`:
- * written into the film sheet; `passee`: « Plus tard ». */
+ * written into the film sheet; `passee`: « Plus tard ». The first two are the OPEN proposals: they stay decidable (validate, « Plus
+ * tard », other variants) as long as no task runs, even once the conversation went on. */
 type SheetState = "proposee" | "modification" | "validee" | "passee";
 
 export type SheetCardView = {
@@ -52,8 +53,8 @@ export type SheetCardView = {
   etat: SheetState;
   /** The values currently written in the film sheet, or null before the first validation. */
   validated: SheetVariant | null;
-  /** A change was proposed here and the conversation went on without a decision: the old values stand. */
-  lapsed: boolean;
+  /** Changes with the proposal and with every decision on the sheet: what was being edited under another stamp is dropped. */
+  stamp: string;
 };
 
 /** `trace`: the sheet was validated here, then reopened further down. A message whose card became a tab of a later one has no entry. */
@@ -61,8 +62,8 @@ export type SheetPlacement = { kind: "card"; view: SheetCardView } | { kind: "tr
 
 type Entry = {
   cards: { index: number; at: string; card: SheetCard }[];
-  validations: { index: number; valeurs: SheetVariant }[];
-  skips: number[];
+  validations: { index: number; at: string; valeurs: SheetVariant }[];
+  skips: { index: number; at: string }[];
 };
 
 /** Where each sheet card of the conversation is shown, and in which state, by message index. */
@@ -75,8 +76,8 @@ export function sheetPlacements(messages: readonly SheetHistoryMessage[]): Map<n
   };
   messages.forEach((m, index) => {
     if (m.role === "assistant" && m.carteFiche?.variantes.length) entry(sheetKey(m.carteFiche.cible, m.carteFiche.nom)).cards.push({ index, at: m.at, card: m.carteFiche });
-    else if (m.role === "user" && m.validationFiche) entry(sheetKey(m.validationFiche.cible, m.validationFiche.nom)).validations.push({ index, valeurs: m.validationFiche.valeurs });
-    else if (m.role === "user" && m.ficheEcartee) entry(sheetKey(m.ficheEcartee.cible, m.ficheEcartee.nom)).skips.push(index);
+    else if (m.role === "user" && m.validationFiche) entry(sheetKey(m.validationFiche.cible, m.validationFiche.nom)).validations.push({ index, at: m.at, valeurs: m.validationFiche.valeurs });
+    else if (m.role === "user" && m.ficheEcartee) entry(sheetKey(m.ficheEcartee.cible, m.ficheEcartee.nom)).skips.push({ index, at: m.at });
   });
 
   const res = new Map<number, SheetPlacement>();
@@ -89,16 +90,12 @@ export function sheetPlacements(messages: readonly SheetHistoryMessage[]): Map<n
     });
     const before = validations.filter((v) => v.index < live.index).at(-1);
     const after = validations.filter((v) => v.index > live.index).at(-1);
-    const skipped = skips.some((i) => i > live.index);
-    const wentOn = messages.slice(live.index + 1).some((m) => m.role === "user");
+    const skipped = skips.filter((s) => s.index > live.index).at(-1);
+    // The latest card of a sheet is open until a validation or a « Plus tard » of that sheet follows it: the service's rule.
     let etat: SheetState;
-    let lapsed = false;
     if (after) etat = "validee";
     else if (skipped) etat = before ? "validee" : "passee";
-    else if (before && wentOn) {
-      etat = "validee";
-      lapsed = true;
-    } else etat = before && live.card.variantes.length === 1 ? "modification" : "proposee";
+    else etat = before && live.card.variantes.length === 1 ? "modification" : "proposee";
     res.set(live.index, {
       kind: "card",
       view: {
@@ -110,7 +107,7 @@ export function sheetPlacements(messages: readonly SheetHistoryMessage[]): Map<n
         series: cards.filter((c) => c.index > (before?.index ?? -1)).map((c) => ({ at: c.at, card: c.card })),
         etat,
         validated: (after ?? before)?.valeurs ?? null,
-        lapsed,
+        stamp: [etat, live.at, (after ?? skipped ?? before)?.at ?? ""].join("|"),
       },
     });
   }
@@ -140,11 +137,14 @@ export type SheetDraft = {
   tab?: { series: number; seriesCount: number };
   /** `advised`: picked by « Je te laisse décider ». */
   chosen?: { id: string; seriesCount: number; advised: boolean };
-  /** Values being edited on a validated sheet or on a proposed change; `at` = the card they belong to. */
-  modifying?: { at: string; value: SheetVariant };
+  /** Values being edited on a validated sheet or on a proposed change; `stamp` = the state of the card they were started on. */
+  modifying?: { stamp: string; value: SheetVariant };
 };
 
 export const emptyDraft = (): SheetDraft => ({ edits: {} });
+
+/** The values being edited, or null: an edit started on another proposal or before a decision never comes back. */
+export const editedValues = (view: SheetCardView, draft: SheetDraft): SheetVariant | null => (draft.modifying?.stamp === view.stamp ? draft.modifying.value : null);
 
 export const variantId = (at: string, index: number): string => `${at}#${index}`;
 
@@ -297,6 +297,26 @@ export function changedRoles(before: SheetVariant, after: SheetVariant): Set<Pal
 }
 
 export const sameVariant = (a: SheetVariant, b: SheetVariant): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+// --- Required values ----------------------------------------------------------
+
+export type RequiredField = Extract<FieldKey, "nom" | "age" | "espece" | "description"> | "palette";
+
+const REQUIRED_LABELS: Record<RequiredField, string> = { nom: "Nom", age: "Âge", espece: "Espèce", description: "Description", palette: "au moins une couleur" };
+
+/** What is still empty and would have « Valider » refused (`checkSheetValues`, lib/agents/sheet-values.ts). */
+export function missingRequired(v: SheetVariant): RequiredField[] {
+  const target: SheetTarget = v.nature === "lieu" ? "lieu" : "personnage";
+  const res: RequiredField[] = [];
+  if (!sheetKey(target, v.nom).slice(target.length + 1)) res.push("nom");
+  if (v.nature === "humanoide" && !v.age.trim()) res.push("age");
+  if (v.nature === "creature" && !v.espece.trim()) res.push("espece");
+  if (v.nature === "lieu" && !v.description.trim()) res.push("description");
+  if (!v.palette.length) res.push("palette");
+  return res;
+}
+
+export const requiredLabels = (missing: readonly RequiredField[]): string => missing.map((m) => REQUIRED_LABELS[m]).join(", ");
 
 // --- Quick choices on free text -----------------------------------------------
 
