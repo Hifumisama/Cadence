@@ -24,7 +24,7 @@ import { FilmSynopsis } from "./FilmSynopsis";
 /** « Scénario » scene: the interview with the screenwriter. The engine is that of the existing intake interview (notes sheet kept by the
  * code, one turn of the agent = one task in the queue); only the presentation changes: a thread of messages, and beside it the notes sheet, which
  * fills in as the conversation goes on and whose long notes each expand. What the design has already set does not appear there. */
-export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation & { /** The project's brief is validated (given by the view). */ briefValide?: boolean }; rafraichir: () => Promise<void> }) {
+export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; rafraichir: () => Promise<void> }) {
   const [texte, setTexte] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -114,7 +114,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation & { 
         draft={brouillon}
         setDraft={garder}
         busy={actif || occupe}
-        locked={conv.briefValide === true}
+        locked={conv.briefValide}
         waiting={actif && awaitingVariants(conv.messages, view)}
         validate={(valeurs) => void agirSurFiche(() => validerFiche(conv.uuid, { ...cible, valeurs }), solder)}
         skip={() => void agirSurFiche(() => ecarterFiche(conv.uuid, cible), solder)}

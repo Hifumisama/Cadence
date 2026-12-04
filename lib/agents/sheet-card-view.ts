@@ -7,6 +7,7 @@ import {
   CHARACTER_SHAPES,
   MAX_POWERS,
   PALETTE_ROLES,
+  sheetNames,
   PLACE_SHAPES,
   sheetKey,
   sheetOthersMessage,
@@ -74,10 +75,12 @@ export function sheetPlacements(messages: readonly SheetHistoryMessage[]): Map<n
     if (!e) sheets.set(key, (e = { cards: [], validations: [], skips: [] }));
     return e;
   };
+  // One sheet, whatever it is called: a validation may have renamed it (`sheetNames`, the service's rule).
+  const keyOf = (s: { cible: SheetTarget; nom: string }) => [...sheetNames(messages, s.cible, s.nom)].sort()[0]!;
   messages.forEach((m, index) => {
-    if (m.role === "assistant" && m.carteFiche?.variantes.length) entry(sheetKey(m.carteFiche.cible, m.carteFiche.nom)).cards.push({ index, at: m.at, card: m.carteFiche });
-    else if (m.role === "user" && m.validationFiche) entry(sheetKey(m.validationFiche.cible, m.validationFiche.nom)).validations.push({ index, at: m.at, valeurs: m.validationFiche.valeurs });
-    else if (m.role === "user" && m.ficheEcartee) entry(sheetKey(m.ficheEcartee.cible, m.ficheEcartee.nom)).skips.push({ index, at: m.at });
+    if (m.role === "assistant" && m.carteFiche?.variantes.length) entry(keyOf(m.carteFiche)).cards.push({ index, at: m.at, card: m.carteFiche });
+    else if (m.role === "user" && m.validationFiche) entry(keyOf(m.validationFiche)).validations.push({ index, at: m.at, valeurs: m.validationFiche.valeurs });
+    else if (m.role === "user" && m.ficheEcartee) entry(keyOf(m.ficheEcartee)).skips.push({ index, at: m.at });
   });
 
   const res = new Map<number, SheetPlacement>();
@@ -118,8 +121,8 @@ export function sheetPlacements(messages: readonly SheetHistoryMessage[]): Map<n
 export function keptOldVersion(messages: readonly SheetHistoryMessage[], index: number): boolean {
   const skip = messages[index]?.ficheEcartee;
   if (!skip) return false;
-  const key = sheetKey(skip.cible, skip.nom);
-  return messages.slice(0, index).some((m) => m.validationFiche && sheetKey(m.validationFiche.cible, m.validationFiche.nom) === key);
+  const names = sheetNames(messages, skip.cible, skip.nom);
+  return messages.slice(0, index).some((m) => m.validationFiche && m.validationFiche.cible === skip.cible && names.has(sheetKey(m.validationFiche.cible, m.validationFiche.nom)));
 }
 
 /** The author has just asked for other variants of this sheet and the answer is not there yet. */

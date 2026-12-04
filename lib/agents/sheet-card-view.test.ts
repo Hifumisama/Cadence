@@ -189,3 +189,10 @@ test("textes d'une fiche et valeurs envoyées", () => {
   assert.deepEqual(clean.accessoires, ["ruban"]);
   assert.ok(!("repere" in clean));
 });
+
+test("fiche renommée à la validation : la retouche sous le nouveau nom reste la même fiche", () => {
+  const messages = [says(card(human, human)), validates(human), says(), writes("cheveux courts"), says({ ...card({ ...human, cheveux: "Courts" }), nom: "Kaori" })];
+  assert.deepEqual(view.sheetPlacements(messages).get(0), { kind: "trace", nom: "Kaori" });
+  assert.equal(placed(messages, 4).etat, "modification");
+  assert.ok(view.keptOldVersion([...messages, skips("Kaori")], 5));
+});
