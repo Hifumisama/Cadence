@@ -18,15 +18,25 @@ export type SequenceProposee = {
 const MIN_MOMENTS = 2;
 const MAX_MOMENTS = 40;
 
-/** The `sequence` field of a turn, checked; null when absent or malformed (the message then stays text only). */
+/** The `sequence` field of a turn, checked; null when absent or malformed (the message then stays text only). The model sometimes writes
+ * the strong mark in a moment's text (« … (temps fort). »): the mark is removed from the text, and its rank is kept when `tempsFort` is
+ * missing (the card shows the mark once, from the field). */
 export function normaliserSequence(v: unknown): SequenceProposee | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as { moments?: unknown; tempsFort?: unknown };
   if (!Array.isArray(o.moments)) return null;
-  const moments = o.moments.filter((m): m is string => typeof m === "string").map((m) => m.replace(/^\s*\d+\s*[.)]\s*/, "").trim()).filter(Boolean);
+  const lues = o.moments.filter((m): m is string => typeof m === "string").map((m) => m.replace(/^\s*\d+\s*[.)]\s*/, "").trim()).filter(Boolean);
+  const moments: string[] = [];
+  let rangMarque: number | null = null;
+  for (const lue of lues) {
+    const texte = sansMarqueTempsFort(lue).trim();
+    if (!texte) continue;
+    if (rangMarque === null && estTempsFort(lue)) rangMarque = moments.length + 1;
+    moments.push(texte);
+  }
   if (moments.length < MIN_MOMENTS || moments.length > MAX_MOMENTS) return null;
   const t = o.tempsFort;
-  const tempsFort = typeof t === "number" && Number.isInteger(t) && t >= 1 && t <= moments.length ? t : null;
+  const tempsFort = typeof t === "number" && Number.isInteger(t) && t >= 1 && t <= moments.length ? t : rangMarque;
   return { moments, tempsFort };
 }
 
@@ -54,8 +64,9 @@ export function messageValiderSequence(tempsFort: number | null): string {
 
 /** The mark the strong moment carries in the sheet's `moments` (then the brief, the treatment, the scenes: scenario-scene keeps it in ONE fast plan). */
 export const MARQUE_TEMPS_FORT = " (temps fort)";
-const MARQUE_RE = /\s*\(temps fort\)\s*$/i;
-export const sansMarqueTempsFort = (m: string): string => m.replace(MARQUE_RE, "");
+/** The mark anywhere in a moment's text (the model puts it before or after the full stop); removed, never kept in the text. */
+const MARQUE_RE = /\s*\(temps fort\)/i;
+export const sansMarqueTempsFort = (m: string): string => m.replace(new RegExp(MARQUE_RE.source, "gi"), "");
 export const estTempsFort = (m: string): boolean => MARQUE_RE.test(m);
 
 /** A short assent typed as such (normalised): nothing but words of agreement. */

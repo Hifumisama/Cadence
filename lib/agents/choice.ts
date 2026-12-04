@@ -60,11 +60,21 @@ export function selectionValide(choix: Choix, libelles: string[]): boolean {
   return !libelles.some(estDecider) || libelles.length === 1;
 }
 
-/** The text sent to the screenwriter for a card reply: the label, or the ticked labels, in option order. */
+/** The text sent to the screenwriter for a card reply: the label, or the ticked labels, in option order. Each label carries in
+ * parentheses what its option holds (description, colours, materials): the screenwriter reads them there. « Je te laisse décider »
+ * stays the bare label. */
 export function formulerReponse(choix: Choix, libelles: string[]): string {
   return choix.options
     .filter((o) => libelles.includes(o.libelle))
-    .map((o) => (o.couleurs?.length ? `${o.libelle} (couleurs : ${o.couleurs.map((c) => `${c.nom} ${c.hex}`).join(", ")}${o.matieres ? ` ; matières : ${o.matieres}` : ""})` : o.libelle))
+    .map((o) => {
+      if (estDecider(o.libelle)) return o.libelle;
+      const precisions = [
+        o.description,
+        o.couleurs?.length ? `couleurs : ${o.couleurs.map((c) => `${c.nom} ${c.hex}`).join(", ")}` : undefined,
+        o.matieres ? `matières : ${o.matieres}` : undefined,
+      ].filter((x): x is string => !!x);
+      return precisions.length ? `${o.libelle} (${precisions.join(" ; ")})` : o.libelle;
+    })
     .join(", ");
 }
 

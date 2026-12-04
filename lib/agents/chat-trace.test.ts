@@ -10,6 +10,15 @@ test("traceMessage : une ligne discrète à la place des messages envoyés par u
   assert.equal(traceMessage("autres", "Propose-m'en d'autres…"), "Autres propositions demandées");
 });
 
+test("traceMessage « choix » : les libellés gardés, sans la description qui suit chacun entre parenthèses", () => {
+  assert.equal(
+    traceMessage("choix", "Noble & Spirituel (Soie lourde et cuir fin, bleu nuit et argent)", ["Noble & Spirituel"]),
+    "Choisi : Noble & Spirituel",
+  );
+  assert.equal(traceMessage("choix", "A (x, y), B (z)", ["A", "B"]), "Choisi : A, B");
+  assert.equal(traceMessage("choix", "Je te laisse décider", ["Je te laisse décider"]), "Choisi : Je te laisse décider");
+});
+
 test("fin d'entretien demandée par l'utilisateur, et demandes au scénariste (projet 265)", () => {
   assert.ok(arretDemande("On peut s'arrêter là :)"));
   assert.ok(arretDemande("C'est bon pour moi, passons au clap"));
