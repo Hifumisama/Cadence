@@ -1,3 +1,4 @@
+import { isSynopsisValidation, type SentMessage } from "./card-messages";
 import type { Fiche } from "./sheet";
 
 /** The synopsis the screenwriter proposes IN the chat (test feedback 2026-11-23): the FIRST milestone of the interview, before the tone, the
@@ -19,29 +20,37 @@ export function normaliserSynopsis(v: unknown): string | null {
 /** The message the « Valider le synopsis » button sends. */
 export const MESSAGE_VALIDER_SYNOPSIS = "Je valide le synopsis tel quel.";
 
-const estValidation = (m: string): boolean => /^je valide le synopsis tel quel\.?$/i.test(m.trim());
-
 /** The user has validated a synopsis at some point of the interview (the order then moves on to the tone). */
-export const synopsisDejaValide = (messagesUtilisateur: readonly string[]): boolean => messagesUtilisateur.some(estValidation);
+export const synopsisDejaValide = (messagesUtilisateur: readonly string[]): boolean => messagesUtilisateur.some(isSynopsisValidation);
 
 /** The synopsis just validated: when the user's last message is the card's validation, the text of the last card. Null otherwise. */
-export function synopsisValide(messages: readonly { role: string; content: string; synopsis?: string | null }[]): string | null {
+export function synopsisValide(messages: readonly (Exclude<SentMessage, string> & { role: string; synopsis?: string | null })[]): string | null {
   const dernier = messages[messages.length - 1];
-  if (!dernier || dernier.role !== "user" || !estValidation(dernier.content)) return null;
+  if (!dernier || dernier.role !== "user" || !isSynopsisValidation(dernier)) return null;
   return [...messages].reverse().find((x) => x.role === "assistant" && x.synopsis)?.synopsis ?? null;
 }
 
-/** The card sets the synopsis. The notes can append the ending already given by the user. */
-export function applyValidatedSynopsis(sheet: Fiche, synopsis: string): Fiche {
+const comparable = (t: string): string => t.replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+
+/** The card sets the synopsis. The notes can append the ending already given by the user: their `arc` is kept when it starts with the
+ * synopsis. Otherwise a settled ending is added back from `ending` (the user's words); with none to recover, `fin` is no longer settled,
+ * so that it is asked again (the synopsis never tells it). */
+export function applyValidatedSynopsis(sheet: Fiche, synopsis: string, ending: string | null): Fiche {
   const notedArc = sheet.contenu.arc;
-  const arc = typeof notedArc === "string" && notedArc.startsWith(synopsis) ? notedArc : synopsis;
-  return { ...sheet, contenu: { ...sheet.contenu, arc }, statuts: { ...sheet.statuts, arc: "fourni" } };
+  const statuts: Fiche["statuts"] = { ...sheet.statuts, arc: "fourni" };
+  let arc = synopsis;
+  if (typeof notedArc === "string" && comparable(notedArc).startsWith(comparable(synopsis))) arc = notedArc;
+  else if (statuts.fin === "fourni" || statuts.fin === "delegue") {
+    if (ending) arc = `${synopsis} ${/[.!?…]$/.test(ending) ? ending : `${ending}.`}`;
+    else delete statuts.fin;
+  }
+  return { ...sheet, contenu: { ...sheet.contenu, arc }, statuts };
 }
 
 /** The card's state: `validee` when a validation answered THIS card, `remplacee` when a later card replaced it, else `proposee`. */
 export function etatSynopsis(index: number, messages: readonly { role: string; content: string; synopsis?: string | null }[]): "proposee" | "validee" | "remplacee" {
   const suivante = messages.findIndex((m, i) => i > index && m.role === "assistant" && m.synopsis);
   const fin = suivante === -1 ? messages.length : suivante;
-  if (messages.slice(index + 1, fin).some((m) => m.role === "user" && estValidation(m.content))) return "validee";
+  if (messages.slice(index + 1, fin).some((m) => m.role === "user" && isSynopsisValidation(m))) return "validee";
   return suivante === -1 ? "proposee" : "remplacee";
 }

@@ -13,6 +13,22 @@ const MAX_QUESTION = 240;
 
 const net = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").replace(/^\s*\d+\s*[.)]\s*/, "").trim().slice(0, max) : "");
 
+const REPLY_LINE = /^\d+\. [^\n]*? — /;
+
+/** What the user typed in a message: for the reply of a question card (`messageReponses`), the answers without the subject and the
+ * question recalled on each line; any other message as it is. */
+export function typedText(message: string): string {
+  const lines = message.split("\n");
+  if (!lines.every((l) => REPLY_LINE.test(l))) return message;
+  return lines
+    .map((l) => {
+      const body = l.replace(REPLY_LINE, "");
+      const end = /\?\s+/.exec(body);
+      return end ? body.slice(end.index + end[0].length) : body;
+    })
+    .join("\n");
+}
+
 /** The `questions` field of a turn, checked; null when absent or malformed (the message then stays text only). Duplicated or empty quick
  * answers are dropped; an « Autre » quick answer is dropped too (the free field is always there). */
 export function normaliserQuestions(v: unknown): QuestionsCarte | null {

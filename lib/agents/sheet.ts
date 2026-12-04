@@ -1,5 +1,6 @@
 import { CLES_ABANDONNEES, briefVide, sansClesAbandonnees } from "./brief";
 import { isCardMessage } from "./card-messages";
+import { typedText } from "./chat-questions";
 import type { BriefContenu } from "./types";
 
 /** The interview's notes sheet: the brief being filled in, held BY THE CODE. At each user message,
@@ -281,20 +282,45 @@ const GLOBALE = / (carte blanche|le reste|ce qui reste|ce qu il reste|pour tout|
 /** A request to end the interview is one too (test feedback 2026-11-23): the user will answer nothing more, the notes fill in the rest. */
 export const delegationGlobale = (citation: string): boolean => GLOBALE.test(` ${normaliser(citation)} `) || arretDemande(citation);
 
-/** Wordings that hand a choice over even inside a question (« je te laisse choisir la musique, d'accord ? »). */
-const EXPLICIT_DELEGATION = / (je te laisse|je vous laisse|a toi de|comme tu veux|comme tu voudras|je te fais confiance) /;
+/** Wordings that hand a choice over (normalised clause); an imperative only counts at the head of its clause. */
+const CESSION = / (je te laisse|je vous laisse|a toi de|a vous de|comme tu veux|comme tu voudras|comme tu le sens|je te fais confiance|carte blanche) |^ (alors |donc |bon |oui |ok |vas y )?(choisis|decide|imagine|invente|fais comme|surprends moi|occupe toi) /;
+const NEGATED = / (ne|n|pas|jamais) .*(laisse|choisi|decid|imagin|invent|reste)|(laisse|choisi|decid|imagin|invent)[a-z]* (pas|jamais) /;
+/** A closing request for a nod does not turn a handing over into a question (« je te laisse le reste, d'accord ? »). */
+const CONFIRMATION = /[\s,;.!]*(?:d['’]accord|ok|okay|ça te va|ca te va|ça marche|ca marche|hein|tu veux bien|c['’]est bon)\s*\?\s*$/i;
+/** A request for ideas typed without a question mark (« T'aurais des idées de rythme », « hésite pas à me les proposer »). */
+const IDEA_REQUEST = /^ (est ce que )?(t |tu )?(as|aurais) (tu )?(des|une|quelques) idees? | hesite pas a /;
 
-/** A question is not a delegation (« Tu as des idées ? » had delegated the places): a quote taken from a message that asks the screenwriter
- * for something delegates nothing, unless the quote itself hands the choice over (explicitly, globally, or by ending the interview). */
+/** Whether a `delegue` quote, read in the whole sentence the user typed, hands nothing over: a question or a request is not a delegation
+ * (« Tu as des idées ? » had delegated the places), nor is the formula taken inside a question or a negation. An affirmative or imperative
+ * handing over counts, and so does a stop; any other statement is left to the notes (the user picking a proposal: « conte de fées, très bien »). */
 function delegatesNothing(quote: string, authored: readonly string[]): boolean {
-  if (delegationGlobale(quote) || EXPLICIT_DELEGATION.test(` ${normaliser(quote)} `)) return false;
-  const source = [...authored].reverse().find((m) => normaliser(m).includes(normaliser(quote)));
-  return source !== undefined && demandeAuScenariste(source);
+  if (arretDemande(quote)) return false;
+  const q = normaliser(quote);
+  const source = [...authored].reverse().find((m) => normaliser(m).includes(q));
+  if (source === undefined) return false;
+  const typed = typedText(source).replace(CONFIRMATION, "");
+  const sentences = (typed.match(/[^.!?…\n]+[.!?…]*/g) ?? []).filter((s) => {
+    const n = normaliser(s);
+    return n !== "" && (n.includes(q) || q.includes(n));
+  });
+  // Not found in what the user typed: the quote comes from the heading of a card's question.
+  if (!sentences.length) return !normaliser(typed).includes(q);
+  const clauses = (s: string): string[] => s.split(/[,;:—]| mais /i).map((c) => ` ${normaliser(c)} `);
+  const hands = (s: string): boolean => !s.includes("?") && clauses(s).some((c) => CESSION.test(c) && !NEGATED.test(c));
+  if (sentences.some(hands)) return false;
+  return sentences.some((s) => demandeAuScenariste(s) || IDEA_REQUEST.test(` ${normaliser(s)} `) || clauses(s).some((c) => NEGATED.test(c)));
 }
 
-/** Words under which a `dit` quote cannot make the moments the user's, if they were not already: the moments become theirs when they
- * validate the sequence (card), delegate it, or write them. A short answer about one beat (« Rapide et fluide ») is none of these. */
-const MIN_NARRATED_MOMENTS_WORDS = 6;
+/** The moments are the user's own only if EVERY one of them is in what they typed. */
+function momentsAuthored(moments: readonly string[], authored: readonly string[]): boolean {
+  const typed = authored.map((m) => ` ${normaliser(typedText(m))} `);
+  return moments.length > 0 && moments.every((x) => typed.some((m) => m.includes(` ${momentKey(x)} `)));
+}
+
+/** A moment as compared: its words, without the strong moment's mark. */
+const momentKey = (m: string): string => normaliser(m).replace(/ temps fort$/, "");
+const sameMoments = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
+  JSON.stringify(momentsDeFiche(a).map(momentKey)) === JSON.stringify(momentsDeFiche(b).map(momentKey));
 
 const mentionne = (texte: string, themes: string[]): boolean => themes.some((m) => m.length > 0 && ` ${texte}`.includes(` ${m}`));
 
@@ -354,7 +380,7 @@ export function appliquerNotes(
     if (typeof section !== "string" || !SECTIONS_CITABLES.includes(section)) continue;
     if ((origine !== "dit" && origine !== "delegue") || !citationVerifiee(citation, corpus)) continue;
     if (origine === "delegue" && (SECTIONS_INFORMATIVES.includes(section) || delegatesNothing(citation as string, authored))) continue;
-    if (origine === "dit" && section === "moments" && normaliser(citation as string).split(" ").length < MIN_NARRATED_MOMENTS_WORDS) continue;
+    if (origine === "dit" && section === "moments" && !momentsAuthored(momentsDeFiche(contenu), authored)) continue;
     preuves.push({ cible: section, statut: origine === "dit" ? "fourni" : "delegue", citation: normaliser(citation as string) });
   }
   for (const s of Array.isArray(o.details) ? o.details : []) {
@@ -399,9 +425,9 @@ export function appliquerNotes(
   );
   for (const cle of touchees) {
     const prouve = verifiees.get(cle);
-    // New moments added without proof (a sequence proposed by the agent, not yet approved) are not the user's: the section goes back to
-    // "déduit" until they validate it. A reworded list of the same length keeps its status, unless the direction just changed.
-    const momentsAjoutes = cle === "moments" && (directionChangee || momentsDeFiche(contenu).length > momentsDeFiche(fiche.contenu).length);
+    // Moments added, removed or replaced without proof (a sequence proposed by the agent, not yet approved) are not the user's: the section
+    // goes back to "déduit" until they validate it. The same list written again keeps its status, unless the direction just changed.
+    const momentsAjoutes = cle === "moments" && (directionChangee || !sameMoments(fiche.contenu, contenu));
     if (prouve) statuts[cle] = prouve;
     else statuts[cle] = !momentsAjoutes && (statuts[cle] === "fourni" || statuts[cle] === "delegue") ? statuts[cle]! : "deduit"; // enriching a said section does not make it assumed
   }
@@ -428,6 +454,30 @@ export function appliquerNotes(
   return { contenu: avecDetails ? estampillerDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) };
 }
 
+/** The turn of a validation (card or assent) says nothing else: a section the user had settled that the patch contradicts takes back its
+ * value, status and details. `validated`: the section the validation is about. Additions stay. Pure. */
+export function keepSettledSections(before: Fiche, after: Fiche, validated: string): Fiche {
+  const contenu = { ...after.contenu };
+  const statuts = { ...after.statuts };
+  const details = { ...(after.details ?? {}) };
+  for (const key of Object.keys(before.contenu)) {
+    if (key === validated || !tranche(before, key)) continue;
+    const unchanged = JSON.stringify(before.contenu[key]) === JSON.stringify(after.contenu[key]);
+    if (unchanged ? tranche(after, key) : !contredit(before.contenu[key], after.contenu[key])) continue;
+    contenu[key] = before.contenu[key];
+    statuts[key] = before.statuts[key]!;
+    for (const [detail, status] of Object.entries(before.details ?? {})) if (sectionDuDetail(detail) === key) details[detail] = status;
+  }
+  return { contenu, statuts, ...(Object.keys(details).length ? { details } : {}) };
+}
+
+/** The ending in the user's own words, as the notes quote it (`fin`, `dit`, quote verified); null otherwise. Pure. */
+export function quotedEnding(sortie: unknown, messagesUtilisateur: readonly string[]): string | null {
+  const { origine, citation } = objet(objet(sortie).fin);
+  const corpus = messagesUtilisateur.filter((m) => !isCardMessage(m)).map(normaliser);
+  return origine === "dit" && citationVerifiee(citation, corpus) ? (citation as string).trim() : null;
+}
+
 /** What the notes model tried to write in a locked section (the frame): the section and the refused value, in the order of the patch.
  * A value identical to the current one is not a request. Pure. */
 export function demandesSurLeCadre(fiche: Fiche, sortie: unknown, verrous: readonly string[]): { cle: string; valeur: unknown }[] {
@@ -451,21 +501,33 @@ export const DEPENDANCES_CHANGEMENT: Record<string, string[]> = {
 
 const enTexte = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v ?? ""));
 
-/** The item of `apres` that continues the item `x` of a list: the same `nom`, else the same `piece` (the pieces of an outfit), else,
- * for an item with neither, one it does not contradict (an identical copy). Undefined: the item was removed. */
-function suiteDansListe(x: unknown, apres: unknown[]): unknown {
+/** Whether `y` may continue the item `x` of a list: the same `nom`, else the same `piece` (the pieces of an outfit), and nothing of
+ * `x` contradicted; an item with neither is continued by one that does not contradict it (an identical copy). */
+function continues(x: unknown, y: unknown): boolean {
   for (const cle of ["nom", "piece"] as const) {
     const valeur = normaliser(chaine(objet(x)[cle]));
-    if (valeur === "") continue;
-    const trouve = apres.find((y) => normaliser(chaine(objet(y)[cle])) === valeur);
-    if (trouve !== undefined) return trouve;
-    return undefined;
+    if (valeur !== "") return normaliser(chaine(objet(y)[cle])) === valeur && !contredit(x, y);
   }
-  return apres.find((y) => !contredit(x, y));
+  return !contredit(x, y);
+}
+
+/** Whether every item of `avant` finds its own continuation in `apres`, one for one (two gloves stay two gloves). Augmenting paths. */
+function allContinued(avant: unknown[], apres: unknown[]): boolean {
+  const owner = new Map<number, number>();
+  const place = (i: number, seen: Set<number>): boolean =>
+    apres.some((y, j) => {
+      if (seen.has(j) || !continues(avant[i], y)) return false;
+      seen.add(j);
+      const other = owner.get(j);
+      if (other !== undefined && !place(other, seen)) return false;
+      owner.set(j, i);
+      return true;
+    });
+  return avant.every((_, i) => place(i, new Set()));
 }
 
 /** The new value CONTRADICTS the old one (test feedback 2026-11-23: the card came up for every precision): a text that no longer contains the
- * old one, a list item removed (matched by `nom`, else by `piece`, else by equality), or one of its fields replaced. A text that grows, a new
+ * old one, a list item removed (matched one for one by `nom`, else by `piece`, else by equality), or one of its fields replaced. A text that grows, a new
  * item, a field filled in: a precision. Pure. */
 export function contredit(avant: unknown, apres: unknown): boolean {
   if (valeurVide(avant)) return false;
@@ -477,10 +539,7 @@ export function contredit(avant: unknown, apres: unknown): boolean {
   }
   if (Array.isArray(avant)) {
     if (!Array.isArray(apres)) return true;
-    return avant.some((x) => {
-      const suite = suiteDansListe(x, apres);
-      return suite === undefined || contredit(x, suite);
-    });
+    return !allContinued(avant, apres);
   }
   if (typeof avant === "object") {
     if (!apres || typeof apres !== "object" || Array.isArray(apres)) return true;
@@ -489,10 +548,10 @@ export function contredit(avant: unknown, apres: unknown): boolean {
   return enTexte(avant) !== enTexte(apres);
 }
 
-/** The sections a `dit` source of the patch proves with a quote of the LAST user message. Pure. */
+/** The sections a `dit` source of the patch proves with a quote of the LAST user message (never a card's validation or decision). Pure. */
 export function sectionsCitees(sortie: unknown, messagesUtilisateur: string[]): Set<string> {
   const citees = new Set<string>();
-  const dernier = messagesUtilisateur.length ? [normaliser(messagesUtilisateur[messagesUtilisateur.length - 1]!)] : [];
+  const dernier = messagesUtilisateur.slice(-1).filter((m) => !isCardMessage(m)).map(normaliser);
   if (!dernier.length) return citees;
   for (const s of Array.isArray(objet(sortie).sources) ? (objet(sortie).sources as unknown[]) : []) {
     const { section, origine, citation } = objet(s);
@@ -592,7 +651,8 @@ export function manquesFiche(fiche: Fiche): string[] {
 /** The sheet is complete (decided in code): enough messages (two, three after a big first block), all the essentials settled (the moments:
  * enough for the duration and validated, except past `PLAFOND_MESSAGES_MOMENTS`), and the
  * details settled (said precisely or delegated); beyond `PLAFOND_MESSAGES_DETAILS` messages (card clicks aside), the details no longer
- * hold. Never complete while the user's last message asks for something (`demandeAuScenariste`), unless they asked to stop.
+ * hold. A request in the last message does not count here: it only holds back the automatic closing until the screenwriter has answered
+ * (worker/agents/postProcessing.ts).
  * `messagesUtilisateur`: the messages (the first tells whether it is a big block), or just their count (ordinary minimum). */
 export function ficheComplete(fiche: Fiche, messagesUtilisateur: number | readonly string[]): boolean {
   const nb = typeof messagesUtilisateur === "number" ? messagesUtilisateur : messagesUtilisateur.length;
@@ -601,12 +661,9 @@ export function ficheComplete(fiche: Fiche, messagesUtilisateur: number | readon
   // interview closes whatever is missing (the stop message delegates the rest: the notes fill it in and the summary lists it as assumed),
   // and it stays closed if they carry on.
   if (typeof messagesUtilisateur !== "number" && messagesUtilisateur.some(arretDemande)) return true;
-  const messages = typeof messagesUtilisateur === "number" ? null : messagesUtilisateur;
-  const last = messages?.[messages.length - 1];
-  if (last !== undefined && !isCardMessage(last) && demandeAuScenariste(last)) return false;
   const bloquants = essentielsManquants(fiche).filter((r) => r.cle !== "moments" || nb < PLAFOND_MESSAGES_MOMENTS);
   if (nb < min || bloquants.length > 0) return false;
-  const authoredCount = messages ? messages.filter((m) => !isCardMessage(m)).length : nb;
+  const authoredCount = typeof messagesUtilisateur === "number" ? nb : messagesUtilisateur.filter((m) => !isCardMessage(m)).length;
   return authoredCount >= PLAFOND_MESSAGES_DETAILS || detailsAPreciser(fiche).length === 0;
 }
 
@@ -629,14 +686,14 @@ export function arretDemande(message: string): boolean {
 /** The user's message asks the screenwriter for something (a question, « propose-m'en d'autres », « propose-moi la suite »): the screenwriter
  * answers it, even when the sheet has just become complete (project 265: a palette request got « Le briefing est prêt » instead). Pure. */
 export function demandeAuScenariste(message: string): boolean {
-  const brut = message.trim();
+  const brut = typedText(message).trim(); // a question card's reply: what the user typed, not the questions recalled
   return brut.includes("?") || /^(propose|donne|peux[- ]tu|tu peux|montre|refais)/i.test(brut) || /propose-m/i.test(brut);
 }
 
 /** What the agent assumed (`deduit`) without the user's word: it cites them to the user so they keep or throw them away. A section or a
  * detail the user DELEGATED (`delegue`) is not listed: they chose to leave it to the agent. First the sections, then the details (outfit,
- * set, effect, continuity: their key, see `libelleDetail`) not said by the user, inside a section that is itself said (an assumed section
- * already covers its details). Internal keys (`source`, `episodes`) and the inventions / open questions are never listed. */
+ * set, effect, continuity: their key, see `libelleDetail`) neither said nor delegated, unless their section is already listed (it covers
+ * them): a delegated section does not delegate a detail the agent assumed. Internal keys (`source`, `episodes`) and the inventions / open questions are never listed. */
 const CLES_NON_SUPPOSEES = ["inventions", "questionsOuvertes", "source", "episodes"];
 
 export function suppositions(fiche: Fiche): string[] {
@@ -649,7 +706,6 @@ export function suppositions(fiche: Fiche): string[] {
         d.present &&
         fiche.details?.[d.cle] !== "fourni" &&
         fiche.details?.[d.cle] !== "delegue" &&
-        fiche.statuts[sectionDuDetail(d.cle)] !== "delegue" && // a delegated section delegates its details too
         !sections.includes(sectionDuDetail(d.cle)),
     )
     .map((d) => d.cle);

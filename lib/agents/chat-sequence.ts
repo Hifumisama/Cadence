@@ -1,3 +1,4 @@
+import { SEQUENCE_VALIDATION, isSequenceValidation, type SentMessage } from "./card-messages";
 import { questionsPourLlm, type QuestionsCarte } from "./chat-questions";
 import { SECONDES_PAR_MOMENT, momentsRequis } from "./sheet";
 
@@ -57,16 +58,30 @@ const MARQUE_RE = /\s*\(temps fort\)\s*$/i;
 export const sansMarqueTempsFort = (m: string): string => m.replace(MARQUE_RE, "");
 export const estTempsFort = (m: string): boolean => MARQUE_RE.test(m);
 
-/** The validated sequence, decided by the CODE (2026-11-18): when the user's last message is the card's validation, the moments are exactly those
- * of the last card, the strong moment marked. Null otherwise (the notes model handles the free answers). */
-export function sequenceValidee(messages: readonly { role: string; content: string; sequence?: SequenceProposee | null }[]): string[] | null {
+/** A short assent typed as such (normalised): nothing but words of agreement. */
+const ASSENT = /^(oui|ok|okay|d accord|ca me va|ca marche|ca me convient|c est bon|c est parfait|parfait|nickel|super|top|genial|tres bien|je valide|valide)( (oui|ok|ca me va|ca marche|c est bon|c est parfait|parfait|super|tres bien|je valide|merci|pour moi|pour la suite))*$/;
+
+type HistoryMessage = Exclude<SentMessage, string> & { role: string; sequence?: SequenceProposee | null; synopsis?: unknown; questions?: unknown; choix?: unknown; changement?: unknown };
+
+/** A typed « ça me va » answering a message whose only submission is a sequence card is worth the click. */
+function assentsToSequence(messages: readonly HistoryMessage[]): boolean {
+  const last = messages.at(-1)!;
+  const card = messages.at(-2);
+  if (!card || card.role !== "assistant" || !card.sequence?.moments.length || card.synopsis || card.questions || card.choix || card.changement) return false;
+  const words = last.content.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9?]+/g, " ").trim();
+  return ASSENT.test(words);
+}
+
+/** The validated sequence, decided by the CODE (2026-11-18): when the user's last message is the card's validation (or a short assent right
+ * under the card), the moments are exactly those of the last card, the strong moment marked. Null otherwise (the notes model handles the free
+ * answers). */
+export function sequenceValidee(messages: readonly HistoryMessage[]): string[] | null {
   const dernier = messages[messages.length - 1];
-  if (!dernier || dernier.role !== "user") return null;
-  const m = /^je valide la s[ée]quence telle quelle(?:\s*\(temps fort\s*:\s*moment\s*(\d+)\))?\.?$/i.exec(dernier.content.trim());
-  if (!m) return null;
+  if (!dernier || dernier.role !== "user" || !(isSequenceValidation(dernier) || assentsToSequence(messages))) return null;
   const carte = [...messages].reverse().find((x) => x.role === "assistant" && x.sequence?.moments.length)?.sequence;
   if (!carte) return null;
-  const rang = m[1] ? Number(m[1]) : carte.tempsFort;
+  const m = SEQUENCE_VALIDATION.exec(dernier.content.trim());
+  const rang = m?.[1] ? Number(m[1]) : carte.tempsFort;
   return carte.moments.map((x, i) => (rang === i + 1 ? `${sansMarqueTempsFort(x)}${MARQUE_TEMPS_FORT}` : sansMarqueTempsFort(x)));
 }
 

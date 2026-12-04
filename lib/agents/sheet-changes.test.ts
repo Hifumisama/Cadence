@@ -48,7 +48,8 @@ test("appliquerNotes : après un changement de ton, la séquence réécrite par 
   const f = appliquerNotes(avant, sortie, messages);
   assert.equal(f.statuts.genreTon, "fourni");
   assert.equal(f.statuts.moments, "deduit");
-  // the same rewording without a change of tone keeps the validation
-  const g = appliquerNotes(avant, { modifications: { moments: ["Elle danse en riant", "Elle se fane"] }, sources: [], fin: { origine: "aucune", citation: "" } }, messages);
-  assert.equal(g.statuts.moments, "fourni");
+  // the same list written again keeps the validation; a replaced moment, even at equal length, does not
+  const write = (moments: string[]) => appliquerNotes(avant, { modifications: { moments }, sources: [], fin: { origine: "aucune", citation: "" } }, messages);
+  assert.equal(write(["Elle danse.", "Elle se fane !"]).statuts.moments, "fourni");
+  assert.equal(write(["Elle danse en riant", "Elle se fane"]).statuts.moments, "deduit");
 });

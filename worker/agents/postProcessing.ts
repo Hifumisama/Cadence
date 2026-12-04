@@ -7,11 +7,12 @@ import { ecrireBrouillon } from "../../lib/agents/brief-db";
 import { entreeTour, messageBriefPret } from "../../lib/agents/brief-input";
 import { contenuPourLlm, normaliserSequence, sequenceValidee } from "../../lib/agents/chat-sequence";
 import { applyValidatedSynopsis, normaliserSynopsis, synopsisValide } from "../../lib/agents/chat-synopsis";
-import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, manquesEssentiels, manquesFiche, type Fiche } from "../../lib/agents/sheet";
+import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, keepSettledSections, manquesEssentiels, manquesFiche, quotedEnding, type Fiche } from "../../lib/agents/sheet";
 import { ficheCourante, enregistrerFiche } from "../../lib/agents/sheet-db";
 import { informationsFormat, verrousDeConception } from "../../lib/projects/design";
 import { arretDemande, demandeAuScenariste } from "../../lib/agents/sheet";
-import { carteChangement, isChangeDecision, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
+import { isChangeDecision } from "../../lib/agents/card-messages";
+import { carteChangement, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
 import { normaliserQuestions } from "../../lib/agents/chat-questions";
 import { lireConception } from "../../lib/projects/design-db";
 import { creerRun } from "../../lib/agents/runs";
@@ -100,20 +101,36 @@ export function processInterviewNotes(avant: Fiche, sortie: unknown, history: re
   const utilisateur = messages.filter((m) => m.role === "user").map((m) => m.content);
   const last = history.at(-1);
   // The card handler already applied the decision. There are no new facts for the notes to write.
-  if (last?.role === "user" && (last.decision || isChangeDecision(last.content))) {
+  if (last?.role === "user" && isChangeDecision(last)) {
     return { messages, utilisateur, fiche: avant, changements: [], cadre: [] };
   }
   // The whole conversation (the agent's questions included) bounds the delegations: « je te laisse décider » only counts for the question asked.
   // The frame of a designed project (duration, language, style, music « aucune ») has one source, the form: the notes never write it.
   const notee = appliquerNotes(avant, sortie, utilisateur, messages, verrous);
-  // The card's « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
+  // A validation (a card's button, or a short assent under the sequence) says nothing else: no change card, and nothing settled is rewritten.
+  // « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
   const validee = sequenceValidee(history);
-  const avecSequence = validee ? { ...notee, contenu: { ...notee.contenu, moments: validee }, statuts: { ...notee.statuts, moments: "fourni" as const } } : notee;
+  if (validee) {
+    const kept = keepSettledSections(avant, notee, "moments");
+    const fiche: Fiche = { ...kept, contenu: { ...kept.contenu, moments: validee }, statuts: { ...kept.statuts, moments: "fourni" } };
+    return { messages, utilisateur, fiche, changements: [], cadre: [] };
+  }
   const synopsis = synopsisValide(history);
-  const fiche = synopsis === null ? avecSequence : applyValidatedSynopsis(avecSequence, synopsis);
-  const changements = changementsDeFiche(avant, fiche, sortie, utilisateur).filter(({ cle }) => synopsis === null || cle !== "arc");
+  if (synopsis !== null) {
+    const fiche = applyValidatedSynopsis(keepSettledSections(avant, notee, "arc"), synopsis, quotedEnding(sortie, utilisateur));
+    return { messages, utilisateur, fiche, changements: [], cadre: [] };
+  }
+  const changements = changementsDeFiche(avant, notee, sortie, utilisateur);
   const cadre = pointsCadre(avant, sortie, verrous, utilisateur);
-  return { messages, utilisateur, fiche, changements, cadre };
+  return { messages, utilisateur, fiche: notee, changements, cadre };
+}
+
+/** Whether the CODE closes the interview right after the notes, without a screenwriter's turn: the sheet has just become complete, and
+ * nothing waits for an answer (a change card, a question or a request: the screenwriter answers first, then `postTour` publishes the
+ * « prêt » state). A stop asked by the user (button or sentence) closes right away. */
+export function closesInterview(avant: Fiche, complete: boolean, utilisateur: readonly string[], hasCard: boolean): boolean {
+  const dernier = utilisateur[utilisateur.length - 1] ?? "";
+  return complete && (arretDemande(dernier) || (!hasCard && !demandeAuScenariste(dernier))) && !ficheComplete(avant, utilisateur.slice(0, -1));
 }
 
 /** Interview notes (skill `notes-entretien`): a short call posted BEFORE each agent turn. It returns a PATCH of the notes sheet with the quotes that prove it; the code checks the quotes, applies the patch, decides by itself what is missing
@@ -131,12 +148,7 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   // message lets the user keep the old version, take the new one or mix them (lib/agents/chat-change.ts), before anything is announced.
   const carte = carteChangement(avant, changements, cadre);
   const pourLaNote = [...cadre.map((c) => ({ cle: c.cle, libelle: c.cle, avant: String(avant.contenu[c.cle] ?? ""), apres: String(c.valeur) })), ...changements];
-  // A question or a request (« Propose-m'en d'autres ») is answered by the screenwriter first; the « prêt » state follows anyway (postTour).
-  const dernier = utilisateur[utilisateur.length - 1] ?? "";
-  const demande = demandeAuScenariste(dernier);
-  // A stop asked by the user (button or sentence) closes right away: no change card, no last question (test feedback 2026-11-23).
-  const arret = arretDemande(dernier);
-  if (complete && (arret || (!carte && !demande)) && !ficheComplete(avant, utilisateur.slice(0, -1))) {
+  if (closesInterview(avant, complete, utilisateur, carte !== null)) {
     // The sheet has just become complete: it is the CODE that announces it (summary, assumptions, « étape suivante » button), without an agent
     // turn. If the user carries on, the agent resumes to refine (« complète » note of entreeTour).
     const messagesStockes = [...((conv.messages as unknown[]) ?? []), { role: "assistant", content: messageBriefPret(fiche), at: new Date().toISOString() }];
@@ -156,11 +168,14 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function visibleInterviewReply(response: string, hasCard: boolean): string {
+  // A field name between backticks: the screenwriter has no reason to write one to the user.
+  const fieldName = /`(?:sequence|synopsis|questions|choix|r[ée]ponse|reflexion|resteADefinir)`/i;
   // Numbered planning and simultaneous references to a card field and the reply field (trace 485).
   const cardField = /\bdans le champ\s+[«`"]\s*(?:sequence|synopsis|questions|choix)\s*[»`"]/i;
   const replyField = /[«`"]\s*r[ée]ponse\s*[»`"]/i;
   const planning = /^\s*\d+[.)]\s+(?:Je vais (?:générer|rédiger)|Ma réponse doit)\b/im;
-  if (!cardField.test(response) || !replyField.test(response) || !planning.test(response)) return response;
+  const leaked = fieldName.test(response) || (cardField.test(response) && replyField.test(response) && planning.test(response));
+  if (!leaked) return response;
   return hasCard ? "Voici la carte pour poursuivre." : "Je n’ai pas pu formuler ma réponse. Tu peux me demander de reprendre.";
 }
 
@@ -196,7 +211,8 @@ async function postTour(tx: Tx, run: RunAgent, sortie: { reponse: string; resteA
     .map((c) => (typeof c === "string" ? c : ""));
   // « Prêt » is decided IN CODE, from the notes sheet (postNotes): the essentials and the details settled, after enough exchanges.
   const fiche = await ficheCourante(tx, conv);
-  const pret = ficheComplete(fiche, utilisateur);
+  // Once the screenwriter has answered, the sheet alone decides; the draft brief is written in the same transaction as the button.
+  const pret = await enregistrerFiche(tx, conv, fiche, utilisateur);
   // The displayed list: what the code notes as not said, then the nuances the agent has noted.
   const reste = [...manquesFiche(fiche).map(majuscule), ...resteADefinirDe(sortie)].filter((x, i, l) => l.indexOf(x) === i);
   await tx
