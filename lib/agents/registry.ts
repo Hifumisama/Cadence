@@ -1,6 +1,9 @@
 import { construireCode, slugifyCode } from "../assets/assetCode";
 import { ressemblant } from "./inventory";
 import type { BriefContenu } from "./types";
+import { normaliserNuancier, normaliserPieces, nuancierEnTexte, piecesEnTexte, sansHex } from "./palette";
+import { readVisual } from "./sheet-values";
+import { characterText, placeText } from "./sheet-text";
 
 /** Step 2 of the pipeline: the asset REGISTRY from the brief. Pure (no reads): from the brief's
  * characters and places to the "candidates" to create or complete, one per asset. Voices
@@ -52,6 +55,8 @@ const LIBELLE_TYPE: Record<TypeMaster, string> = { personnage: "Personnage", dec
  * nor their voice (an image asset described by a voice gives a random image). A brief written before these fields
  * falls back to "rôle : trait". */
 export function descriptionPersonnage(p: BriefContenu["personnages"][number]): string {
+  const sheet = readVisual("personnage", p);
+  if (sheet && sheet.nature !== "lieu") return characterText(sheet);
   const age = (p.age ?? "").trim();
   const apparence = (p.apparence ?? "").trim();
   const trait = (p.reconnaissable ?? "").trim();
@@ -63,8 +68,6 @@ export function descriptionPersonnage(p: BriefContenu["personnages"][number]): s
   const role = (p.role ?? "").trim();
   return [age, [role, trait].filter(Boolean).join(" : "), tenue].filter(Boolean).join(". ");
 }
-
-import { normaliserNuancier, normaliserPieces, nuancierEnTexte, piecesEnTexte, sansHex } from "./palette";
 
 /** A brief text field, without trailing punctuation nor hex values (the swatches' values never go into a prompt). */
 const net = (s: string | undefined): string => sansHex(s ?? "").replace(/[.\s]+$/, "");
@@ -82,10 +85,20 @@ function descriptionTenue(t: BriefContenu["personnages"][number]["tenue"]): stri
 
 /** A place's canonical description: its description, then its look (light, materials, palette, ambiance) when the interview noted it. */
 function descriptionLieu(l: BriefContenu["lieux"][number]): string {
+  const sheet = readVisual("lieu", l);
+  if (sheet?.nature === "lieu") return placeText(sheet);
   const a = l.aspect;
   const aspect = a ? [net(a.lumiere), net(a.matieres), net(a.palette) || nuancierEnTexte(normaliserNuancier(a.nuancier)), net(a.ambiance)].filter(Boolean).join(", ") : "";
   if (!aspect) return l.description ?? "";
   return [net(l.description), aspect].filter(Boolean).join(". ");
+}
+
+/** An entry as an image skill reads it: its validated sheet without what must never reach a prompt (powers, placeholder, hex values). */
+function forPrompts<T extends { visuel?: { palette?: unknown } }>(entry: T): T {
+  if (!entry.visuel) return entry;
+  const { pouvoirs: _powers, repere: _shape, palette, ...visual } = entry.visuel as Record<string, unknown>;
+  const colors = Array.isArray(palette) ? palette.map(({ hex: _hex, ...c }: Record<string, unknown>) => c) : [];
+  return { ...entry, visuel: { ...visual, palette: colors } };
 }
 
 /** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `prompt-asset`:
@@ -103,11 +116,11 @@ export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux"
   const memeCode = (type: string, nom: string | undefined) => !!slugifyCode(nom ?? "") && construireCode(type, nom ?? "") === asset.code;
   if (asset.type === "personnage") {
     const p = (brief.personnages ?? []).find((x) => memeCode("personnage", x.nom));
-    return p ? { section: "personnages", entree: p } : null;
+    return p ? { section: "personnages", entree: forPrompts(p) } : null;
   }
   if (asset.type === "decor") {
     const l = (brief.lieux ?? []).find((x) => memeCode("decor", x.nom));
-    return l ? { section: "lieux", entree: l } : null;
+    return l ? { section: "lieux", entree: forPrompts(l) } : null;
   }
   if (asset.type === "prop" || asset.type === "vfx") {
     const elements = (brief.elements ?? []).filter((e) => e.nature === asset.type && slugifyCode(e.nom ?? ""));

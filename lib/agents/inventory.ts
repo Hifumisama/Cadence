@@ -60,11 +60,25 @@ function codesCites(texte: string, codes: Iterable<string>, sauf: string): strin
   });
 }
 
+/** What the inventory may derive an asset from, read in the brief of the run input: the effects and props (`elements`), and the powers
+ * of the characters' validated mini sheets (`personnages[].visuel.pouvoirs`), each a VFX named as written. A brief element of the same
+ * name wins. Pure. */
+export function inventoryElements(brief: unknown): { nom: string; nature: string }[] {
+  const b = (brief ?? {}) as { elements?: unknown; personnages?: unknown };
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const powers = list(b.personnages)
+    .flatMap((p) => list((p as { visuel?: { pouvoirs?: unknown } } | null)?.visuel?.pouvoirs))
+    .filter((x): x is string => typeof x === "string" && x.trim() !== "")
+    .map((nom) => ({ nom: nom.trim(), nature: "vfx" }));
+  const elements = list(b.elements).filter((e): e is { nom: string; nature: string } => typeof (e as { nom?: unknown } | null)?.nom === "string");
+  return [...powers, ...elements];
+}
+
 /** The `inventaire-assets` output → "create an asset" changes (without a prompt: it is written afterwards,
  * one asset at a time). Drops what already exists and the output's duplicates; flags what resembles an existing
  * asset without refusing it. The parent is an existing asset (`deriveDeCode`) or one created here (`deriveDeCle`); the
  * registry has only one level, the application always attaches to the master. Pure, tested.
- * `elements`: the brief's effects and props (`brief.elements`, interview of 2026-11-08). A VFX is accepted only if it is derived from one. */
+ * `elements`: what a VFX may be derived from (`inventoryElements`: the brief's effects and props, and the characters' powers). */
 export function depuisInventaire(
   sortie: SortieInventaire,
   registre: AssetRegistre[],

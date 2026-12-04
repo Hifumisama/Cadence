@@ -11,7 +11,8 @@ import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, ke
 import { ficheCourante, enregistrerFiche } from "../../lib/agents/sheet-db";
 import { informationsFormat, verrousDeConception } from "../../lib/projects/design";
 import { arretDemande, demandeAuScenariste } from "../../lib/agents/sheet";
-import { isChangeDecision, type SentMessage } from "../../lib/agents/card-messages";
+import { isChangeDecision, type SentMessage, isSheetAction } from "../../lib/agents/card-messages";
+import { renameToValidated } from "../../lib/agents/sheet-write";
 import { carteChangement, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
 import { normaliserQuestions } from "../../lib/agents/chat-questions";
 import { lireConception } from "../../lib/projects/design-db";
@@ -48,7 +49,7 @@ import type { Tx } from "../../lib/clips/clip-order";
 import { planUuidDeCle } from "../../lib/agents/sheets";
 import { depuisRelecture, type EntreeRelecture, type SortieRelecture } from "../../lib/agents/review";
 import { scenes } from "../../db/schema";
-import { depuisInventaire, type OptionsRunInventaire, type SortieInventaire } from "../../lib/agents/inventory";
+import { depuisInventaire, inventoryElements, type OptionsRunInventaire, type SortieInventaire } from "../../lib/agents/inventory";
 import { assetsACreer, ecrireReferencesDesTaches, phraseBilan } from "../../lib/agents/inventory-db";
 import { lireVueEpisode } from "../../lib/agents/view-operations/view-episode";
 import { PREFIXE_SANS_ECRITURE, contexteDepuisEntree, decisionsEffectives, raisonSansEcriture, type SortieIterationPlan } from "../../lib/agents/iteration-clip";
@@ -103,13 +104,15 @@ export function processInterviewNotes(avant: Fiche, sortie: unknown, history: re
   const sent = history.filter((m) => m.role === "user");
   const last = history.at(-1);
   // The card handler already applied the decision. There are no new facts for the notes to write.
-  if (last?.role === "user" && isChangeDecision(last)) {
+  // Same for a mini sheet button: the validation was written by the service, « Plus tard » and « d'autres variantes » say nothing new.
+  if (last?.role === "user" && (isChangeDecision(last) || isSheetAction(last))) {
     return { messages, utilisateur, sent, fiche: avant, changements: [], cadre: [] };
   }
   // The conversation with its choice cards: what a clicked option holds besides its label proves only the card's point.
   const spoken = history.map((m, i) => ({ ...messages[i]!, choix: m.choix, choisis: m.choisis, via: m.via }));
   // The whole conversation (the agent's questions included) bounds the delegations: « je te laisse décider » only counts for the question asked.
   // The frame of a designed project (duration, language, style, music « aucune ») has one source, the form: the notes never write it.
+  sortie = renameToValidated(sortie, history, avant);
   const notee = appliquerNotes(avant, sortie, utilisateur, spoken, verrous);
   // A validation (a card's button, or a short assent under the sequence) says nothing else: no change card, and nothing settled is rewritten.
   // « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
@@ -353,11 +356,11 @@ async function postInventaire(
   const cle = prop.lot ? run.cleSousTache : null;
   if (prop.lot && !cle) throw new Error("Groupe d'inventaire sans clé de sous-tâche.");
   const registre = await tx.select({ code: assets.code, type: assets.type, description: assets.description }).from(assets).where(and(eq(assets.projectId, prop.projectId), horsAffiches));
-  // The effects and objects of the brief that the agent read (run input): a VFX is only accepted if it is drawn from it.
-  const elements = (run.entree as { brief?: { elements?: { nom: string; nature: string }[] } | null } | null)?.brief?.elements;
+  // The effects, objects and powers of the brief that the agent read (run input): a VFX is only accepted if it is drawn from one.
+  const elements = inventoryElements((run.entree as { brief?: unknown } | null)?.brief);
   const autres = cle ? await assetsACreer(tx, prop.id, { saufSousTache: cle }) : [];
   const bruts = depuisInventaire(sortie, registre.map((a) => ({ code: a.code, type: a.type, description: a.description ?? "" })), {
-    elements: Array.isArray(elements) ? elements : [],
+    elements,
     proposes: autres,
   });
   if (cle) {

@@ -1,7 +1,8 @@
 import { CLES_ABANDONNEES, briefVide, sansClesAbandonnees } from "./brief";
-import { isCardMessage, isChoiceClick, sentText, type SentMessage } from "./card-messages";
+import { isCardMessage, isChoiceClick, isSheetAction, sentText, type SentMessage } from "./card-messages";
 import { typedText } from "./chat-questions";
 import { synopsisDejaValide } from "./chat-synopsis";
+import { SHEET_SECTIONS, hasVisual, keepSheetFields } from "./sheet-values";
 import type { BriefContenu, Choix } from "./types";
 
 /** The interview's notes sheet: the brief being filled in, held BY THE CODE. At each user message,
@@ -17,7 +18,7 @@ export type StatutFiche = "fourni" | "delegue" | "deduit";
  * nor material): it still has to be specified. */
 type StatutDetail = StatutFiche | "incertain";
 /** `details`: the status of each detail to specify (key `tenue:<normalised name>`, `lieu:…`, `element:…`, `musique`, `raccords`), absent until one
- * is followed. It lives in the sheet only: the brief keeps a trace of it in the `statut` of the sub-objects (see `estampillerDetails`). */
+ * is followed. It lives in the sheet only: the brief keeps a trace of it in the `statut` of the sub-objects (see `stampDetails`). */
 export type Fiche = { contenu: Record<string, unknown>; statuts: Record<string, StatutFiche>; details?: Record<string, StatutDetail> };
 
 export const FICHE_VIDE: Fiche = { contenu: {}, statuts: {} };
@@ -168,6 +169,7 @@ const chaine = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const listeObjets = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.map(objet) : []);
 
 const cleDetail = (famille: Famille, nom: string): string => `${famille}:${normaliser(nom)}`;
+export const detailKey = cleDetail;
 
 /** A detail key without the leading article of its name: « tenue:maitre » and « tenue:le maitre » are the same detail. */
 const bareKey = (cle: string): string => {
@@ -235,9 +237,10 @@ function detailsCandidats(contenu: Record<string, unknown>): DetailCandidat[] {
       cle: cleDetail("tenue", nom),
       libelle: `la tenue de ${nom} (coupe, couleurs, matières)`,
       themes: [nomCite(nom), "tenue", "vetement", "costume", "habit", "habill", "porte", "couleur", "matiere", "coupe", ...VETEMENTS],
-      present: !!chaine(t.couleurs) && !!(chaine(t.coupe) || chaine(t.matieres)),
-      complete: lookComplete("tenue", p),
-      texte: [t.coupe, t.couleurs, t.matieres].map(chaine).join(" "),
+      // A validated mini sheet holds all that gets drawn (an undressed creature has no cut nor materials), in the author's choice.
+      present: hasVisual(p) || (!!chaine(t.couleurs) && !!(chaine(t.coupe) || chaine(t.matieres))),
+      complete: hasVisual(p) || lookComplete("tenue", p),
+      texte: hasVisual(p) ? "" : [t.coupe, t.couleurs, t.matieres].map(chaine).join(" "),
     });
   }
   for (const l of listeObjets(contenu.lieux).filter((x) => chaine(x.nom)).slice(0, MAX_DETAILS.lieu)) {
@@ -247,9 +250,9 @@ function detailsCandidats(contenu: Record<string, unknown>): DetailCandidat[] {
       cle: cleDetail("lieu", nom),
       libelle: `le décor « ${nom} » (lumière, matières, palette)`,
       themes: [nomCite(nom), "lieu", "decor", "lumiere", "eclair", "heure", "matiere", "palette", "couleur"],
-      present: !!chaine(a.lumiere) && !!(chaine(a.matieres) || chaine(a.palette)),
-      complete: lookComplete("lieu", l),
-      texte: [a.lumiere, a.matieres, a.palette].map(chaine).join(" "),
+      present: hasVisual(l) || (!!chaine(a.lumiere) && !!(chaine(a.matieres) || chaine(a.palette))),
+      complete: hasVisual(l) || lookComplete("lieu", l),
+      texte: hasVisual(l) ? "" : [a.lumiere, a.matieres, a.palette].map(chaine).join(" "),
     });
   }
   // The set and the music are addressed in every film: with no place noted yet, the main set is still to find.
@@ -627,7 +630,9 @@ function mergeList(before: unknown, patch: unknown, lastMessage: string | undefi
   const added: unknown[] = [];
   for (const item of unmatched) {
     const from = old.map((_, j) => j).filter((j) => renamedByUser(itemName(old[j]), itemName(item), lastMessage));
-    if (from.length === 1 && !matched.has(from[0]!)) {
+    if (from.length === 1 && hasVisual(old[from[0]!])) {
+      matched.add(from[0]!); // a validated sheet is renamed by its card only: neither renamed here nor doubled
+    } else if (from.length === 1 && !matched.has(from[0]!)) {
       const j = from[0]!;
       matched.add(j);
       result[j] = mergeFields(objet(old[j]), objet(item));
@@ -669,7 +674,7 @@ function swapsTheSet(message: string | undefined, newName: string): boolean {
 function applySetSwap(contenu: Record<string, unknown>, before: unknown, message: string | undefined): { section: string; name: string }[] {
   const old = Array.isArray(before) ? before : [];
   const places = Array.isArray(contenu.lieux) ? (contenu.lieux as unknown[]) : [];
-  if (old.length !== 1) return [];
+  if (old.length !== 1 || hasVisual(old[0])) return []; // a validated set is replaced by its card only
   const added = places.filter((x) => itemName(x) !== itemName(old[0]));
   if (added.length !== 1 || !swapsTheSet(message, itemName(added[0]))) return [];
   contenu.lieux = added;
@@ -677,6 +682,21 @@ function applySetSwap(contenu: Record<string, unknown>, before: unknown, message
 }
 
 type Preuve = { cible: string; statut: StatutFiche; citation: string };
+
+/** Puts back, on every character and place, the fields a validated mini sheet wrote: the notes never change them, a card does. */
+function protectSheets(contenu: Record<string, unknown>, before: Record<string, unknown>): void {
+  for (const section of Object.keys(SHEET_SECTIONS) as (keyof typeof SHEET_SECTIONS)[]) {
+    if (!Array.isArray(contenu[section])) continue;
+    const old = Array.isArray(before[section]) ? (before[section] as unknown[]) : [];
+    const taken = new Set<unknown>();
+    contenu[section] = (contenu[section] as unknown[]).map((item) => {
+      if (old.includes(item)) return item;
+      const previous = old.find((x) => !taken.has(x) && itemName(x) === itemName(item) && compatible(x, item)) ?? old.find((x) => !taken.has(x) && hasVisual(x) && itemName(x) === itemName(item));
+      taken.add(previous);
+      return keepSheetFields(section, previous, item);
+    });
+  }
+}
 
 /** Applies the patch of ONE `notes-entretien` call. A section is "fournie" only if its source is "dit" AND its
  * quote appears verbatim (accents, case, punctuation aside) in a user message: an invented, reworded or agent-taken
@@ -695,7 +715,9 @@ export function appliquerNotes(
   /** Sections the patch cannot touch (the frame of a designed project, `SECTIONS_CADRE`): their content and status stay as they are. */
   verrous: readonly string[] = [],
 ): Fiche {
-  const authored = messagesUtilisateur.filter((m) => !isCardMessage(m));
+  // A mini sheet button's message is known by its metadata only (the conversation carries it).
+  const sheetClicks = new Set((conversation ?? []).filter((m) => m.role === "user" && isSheetAction(m)).map((m) => m.content));
+  const authored = messagesUtilisateur.filter((m) => !isCardMessage(m) && !sheetClicks.has(m));
   const replies = cardReplies(conversation ?? []);
   const own = ownWords(authored, replies);
   const o = objet(sortie);
@@ -730,6 +752,7 @@ export function appliquerNotes(
     // A place keeps its followed details: the change card may bring it back (they are only read for a noted place).
     if (section !== "lieux" && !listeObjets(contenu[section]).some((x) => itemName(x) === nomCite(name))) for (const k of Object.keys(followed)) if (bareKey(k) === key) delete followed[k];
   }
+  protectSheets(contenu, fiche.contenu);
   const candidats = detailsCandidats(contenu);
 
   // The proofs: section sources, the ending (its own field, mandatory: a model does fill a required field, and forgets an
@@ -811,7 +834,7 @@ export function appliquerNotes(
     if (cle && !candidats.some((d) => d.cle === cle)) details[cle] = prouve; // a detail beyond the cap: still noted
   }
   const avecDetails = Object.keys(details).length > 0;
-  return { contenu: avecDetails ? estampillerDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) };
+  return { contenu: avecDetails ? stampDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) };
 }
 
 /** A patch that swaps items of a named list: it leaves one out and brings a new one (« La savane » → « La jungle »). */
@@ -965,7 +988,7 @@ export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, 
 
 /** Copies each detail's status into the brief sub-object it qualifies (`personnages[].tenue.statut`, `lieux[].aspect.statut`,
  * `elements[].statut`): the brief keeps a trace of it for its readers (prompt-asset, inventaire-assets). Copy; nothing is created. */
-function estampillerDetails(contenu: Record<string, unknown>, details: Record<string, StatutDetail>): Record<string, unknown> {
+export function stampDetails(contenu: Record<string, unknown>, details: Record<string, StatutDetail>): Record<string, unknown> {
   const c = { ...contenu };
   const estampiller = (section: string, sous: string | null, famille: Famille) => {
     const liste = c[section];
@@ -1113,12 +1136,37 @@ const TITRES_PROVISOIRES = new Set(["", "sans titre", "projet", "untitled"]);
 /** The sheet does not (yet) have a real title. */
 export const titreManquant = (fiche: Fiche): boolean => TITRES_PROVISOIRES.has(String(fiche.contenu.titre ?? "").trim().toLowerCase());
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** The detail keys of the characters and places whose mini sheet the user validated (article aside). */
+function validatedSheets(contenu: Record<string, unknown>): string[] {
+  const keys = (section: string, family: Famille) => listeObjets(contenu[section]).filter(hasVisual).map((x) => bareKey(cleDetail(family, chaine(x.nom))));
+  return [...keys("personnages", "tenue"), ...keys("lieux", "lieu")];
+}
+
+/** The sheet without its `visuel` blocks: the notes model neither reads nor writes them. */
+function withoutVisuals(contenu: Record<string, unknown>): Record<string, unknown> {
+  const c = { ...contenu };
+  for (const section of Object.keys(SHEET_SECTIONS)) {
+    if (!Array.isArray(c[section])) continue;
+    c[section] = (c[section] as unknown[]).map((x) => {
+      if (!hasVisual(x)) return x;
+      const { visuel: _visual, ...rest } = objet(x);
+      return rest;
+    });
+  }
+  return c;
+}
+
 /** Input of the `notes-entretien` skill: the sheet as it is, and the conversation (who speaks, what). */
 export function entreeNotes(messages: { role: string; content: string }[], fiche: Fiche, cadre?: string) {
+  const validated = validatedSheets(fiche.contenu);
   return {
     /** The frame chosen in the design form (format, music wanted), for a designed project: never written by the notes. */
     ...(cadre ? { cadre } : {}),
-    fiche: { contenu: fiche.contenu, statuts: fiche.statuts },
+    fiche: { contenu: withoutVisuals(fiche.contenu), statuts: fiche.statuts },
+    /** Characters and places whose mini sheet the user validated: their look is settled, the notes leave it as it is. */
+    ...(validated.length ? { fichesValidees: validated } : {}),
     /** What the user has not yet settled: if their message leaves ALL the rest to the agent, each point is a delegation. */
     aTrancher: essentielsManquants(fiche).map((r) => r.cle),
     /** How many moments the duration calls for (0: duration unknown). On a delegation of the moments, the model writes at least that many. */
@@ -1231,6 +1279,7 @@ export function delegatedLooksLeftBlank(output: unknown, input: unknown): string
     const section = sectionDuDetail(key);
     const name = nomCite(key.slice(key.indexOf(":") + 1));
     const named = (list: unknown) => listeObjets(list).find((x) => itemName(x) === name) ?? {};
+    if (strings(objet(input).fichesValidees).some((k) => bareKey(k) === bareKey(key))) continue;
     const merged = mergeFields(named(sheet[section]), named(modifications[section]));
     const famille = key.startsWith("tenue:") ? "tenue" : "lieu";
     if (lookComplete(famille, merged)) continue;

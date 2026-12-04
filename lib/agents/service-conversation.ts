@@ -1,7 +1,9 @@
 import { type Portee, type CibleDemandee, PORTEES, type Profondeur, type MessageConversation, type Resultat, type StatutChamp } from "./types";
 import { contenuPourLlm } from "./chat-sequence";
 import type { ViaMessage } from "./chat-trace";
-import { sheetOthersMessage, type SheetSkip, type SheetValidation } from "./visual-sheet";
+import { sheetDecisions, sheetKey, sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, type SheetSkip, type SheetTarget, type SheetValidation } from "./visual-sheet";
+import { checkSheetValues, dropStaleVisuals } from "./sheet-values";
+import { formerNames, writeSheet } from "./sheet-write";
 import { db } from "../../db";
 import { projects, episodes, plans, assets, agentConversations, agentRuns, propositions, briefs } from "../../db/schema";
 import { eq, and, isNull, inArray } from "drizzle-orm";
@@ -190,8 +192,16 @@ export async function envoyerMessage(conversationUuid: string, texte: string, ch
   // A turn OR the briefing's writing (the first version goes alone, and is worth waiting for) block the send.
   { const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"]); if (refus) return refus; }
 
-  const messages = [...((conv.messages as MessageConversation[]) ?? []), { role: "user" as const, content: message, at: new Date().toISOString(), ...(choisis ? { choisis } : {}), ...(decision ? { decision } : {}), ...(via ? { via } : {}) }];
+  return postUserMessage(conv, { role: "user", content: message, at: new Date().toISOString(), ...(choisis ? { choisis } : {}), ...(decision ? { decision } : {}), ...(via ? { via } : {}) });
+}
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Adds a user message to the conversation and posts its turn; `before` writes in the same transaction, ahead of the message. */
+async function postUserMessage(conv: ConversationRow, message: MessageConversation, before?: (tx: Transaction, messages: MessageConversation[]) => Promise<void>): Promise<{ ok: true; runUuid: string }> {
+  const messages = [...((conv.messages as MessageConversation[]) ?? []), message];
   const run = await db.transaction(async (tx) => {
+    await before?.(tx, messages);
     await tx.update(agentConversations).set({ messages, briefPret: false, etape: "conversation", updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
     // First the notes (a short call that returns a patch of the sheet): on its return, the worker applies the patch and posts the
     // agent's turn, with the updated sheet and what is still to ask (worker/agents/postProcessing.ts, postNotes).
@@ -206,19 +216,61 @@ export async function envoyerMessage(conversationUuid: string, texte: string, ch
   return { ok: true, runUuid: run.uuid };
 }
 
-/** « Valider » on a mini sheet card: the code writes the values into the film sheet, then the validation joins the history.
- * To be written (lot A). */
-export async function validerFiche(conversationUuid: string, validation: SheetValidation): Promise<Resultat<{ runUuid: string }>> {
-  void conversationUuid;
-  void validation;
-  return ERR("Pas encore disponible.");
+/** The conversation a mini sheet button acts on, refused while the agent is working. */
+async function sheetConversation(conversationUuid: string): Promise<{ conv: ConversationRow; history: MessageConversation[] } | { ok: false; erreur: string }> {
+  const conv = await conversationParUuid(conversationUuid);
+  if (!conv) return ERR("Conversation introuvable.");
+  if (conv.profondeur !== "complete") return ERR("Cette conversation est courte : elle n'a pas de fiche à valider.");
+  const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"]);
+  if (refus) return refus;
+  // A validated brief is never written by the interview: a sheet validated now would reach nothing.
+  const [brief] = await db.select({ statut: briefs.statut }).from(briefs).where(eq(briefs.projectId, conv.projectId));
+  if (brief?.statut === "valide") return ERR("Ce projet a un brief validé : corrige le personnage ou le lieu dans le Brief.");
+  return { conv, history: (conv.messages as MessageConversation[]) ?? [] };
 }
 
-/** « Plus tard » on a mini sheet card: the point falls back to the ordinary details. To be written (lot A). */
+/** Whether the screenwriter's LAST message carries the card of that sheet. */
+function onLastCard(history: readonly MessageConversation[], cible: SheetTarget, nom: string): boolean {
+  const card = [...history].reverse().find((m) => m.role === "assistant")?.carteFiche;
+  return !!card && sheetKey(card.cible, card.nom) === sheetKey(cible, nom);
+}
+
+/** Whether that sheet was validated before, under this name or the one it took then. */
+function alreadyValidated(history: readonly MessageConversation[], cible: SheetTarget, nom: string): boolean {
+  const key = sheetKey(cible, nom);
+  if (formerNames(history, cible).has(key)) return true;
+  return [...sheetDecisions(history).values()].some((d) => d.etat === "validee" && d.cible === cible && (sheetKey(cible, d.nom) === key || sheetKey(cible, d.valeurs.nom) === key));
+}
+
+const GONE = "Cette fiche n'est plus proposée : réponds dans la zone de saisie.";
+
+/** « Valider » on a mini sheet card: the code checks the values, writes them into the film sheet, then the validation joins the
+ * history. Accepted on the card of the screenwriter's last message, or on a sheet validated before (« Modifier » then « Revalider »). */
+export async function validerFiche(conversationUuid: string, validation: SheetValidation): Promise<Resultat<{ runUuid: string }>> {
+  const found = await sheetConversation(conversationUuid);
+  if ("erreur" in found) return found;
+  const { conv, history } = found;
+  const { cible, nom } = validation;
+  if (!onLastCard(history, cible, nom) && !alreadyValidated(history, cible, nom)) return ERR(GONE);
+  const checked = checkSheetValues(cible, validation.valeurs);
+  if (!checked.ok) return ERR(checked.error);
+  const accepted: SheetValidation = { cible, nom, valeurs: checked.values };
+  const written = writeSheet(await ficheCourante(db, conv), accepted, history);
+  if (!written.ok) return ERR(written.error);
+  return postUserMessage(conv, { role: "user", content: sheetValidationMessage(checked.values.nom), at: new Date().toISOString(), via: "fiche", validationFiche: accepted }, async (tx, messages) => {
+    await enregistrerFiche(tx, conv, written.fiche, messages.filter((m) => m.role === "user"));
+  });
+}
+
+/** « Plus tard » on a mini sheet card: nothing is written, the point falls back to the ordinary details. Also « Garder l'ancienne » on
+ * a change asked in the chat for a validated sheet: it stays validated (`sheetDecisions`), and the film sheet does not move. */
 export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
-  void conversationUuid;
-  void skip;
-  return ERR("Pas encore disponible.");
+  const found = await sheetConversation(conversationUuid);
+  if ("erreur" in found) return found;
+  const { conv, history } = found;
+  const { cible, nom } = skip;
+  if (!onLastCard(history, cible, nom)) return ERR(GONE);
+  return postUserMessage(conv, { role: "user", content: sheetSkipMessage(nom), at: new Date().toISOString(), via: "fiche-plus-tard", ficheEcartee: { cible, nom } });
 }
 
 /** « Proposer d'autres variantes » on a mini sheet card: the screenwriter answers with a new card of the same name. */
@@ -254,6 +306,8 @@ export async function modifierChampBrief(projectId: number, section: string, val
   if (sectionsFigees(await lireConception(db, projectId)).includes(section)) {
     return ERR("Ce choix a été fait à la conception du projet : le changer reviendrait à refaire le projet (la langue touche tous les dialogues, la durée tout le découpage).");
   }
+  const [current] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
+  valeur = dropStaleVisuals(section, (current?.contenu as Record<string, unknown> | undefined)?.[section], valeur);
   const sous = sousSchemaSection(SCHEMA_BRIEF, section);
   if (sous) {
     const v = valider({ $schema: "https://json-schema.org/draft/2020-12/schema", ...sous }, valeur);

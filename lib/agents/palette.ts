@@ -3,11 +3,14 @@
  * what the prompts read when the data is absent); when the data is there, the prompts' text is composed from it (`registry.ts`). The hex values
  * are for the screen (real swatches), never written into a prompt: image models read colour NAMES. Pure. */
 
+import { PALETTE_ROLES } from "./visual-sheet";
+
 /** `role`: which part of the subject takes the colour (set by a validated mini sheet, lib/agents/visual-sheet.ts). */
 export type CouleurNommee = { nom: string; hex: string; role?: string };
 export type PieceTenue = { piece: string; couleur?: string; matiere?: string };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+const ROLES: ReadonlySet<string> = new Set(Object.values(PALETTE_ROLES).flat());
 const MAX_COULEURS = 6;
 const MAX_PIECES = 8;
 
@@ -19,12 +22,13 @@ export function normaliserNuancier(v: unknown): CouleurNommee[] {
   const vus = new Set<string>();
   const res: CouleurNommee[] = [];
   for (const x of v) {
-    const o = (x && typeof x === "object" ? x : {}) as { nom?: unknown; hex?: unknown };
+    const o = (x && typeof x === "object" ? x : {}) as { nom?: unknown; hex?: unknown; role?: unknown };
     const nom = net(o.nom, 40);
     const hex = net(o.hex, 7).toLowerCase();
     if (!nom || !HEX.test(hex) || vus.has(nom.toLowerCase())) continue;
     vus.add(nom.toLowerCase());
-    res.push({ nom, hex });
+    const role = net(o.role, 20);
+    res.push({ nom, hex, ...(ROLES.has(role) ? { role } : {}) });
     if (res.length >= MAX_COULEURS) break;
   }
   return res;

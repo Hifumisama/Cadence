@@ -4,7 +4,7 @@ import type { CarteChangement } from "./chat-change";
 import type { QuestionsCarte } from "./chat-questions";
 import type { CouleurNommee, PieceTenue } from "./palette";
 import type { ViaMessage } from "./chat-trace";
-import type { SheetCard, SheetSkip, SheetValidation } from "./visual-sheet";
+import type { CreatureVariant, HumanoidVariant, PlaceVariant, SheetCard, SheetSkip, SheetValidation } from "./visual-sheet";
 /** Agent system — types shared by the server, the worker and the interface
  * (conversation → brief → proposal → review → application). No database, disk
  * or Next access here: this file is importable everywhere, including by client components.
@@ -131,6 +131,9 @@ export type EtatTache = {
 export const RYTHMES_BRIEF = ["lent", "mesure", "soutenu", "rapide", "variable"] as const;
 export type RythmeBrief = (typeof RYTHMES_BRIEF)[number];
 
+/** A mini sheet variant as stored on a brief entry: the entry holds the name, and the one-line summary is dropped. */
+type Visual<V> = Omit<V, "nom" | "resume">;
+
 /** A brief character. `age` and `apparence` are mandatory for any new brief (they feed the image
  * AND the voice); they stay optional here for briefs written before. */
 export type PersonnageBrief = {
@@ -146,6 +149,8 @@ export type PersonnageBrief = {
   voix?: string;
   /** The costume, precise enough to draw the character's sheet (optional; `statut` set by the code from the quotes). */
   tenue?: TenueBrief;
+  /** The validated mini sheet (lib/agents/visual-sheet.ts): written by the CODE on validation, never by a model. */
+  visuel?: Visual<HumanoidVariant> | Visual<CreatureVariant>;
   statut?: string;
 };
 
@@ -172,6 +177,8 @@ type LieuBrief = {
   description: string;
   /** The place's look (optional): light and time of day, materials, palette, ambiance. */
   aspect?: { lumiere?: string; matieres?: string; palette?: string; ambiance?: string; /** Named colours with hex (lib/agents/palette.ts). */ nuancier?: CouleurNommee[]; statut?: StatutDetailBrief };
+  /** The validated mini sheet of the set, written by the CODE on validation. */
+  visuel?: Visual<PlaceVariant>;
   statut?: string;
 };
 
