@@ -4,7 +4,7 @@
  * the user is an ordinary message. The other cards (questions, choices) carry a selection of the user's: they are not listed here. Pure,
  * no import: `sheet.ts` is imported by the modules that build these messages. */
 
-export type SentMessage = string | { content: string; decision?: unknown; via?: unknown };
+export type SentMessage = string | { content: string; decision?: unknown; via?: unknown; choisis?: unknown };
 
 const SYNOPSIS_VALIDATION = /^je valide le synopsis tel quel\.$/i;
 export const SEQUENCE_VALIDATION = /^je valide la s[ée]quence telle quelle(?:\s*\(temps fort\s*:\s*moment\s*(\d+)\))?\.$/i;
@@ -12,8 +12,12 @@ export const SEQUENCE_VALIDATION = /^je valide la s[ée]quence telle quelle(?:\s
 const KEEP = /^je garde l['’]ancienne version(?: \([\s\S]*\))?\.$/i;
 const TAKE = /^je prends la nouvelle direction(?: \([\s\S]*\))?\.(?: revois ce qui en dépend : [\s\S]*\.)?$/i;
 
-const text = (m: SentMessage): string => (typeof m === "string" ? m : m.content).trim();
-const meta = (m: SentMessage): { decision?: unknown; via?: unknown } => (typeof m === "string" ? {} : m);
+export const sentText = (m: SentMessage): string => (typeof m === "string" ? m : m.content);
+const text = (m: SentMessage): string => sentText(m).trim();
+const meta = (m: SentMessage): { decision?: unknown; via?: unknown; choisis?: unknown } => (typeof m === "string" ? {} : m);
+
+/** A click on a choice card: its text holds the options' words, so the business rules never read it as something the user wrote. */
+export const isChoiceClick = (m: SentMessage): boolean => meta(m).via === "choix" || (Array.isArray(meta(m).choisis) && (meta(m).choisis as unknown[]).length > 0);
 
 export const isSynopsisValidation = (m: SentMessage): boolean => meta(m).via === "synopsis" || SYNOPSIS_VALIDATION.test(text(m));
 export const isSequenceValidation = (m: SentMessage): boolean => meta(m).via === "sequence" || SEQUENCE_VALIDATION.test(text(m));

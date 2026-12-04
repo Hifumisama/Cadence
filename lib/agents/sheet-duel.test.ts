@@ -61,7 +61,7 @@ const lina = { nom: "Lina", role: "héroïne", apparence: "brune, cheveux courts
 
 test("fusion par nom, champ par champ, sous-objets compris ; les moments restent remplacés en entier", () => {
   const f = patched("Elle a les cheveux courts.", [{ ...lina, nom: "lina", age: "" }]);
-  assert.deepEqual(names(f), ["lina", "Mochi"]);
+  assert.deepEqual(names(f), ["Lina", "Mochi"], "le nom noté garde son écriture");
   assert.deepEqual(people(f)[0]!.tenue, { coupe: "cape", couleurs: "bleu nuit", matieres: "laine", statut: "fourni" });
   assert.equal(people(f)[0]!.apparence, "brune, cheveux courts");
   const moments = appliquerNotes(cast, { modifications: { moments: ["Lina dort."] }, sources: [] }, ["x"]).contenu.moments;
@@ -74,7 +74,7 @@ test("suppression voulue : demandée par son nom, ou par un mot de son rôle qua
   assert.deepEqual(names(patched("On peut supprimer… non, retire Mochi du film.", [lina])), ["Lina"]);
   for (const m of ["Enlève la tenue de Lina.", "N'enlève pas le chat.", "Elle retire sa cape.", "Sans le chat, elle serait perdue."])
     assert.deepEqual(names(patched(m, [lina])), ["Lina", "Mochi"], m);
-  assert.deepEqual(names(patched("Enlève le chat.", undefined)), ["Lina", "Mochi"], "un surnom sans omission du patch : rien n'est retiré à l'aveugle");
+  assert.deepEqual(names(patched("Enlève le chat.", [lina, { nom: "Mochi" }])), ["Lina"], "même recopié par les notes");
   const places: Fiche = { contenu: { lieux: [{ nom: "La savane" }] }, statuts: { lieux: "fourni" } };
   const swapped = appliquerNotes(places, { modifications: { lieux: [{ nom: "La jungle" }] }, sources: [] }, ["Remplace la savane par la jungle."]);
   assert.deepEqual(swapped.contenu.lieux, [{ nom: "La jungle" }]);
@@ -89,13 +89,13 @@ test("suppression et renommage suivent le détail d'un nom à article", () => {
   assert.equal(removed.details?.["tenue:l eleve"], undefined);
 });
 
-test("renommage : dit par l'auteur, ou même apparence ; les champs et le détail suivent", () => {
+test("renommage : seulement dit par l'auteur ; les champs et le détail suivent", () => {
   const said = patched("Renomme Lina en Maya.", [{ nom: "Maya", role: "héroïne" }]);
   assert.deepEqual(names(said), ["Maya", "Mochi"]);
   assert.equal(people(said)[0]!.tenue?.couleurs, "rouille");
   assert.equal(said.details?.["tenue:maya"], "fourni");
   assert.equal(said.details?.["tenue:lina"], undefined);
-  assert.deepEqual(names(patched("Plutôt Maya.", [{ nom: "Maya", apparence: "brune, nattes" }])), ["Maya", "Mochi"], "même apparence");
+  assert.deepEqual(names(patched("Ajoute Maya.", [{ nom: "Maya", apparence: "brune, nattes" }])), ["Lina", "Mochi", "Maya"], "même apparence : un ajout reste un ajout");
   assert.deepEqual(names(patched("Ajoute une sœur, Maya.", [{ nom: "Maya", apparence: "blonde" }])), ["Lina", "Mochi", "Maya"]);
 });
 
@@ -114,7 +114,7 @@ test("duel, traces 501-506 : sans synopsis validé, une remarque sur l'histoire 
 
 test("sous une carte de changement, les questions ne sont pas demandées au modèle", () => {
   const note = noteChangements([{ cle: "genreTon", libelle: "ton", avant: "a", apres: "b" }]);
-  assert.match(note, /Ne remplis ni « questions », ni « choix », ni « sequence » : tes questions viendront au tour suivant/);
+  assert.match(note, /Ne remplis ni « questions », ni « choix », ni « sequence », ni « synopsis » : tes questions viendront au tour suivant/);
   assert.match(chargerSkill("conversation-agent").systeme, /do \*\*not\*\* fill `questions`, `choix` or `sequence`/);
 });
 

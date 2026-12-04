@@ -4,6 +4,7 @@ import { ecrireBrouillon } from "./brief-db";
 import { briefVersFiche, ficheComplete, ficheVersBrief, lireFiche, titreAAdopter, type Fiche } from "./sheet";
 import type { Db } from "./appliers/common";
 import type { StatutChamp } from "./types";
+import type { SentMessage } from "./card-messages";
 
 /** A conversation's notes sheet, with the database: read first from the draft if it exists (it is authoritative: the user may have
  * corrected a section there), otherwise from the memorised sheet; written into the conversation, and into the draft as soon as the sheet is
@@ -20,7 +21,7 @@ export async function ficheCourante(db: Db, conv: Conv): Promise<Fiche> {
 
 /** Memorises the sheet and, if it is complete (or if a draft already exists), copies it into the brief's draft. Returns true
  * when the sheet is complete. A validated brief is never touched. */
-export async function enregistrerFiche(db: Db, conv: Conv, fiche: Fiche, messagesUtilisateur: number | readonly string[]): Promise<boolean> {
+export async function enregistrerFiche(db: Db, conv: Conv, fiche: Fiche, messagesUtilisateur: number | readonly SentMessage[]): Promise<boolean> {
   const complete = ficheComplete(fiche, messagesUtilisateur);
   const ancienne = lireFiche(conv.fiche);
   await db.update(agentConversations).set({ fiche, updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));

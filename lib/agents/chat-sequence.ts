@@ -1,6 +1,6 @@
 import { SEQUENCE_VALIDATION, isSequenceValidation, type SentMessage } from "./card-messages";
 import { questionsPourLlm, type QuestionsCarte } from "./chat-questions";
-import { SECONDES_PAR_MOMENT, momentsRequis } from "./sheet";
+import { MAX_MOMENTS, SECONDES_PAR_MOMENT, momentsRequis } from "./sheet";
 
 /** The sequence the screenwriter proposes IN the chat (2026-11-18, mock-up « Maquettes entretien »): a card under its message, with
  * « Valider la séquence ». The moments travel in their own field of the turn (`sequence`), never in the text, so the card is the only list shown;
@@ -16,7 +16,6 @@ export type SequenceProposee = {
 
 /** Bounds: a sequence is at least two moments; past 40 it is no longer an interview proposal (a 10-minute film is told in sequences). */
 const MIN_MOMENTS = 2;
-const MAX_MOMENTS = 40;
 
 /** The `sequence` field of a turn, checked; null when absent or malformed (the message then stays text only). The model sometimes writes
  * the strong mark in a moment's text (« … (temps fort). »): the mark is removed from the text, and its rank is kept when `tempsFort` is

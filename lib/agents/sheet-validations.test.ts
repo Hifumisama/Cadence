@@ -31,11 +31,11 @@ function replay(): Map<number, Fiche> {
 
 /** A sheet with every essential settled and no detail to specify. */
 const settled: Fiche = {
-  contenu: { arc: "A", genreTon: "T", moments: ["Il court."], personnages: [{ nom: "Théo" }], style: { nom: "S" }, rythme: "vif", dureeEpisodeSecondes: 10, lieux: [{ nom: "La rue", aspect: { lumiere: "soir", matieres: "pavés" } }], musique: "N/A" },
+  contenu: { arc: "A", genreTon: "T", moments: ["Il court."], personnages: [{ nom: "Théo" }], style: { nom: "S" }, rythme: "vif", dureeEpisodeSecondes: 10, lieux: [{ nom: "La rue", aspect: { lumiere: "soir", matieres: "pavés", palette: "ocre" } }], musique: "N/A" },
   statuts: { arc: "fourni", genreTon: "fourni", moments: "fourni", personnages: "fourni", fin: "fourni", style: "fourni", rythme: "fourni", dureeEpisodeSecondes: "fourni" },
   details: { "tenue:theo": "delegue", "lieu:la rue": "delegue", raccords: "delegue" },
 };
-settled.contenu.personnages = [{ nom: "Théo", tenue: { coupe: "parka", couleurs: "gris", evolution: "aucune" } }];
+settled.contenu.personnages = [{ nom: "Théo", tenue: { coupe: "parka", couleurs: "gris", matieres: "nylon", evolution: "aucune" } }];
 
 test("1. messages de carte : les métadonnées, sinon les seules formes générées (anciennes comprises)", () => {
   const generated = [
