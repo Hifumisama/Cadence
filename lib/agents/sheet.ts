@@ -1,4 +1,5 @@
 import { CLES_ABANDONNEES, briefVide, sansClesAbandonnees } from "./brief";
+import { isCardMessage } from "./card-messages";
 import type { BriefContenu } from "./types";
 
 /** The interview's notes sheet: the brief being filled in, held BY THE CODE. At each user message,
@@ -88,7 +89,7 @@ export const MIN_MESSAGES_FICHE = 2;
 export const MIN_MESSAGES_GROS_BLOC = 3;
 /** Length (characters) from which the first message counts as a "gros bloc": an idea usually fits in two or three sentences. */
 export const SEUIL_GROS_BLOC = 500;
-/** Cap on follow-ups about details: from this number of user messages on, the details still to specify no longer hold
+/** Cap on follow-ups about details: from this number of user messages (card clicks aside) on, the details still to specify no longer hold
  * the interview (they stay listed, the agent may keep digging into them). The interview never drags on. */
 export const PLAFOND_MESSAGES_DETAILS = 10;
 /** Maximum number of details followed, per family (in sheet order: the hero first). */
@@ -280,6 +281,21 @@ const GLOBALE = / (carte blanche|le reste|ce qui reste|ce qu il reste|pour tout|
 /** A request to end the interview is one too (test feedback 2026-11-23): the user will answer nothing more, the notes fill in the rest. */
 export const delegationGlobale = (citation: string): boolean => GLOBALE.test(` ${normaliser(citation)} `) || arretDemande(citation);
 
+/** Wordings that hand a choice over even inside a question (« je te laisse choisir la musique, d'accord ? »). */
+const EXPLICIT_DELEGATION = / (je te laisse|je vous laisse|a toi de|comme tu veux|comme tu voudras|je te fais confiance) /;
+
+/** A question is not a delegation (« Tu as des idées ? » had delegated the places): a quote taken from a message that asks the screenwriter
+ * for something delegates nothing, unless the quote itself hands the choice over (explicitly, globally, or by ending the interview). */
+function delegatesNothing(quote: string, authored: readonly string[]): boolean {
+  if (delegationGlobale(quote) || EXPLICIT_DELEGATION.test(` ${normaliser(quote)} `)) return false;
+  const source = [...authored].reverse().find((m) => normaliser(m).includes(normaliser(quote)));
+  return source !== undefined && demandeAuScenariste(source);
+}
+
+/** Words under which a `dit` quote cannot make the moments the user's, if they were not already: the moments become theirs when they
+ * validate the sequence (card), delegate it, or write them. A short answer about one beat (« Rapide et fluide ») is none of these. */
+const MIN_NARRATED_MOMENTS_WORDS = 6;
+
 const mentionne = (texte: string, themes: string[]): boolean => themes.some((m) => m.length > 0 && ` ${texte}`.includes(` ${m}`));
 
 type Preuve = { cible: string; statut: StatutFiche; citation: string };
@@ -300,7 +316,8 @@ function delegationsBornees(preuves: Preuve[], themesDe: (cible: string) => stri
 
 /** Applies the patch of ONE `notes-entretien` call. A section is "fournie" only if its source is "dit" AND its
  * quote appears verbatim (accents, case, punctuation aside) in a user message: an invented, reworded or agent-taken
- * quote proves nothing, the section stays "déduite". What the user said is confirmed
+ * quote proves nothing, the section stays "déduite". The messages sent by a card click prove nothing either (`isCardMessage`): what a
+ * card validates, the code settles itself. What the user said is confirmed
  * (a verified source on an unchanged section turns it to "fourni") but is never lost through an empty patch.
  * Delegations are bounded (`delegationsBornees`), and a delegation on an informative section (open questions, inventions) settles
  * nothing. The details (`details` of the output) follow the same rules; a detail said in vague terms is "incertain".
@@ -313,7 +330,8 @@ export function appliquerNotes(
   /** Sections the patch cannot touch (the frame of a designed project, `SECTIONS_CADRE`): their content and status stay as they are. */
   verrous: readonly string[] = [],
 ): Fiche {
-  const corpus = messagesUtilisateur.map(normaliser);
+  const authored = messagesUtilisateur.filter((m) => !isCardMessage(m));
+  const corpus = authored.map(normaliser);
   const o = objet(sortie);
   const modifications = objet(o.modifications);
 
@@ -335,13 +353,15 @@ export function appliquerNotes(
     const { section, origine, citation } = objet(s);
     if (typeof section !== "string" || !SECTIONS_CITABLES.includes(section)) continue;
     if ((origine !== "dit" && origine !== "delegue") || !citationVerifiee(citation, corpus)) continue;
-    if (origine === "delegue" && SECTIONS_INFORMATIVES.includes(section)) continue;
+    if (origine === "delegue" && (SECTIONS_INFORMATIVES.includes(section) || delegatesNothing(citation as string, authored))) continue;
+    if (origine === "dit" && section === "moments" && normaliser(citation as string).split(" ").length < MIN_NARRATED_MOMENTS_WORDS) continue;
     preuves.push({ cible: section, statut: origine === "dit" ? "fourni" : "delegue", citation: normaliser(citation as string) });
   }
   for (const s of Array.isArray(o.details) ? o.details : []) {
     const { detail, origine, citation } = objet(s);
     const cle = lireCleDetail(detail);
     if (!cle || (origine !== "dit" && origine !== "delegue") || !citationVerifiee(citation, corpus)) continue;
+    if (origine === "delegue" && delegatesNothing(citation as string, authored)) continue;
     preuves.push({ cible: `detail:${cle}`, statut: origine === "dit" ? "fourni" : "delegue", citation: normaliser(citation as string) });
   }
   const themesDe = (cible: string): string[] => {
@@ -361,7 +381,7 @@ export function appliquerNotes(
   const contexte = (citation: string): string => {
     const conv = conversation ?? [];
     for (let i = conv.length - 1; i >= 0; i--) {
-      if (conv[i]!.role !== "user" || !normaliser(conv[i]!.content).includes(citation)) continue;
+      if (conv[i]!.role !== "user" || isCardMessage(conv[i]!.content) || !normaliser(conv[i]!.content).includes(citation)) continue;
       const question = conv.slice(0, i).reverse().find((m) => m.role !== "user");
       return `${normaliser(conv[i]!.content)} ${question ? normaliser(question.content) : ""}`;
     }
@@ -559,7 +579,8 @@ export function manquesFiche(fiche: Fiche): string[] {
 
 /** The sheet is complete (decided in code): enough messages (two, three after a big first block), all the essentials settled (the moments:
  * enough for the duration and validated, except past `PLAFOND_MESSAGES_MOMENTS`), and the
- * details settled (said precisely or delegated); beyond `PLAFOND_MESSAGES_DETAILS` messages, the details no longer hold.
+ * details settled (said precisely or delegated); beyond `PLAFOND_MESSAGES_DETAILS` messages (card clicks aside), the details no longer
+ * hold. Never complete while the user's last message asks for something (`demandeAuScenariste`), unless they asked to stop.
  * `messagesUtilisateur`: the messages (the first tells whether it is a big block), or just their count (ordinary minimum). */
 export function ficheComplete(fiche: Fiche, messagesUtilisateur: number | readonly string[]): boolean {
   const nb = typeof messagesUtilisateur === "number" ? messagesUtilisateur : messagesUtilisateur.length;
@@ -568,9 +589,13 @@ export function ficheComplete(fiche: Fiche, messagesUtilisateur: number | readon
   // interview closes whatever is missing (the stop message delegates the rest: the notes fill it in and the summary lists it as assumed),
   // and it stays closed if they carry on.
   if (typeof messagesUtilisateur !== "number" && messagesUtilisateur.some(arretDemande)) return true;
+  const messages = typeof messagesUtilisateur === "number" ? null : messagesUtilisateur;
+  const last = messages?.[messages.length - 1];
+  if (last !== undefined && !isCardMessage(last) && demandeAuScenariste(last)) return false;
   const bloquants = essentielsManquants(fiche).filter((r) => r.cle !== "moments" || nb < PLAFOND_MESSAGES_MOMENTS);
   if (nb < min || bloquants.length > 0) return false;
-  return nb >= PLAFOND_MESSAGES_DETAILS || detailsAPreciser(fiche).length === 0;
+  const authoredCount = messages ? messages.filter((m) => !isCardMessage(m)).length : nb;
+  return authoredCount >= PLAFOND_MESSAGES_DETAILS || detailsAPreciser(fiche).length === 0;
 }
 
 /** The message the « Terminer l'entretien » button sends: a stop (`arretDemande`) AND a global delegation (`delegationGlobale`), so the
