@@ -6,6 +6,8 @@ import { DEPENDANCES_CHANGEMENT, REQUIS, fichePourAgent, demandeAuScenariste, es
 import { SECTIONS_BRIEF } from "./types";
 import { synopsisDejaValide } from "./chat-synopsis";
 import type { SentMessage } from "./card-messages";
+import { compactValues, expectedSheet, type ExpectedSheet, type SheetMessage } from "./sheet-flow";
+import { MAX_CHARACTER_SHEETS, sheetDecisions } from "./visual-sheet";
 
 export type MessageLlm = { role: "user" | "assistant"; content: string };
 
@@ -17,12 +19,50 @@ export function messagesPourLlm(messages: MessageLlm[]): MessageLlm[] {
   return messages[0]?.role === "assistant" ? [{ role: "user", content: "Bonjour." }, ...messages] : messages;
 }
 
-/** Compact serialization of the sheet (one-line JSON: the model re-reads it, it does not copy it word for word). */
-const brouillonEnTexte = (o: unknown): string => JSON.stringify(o);
+/** Compact serialization of the sheet (one-line JSON: the model re-reads it, it does not copy it word for word). The hex values of a
+ * validated sheet's colours (they carry a `role`) are for the screen only: left out. */
+const brouillonEnTexte = (o: unknown): string =>
+  JSON.stringify(o, (_key, v: unknown) => {
+    if (!v || typeof v !== "object" || !("hex" in v) || !("role" in v)) return v;
+    const { hex: _hex, ...rest } = v as Record<string, unknown>;
+    return rest;
+  });
 
 /** What the code tells the agent after applying the last message to the sheet: the essentials still to ask (`manques`), the
  * details to specify next (`details`, in order: costumes, sets, effects and props, continuity), or "it's complete". */
-export type RappelFiche = { manques: string[]; details?: string[]; complete: boolean; /** The user's messages as stored (card metadata). */ sent?: readonly SentMessage[] };
+export type RappelFiche = {
+  manques: string[];
+  details?: string[];
+  complete: boolean;
+  /** The user's messages as stored (card metadata). */
+  sent?: readonly SentMessage[];
+  /** The whole conversation as stored: where the mini sheets stand (lib/agents/sheet-flow.ts). Without it, no sheet is asked. */
+  history?: readonly SheetMessage[];
+};
+
+/** The sheet step of the note: which card this turn is about. */
+function sheetNote(expected: ExpectedSheet, history: readonly SheetMessage[]): string {
+  const { cible, nom, why } = expected;
+  const field = `champ « carteFiche » (cible « ${cible} »${nom ? `, nom exact « ${nom} »` : ""})`;
+  if (why === "others") return `il demande d'autres variantes. Ton sujet de ce tour : une nouvelle carte pour « ${nom} », différente des précédentes, dans le ${field}.`;
+  const subject =
+    cible === "personnage" ? (nom ? `la fiche du personnage « ${nom} »` : "la fiche du premier personnage principal du synopsis") : `la fiche du décor principal${nom ? ` « ${nom} »` : ""}`;
+  const characters = [...sheetDecisions(history).values()].filter((d) => d.cible === "personnage").length;
+  // The notes may not list every main character of the synopsis yet.
+  const unlisted = cible === "lieu" && characters < MAX_CHARACTER_SHEETS ? " Mais s'il reste un personnage principal du synopsis sans fiche, la sienne d'abord (cible « personnage »)." : "";
+  return `avant la suite, les mini fiches. Ton sujet de ce tour : ${subject}, dans le ${field}.${unlisted}`;
+}
+
+/** What the author decided on the sheets, for the screenwriter. */
+function sheetsRecap(history: readonly SheetMessage[]): string {
+  const decisions = [...sheetDecisions(history).values()];
+  const validated = decisions.flatMap((d) => (d.etat === "validee" ? [`\n- ${d.cible} « ${d.nom} » : ${compactValues(d.valeurs)}`] : []));
+  const skipped = decisions.filter((d) => d.etat === "passee").map((d) => `« ${d.nom} »`);
+  return [
+    validated.length ? `\n\n[Mini fiches validées par lui :${validated.join("")}]` : "",
+    skipped.length ? `\n\n[Mini fiches remises à plus tard : ${skipped.join(", ")}.]` : "",
+  ].join("");
+}
 
 /** Past the synopsis, an explicit request of the author is the ONLY subject of the turn: the note then names no other one. */
 const REQUEST_NOTE = "Il te demande quelque chose : ton sujet de ce tour est sa demande.";
@@ -65,10 +105,17 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
     : "";
   // The synopsis comes first (test feedback 2026-11-23): nothing else is dug before the user has validated one.
   const synopsisAFaire = !rappel.complete && !synopsisDejaValide(utilisateur);
+  const history = rappel.history ?? [];
+  // The mini sheets come right after the synopsis, before the essentials (lib/agents/sheet-flow.ts).
+  const expected = expectedSheet(fiche, history);
   if (synopsisAFaire) {
     contenu += `
 
 [État de l'entretien : première étape, le synopsis, pas encore validé.${premierBloc}${formatDit}]`;
+  } else if (expected && (expected.why === "others" || !rappel.complete)) {
+    contenu += `
+
+[État de l'entretien : ${sheetNote(expected, history)}${dejaDit}${formatDit}]`;
   } else if (rappel.complete) {
     const supposees = suppositions(fiche).map((k) => libelleSupposition(fiche, k));
     contenu += `
@@ -87,6 +134,7 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
 
 [État de l'entretien : tout ce qui se demande est noté${utilisateur.length < minMessagesFiche(utilisateur) ? ", mais l'entretien est encore jeune" : ""}.${request ? ` ${REQUEST_NOTE}` : ""}${premierBloc}${dejaDit}${formatDit}]`;
   }
+  if (!synopsisAFaire) contenu += sheetsRecap(history);
   return [...tous.slice(0, -1), { role: "user", content: contenu }];
 }
 

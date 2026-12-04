@@ -97,10 +97,11 @@ export function corpsPourSkill(skill: string, env: Env = process.env): Record<st
   }
 }
 
-/** Output token cap specific to a skill when no variable sets it. A conversation turn fits in ~600 tokens: beyond that, it is a
- * repetition loop (observed 2026-10-10, trace 755: 2 × 16,384 tokens, 10 minutes). A low cap cuts it off quickly. */
+/** Output token cap specific to a skill when no variable sets it. A conversation turn fits in ~600 tokens, one with a mini sheet card of
+ * three variants in ~2,500: far beyond that, it is a repetition loop (observed 2026-10-10, trace 755: 2 × 16,384 tokens, 10 minutes). A low
+ * cap cuts it off quickly. */
 const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
-  "conversation-agent": 3000,
+  "conversation-agent": 5000,
   // ≤ 300 expected tokens (6 references, 2 missing): beyond 800, the small skill loops.
   "references-plan": 800,
 };

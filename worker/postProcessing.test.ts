@@ -7,7 +7,7 @@ import { MESSAGE_VALIDER_SYNOPSIS, synopsisValide } from "../lib/agents/chat-syn
 import fixture from "../lib/agents/fixtures/entretien-lion.json";
 import { SECTIONS_CADRE, lireFiche, sectionsCitees, type Fiche } from "../lib/agents/sheet";
 import type { MessageConversation } from "../lib/agents/types";
-import { processInterviewNotes, visibleInterviewReply } from "./agents/postProcessing";
+import { closesInterview, processInterviewNotes, turnMessage, visibleInterviewReply } from "./agents/postProcessing";
 
 const validation = fixture.notes.find(({ trace }) => trace === 458)!;
 const messages = validation.entree.conversation.map(({ qui, texte }): MessageConversation => {
@@ -172,4 +172,28 @@ test("12. rejeu complet de l'entretien avec la copie du worker : à 486 les mome
   assert.equal(fixture.notes.at(-1)!.trace, 486);
   assert.equal(sheet.statuts.moments, "fourni");
   assert.deepEqual(sheet.contenu.moments, card.moments.map((m, i) => (card.tempsFort === i + 1 ? `${m} (temps fort)` : m)));
+});
+
+test("sous une mini fiche, rien d'autre ; la carte de changement reste prioritaire", () => {
+  const raw = { cible: "personnage", nom: "Le lion", variantes: [{ nature: "creature", nom: "Le lion", espece: "lion", corps: "massif", palette: [{ role: "corps", nom: "ocre" }] }] };
+  const output = { reponse: "Voici le lion.", synopsis: "x".repeat(60), sequence: { moments: ["a", "b"] }, questions: { sujet: "s", questions: [{ question: "q ?" }] }, carteFiche: raw };
+  const choice = { multiple: false, options: [{ libelle: "A" }, { libelle: "Je te laisse décider" }] };
+  const message = turnMessage(output, choice, null);
+  assert.deepEqual(Object.keys(message).filter((k) => !["role", "content", "at"].includes(k)), ["carteFiche"]);
+  const changed = turnMessage(output, choice, { points: [] } as never);
+  assert.ok(changed.changement && !changed.carteFiche);
+  assert.equal(visibleInterviewReply("Je remplis `carteFiche`.", true), "Voici la carte pour poursuivre.");
+});
+
+test("une mini fiche en attente retient la clôture ; sa décision la libère, même si la fiche était déjà complète", () => {
+  const complete: Fiche = {
+    contenu: { arc: "A", genreTon: "T", personnages: [{ nom: "L", tenue: { coupe: "c", couleurs: "ocre", matieres: "lin" } }], moments: ["a", "b"], style: { nom: "s" }, rythme: "r", dureeEpisodeSecondes: 20, lieux: [{ nom: "X", aspect: { lumiere: "l", matieres: "bois", palette: "ocre" } }], musique: "aucune" },
+    statuts: { arc: "fourni", genreTon: "fourni", personnages: "fourni", moments: "fourni", fin: "fourni", style: "fourni", rythme: "fourni", dureeEpisodeSecondes: "fourni" },
+    details: { "tenue:l": "fourni", "lieu:x": "fourni", raccords: "delegue" },
+  };
+  const sent = ["Une idée.", "Un détail.", "La fiche de X : plus tard."];
+  const settled: Fiche = { ...complete, contenu: { ...complete.contenu, personnages: [{ nom: "L", tenue: { coupe: "c", couleurs: "ocre", matieres: "lin", evolution: "aucune" } }] }, details: { ...complete.details, raccords: "fourni" } };
+  assert.equal(closesInterview(settled, false, sent, false, true), false, "tant qu'une fiche attend");
+  assert.equal(closesInterview(settled, true, sent, false), false, "complète depuis avant, sans fiche en attente : rien à annoncer");
+  assert.equal(closesInterview(settled, true, sent, false, true), true);
 });

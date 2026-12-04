@@ -3,11 +3,13 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { controleurPourSkill } from "../llm/checks";
 import { chargerSkill } from "../llm/skills";
 import { valider } from "../llm/validation";
 import { entreeTour } from "./brief-input";
 import { normaliserChoix } from "./choice";
 import { MESSAGE_VALIDER_SYNOPSIS } from "./chat-synopsis";
+import { normaliseSheetCard } from "./sheet-card";
 import type { Fiche } from "./sheet";
 import lion from "./fixtures/entretien-lion.json";
 
@@ -97,6 +99,27 @@ test("schéma : ce que le code sait rattraper ne fait pas perdre le tour", () =>
   };
   assert.deepEqual(valider(skill.schema, turn(tolerated)), { ok: true });
   assert.ok(normaliserChoix(tolerated));
+});
+
+const SHEET = {
+  cible: "personnage",
+  nom: "Le lion",
+  variantes: [1, 2, 3].map((n) => ({
+    nature: "creature", resume: `Version ${n}`, nom: "Le lion", palette: [{ role: "corps", nom: "ocre", hex: "#cc7722" }, { role: "yeux", nom: "ambre" }],
+    espece: "lion", taille: "haut comme un cheval", corps: "massif", revetement: "pelage", tete: "crinière sombre", accessoires: [], signe: "oreille fendue",
+  })),
+  conseillee: 1,
+  raison: "La plus lisible.",
+};
+
+test("schéma : la mini fiche à trois variantes passe, sa forme est gardée par le normaliseur", () => {
+  const sortie = { reflexion: "r", reponse: "Voilà.", resteADefinir: [], carteFiche: SHEET };
+  assert.deepEqual(valider(skill.schema, sortie), { ok: true });
+  assert.equal(normaliseSheetCard(sortie.carteFiche)?.variantes.length, 3);
+  assert.deepEqual(controleurPourSkill("conversation-agent", [])!(sortie), []);
+  assert.equal(controleurPourSkill("conversation-agent", [])!({ ...sortie, carteFiche: { ...SHEET, variantes: [{ nature: "creature", resume: "r", nom: "L", palette: [] }] } }).length, 1);
+  assert.match(skill.systeme, /Mini sheets/);
+  assert.ok(skill.systeme.includes("avant la suite, les mini fiches") && skill.systeme.includes("il demande d'autres variantes") && skill.systeme.includes("Mini fiches validées par lui"));
 });
 
 const interview = [
