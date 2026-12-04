@@ -7,7 +7,8 @@ import { SECTIONS_BRIEF } from "./types";
 import { synopsisDejaValide } from "./chat-synopsis";
 import type { SentMessage } from "./card-messages";
 import { compactValues, expectedSheet, type ExpectedSheet, type SheetMessage } from "./sheet-flow";
-import { MAX_CHARACTER_SHEETS, sheetDecisions } from "./visual-sheet";
+import { SHEET_SECTIONS, hasVisual } from "./sheet-values";
+import { sheetDecisions, sheetKey, type SheetDecision } from "./visual-sheet";
 
 export type MessageLlm = { role: "user" | "assistant"; content: string };
 
@@ -41,22 +42,57 @@ export type RappelFiche = {
 };
 
 /** The sheet step of the note: which card this turn is about. */
-function sheetNote(expected: ExpectedSheet, history: readonly SheetMessage[]): string {
+function sheetNote(expected: ExpectedSheet): string {
   const { cible, nom, why } = expected;
   const field = `champ « carteFiche » (cible « ${cible} »${nom ? `, nom exact « ${nom} »` : ""})`;
   if (why === "others") return `il demande d'autres variantes. Ton sujet de ce tour : une nouvelle carte pour « ${nom} », différente des précédentes, dans le ${field}.`;
   const subject =
     cible === "personnage" ? (nom ? `la fiche du personnage « ${nom} »` : "la fiche du premier personnage principal du synopsis") : `la fiche du décor principal${nom ? ` « ${nom} »` : ""}`;
-  const characters = [...sheetDecisions(history).values()].filter((d) => d.cible === "personnage").length;
-  // The notes may not list every main character of the synopsis yet.
-  const unlisted = cible === "lieu" && characters < MAX_CHARACTER_SHEETS ? " Mais s'il reste un personnage principal du synopsis sans fiche, la sienne d'abord (cible « personnage »)." : "";
+  const unlisted = expected.unlisted ? " Mais s'il reste un personnage principal du synopsis sans fiche, la sienne d'abord (cible « personnage »)." : "";
   return `avant la suite, les mini fiches. Ton sujet de ce tour : ${subject}, dans le ${field}.${unlisted}`;
 }
 
-/** What the author decided on the sheets, for the screenwriter. */
-function sheetsRecap(history: readonly SheetMessage[]): string {
+const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** The fields a validated sheet wrote on its entry (lib/agents/sheet-write.ts), left out of the note's film sheet: the recap says them. */
+const WRITTEN = {
+  personnages: { top: ["age", "apparence", "reconnaissable", "visuel"], sub: "tenue", fields: ["coupe", "couleurs", "matieres", "accessoires", "signeDistinctif", "pieces", "nuancier"] },
+  lieux: { top: ["description", "visuel"], sub: "aspect", fields: ["lumiere", "matieres", "palette", "nuancier"] },
+} as const;
+
+const without = (o: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+
+const isEntryOf = (d: SheetDecision, entry: unknown): d is Extract<SheetDecision, { etat: "validee" }> => {
+  const nom = record(entry).nom;
+  return d.etat === "validee" && typeof nom === "string" && [d.nom, d.valeurs.nom].some((n) => sheetKey(d.cible, n) === sheetKey(d.cible, nom));
+};
+
+/** The film sheet's content with every validated sheet said once, in the recap: its entry keeps what the sheet did not write. */
+function withoutSheetFields(content: Record<string, unknown>, decisions: readonly SheetDecision[]): Record<string, unknown> {
+  const res = { ...content };
+  for (const [section, cible] of Object.entries(SHEET_SECTIONS) as [keyof typeof WRITTEN, string][]) {
+    if (!Array.isArray(res[section])) continue;
+    const { top, sub, fields } = WRITTEN[section];
+    res[section] = (res[section] as unknown[]).map((entry) => {
+      if (!hasVisual(entry)) return entry;
+      if (!decisions.some((d) => d.cible === cible && isEntryOf(d, entry))) return without(record(entry), ["visuel"]);
+      const kept = without(record(entry), top);
+      const inner = without(record(kept[sub]), fields);
+      return Object.keys(inner).length ? { ...kept, [sub]: inner } : without(kept, [sub]);
+    });
+  }
+  return res;
+}
+
+/** What the author decided on the sheets, for the screenwriter. A sheet whose entry was since corrected by hand (it lost its `visuel`)
+ * is only named: the film sheet says it. */
+function sheetsRecap(fiche: Fiche, history: readonly SheetMessage[]): string {
   const decisions = [...sheetDecisions(history).values()];
-  const validated = decisions.flatMap((d) => (d.etat === "validee" ? [`\n- ${d.cible} « ${d.nom} » : ${compactValues(d.valeurs)}`] : []));
+  const corrected = (d: SheetDecision) => {
+    const list = fiche.contenu[d.cible === "personnage" ? "personnages" : "lieux"];
+    return (Array.isArray(list) ? list : []).some((x) => isEntryOf(d, x) && !hasVisual(x));
+  };
+  const validated = decisions.flatMap((d) => (d.etat === "validee" ? [`\n- ${d.cible} « ${d.nom} » : ${corrected(d) ? "corrigée depuis, voir la fiche de notes" : compactValues(d.valeurs)}`] : []));
   const skipped = decisions.filter((d) => d.etat === "passee").map((d) => `« ${d.nom} »`);
   return [
     validated.length ? `\n\n[Mini fiches validées par lui :${validated.join("")}]` : "",
@@ -77,7 +113,10 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
   const tous = messagesPourLlm(messages);
   const dernier = tous[tous.length - 1];
   if (!dernier || dernier.role !== "user") return tous;
-  let contenu = `${dernier.content}\n\n${MARQUE_FICHE} (tenue par l'application d'après la conversation : ce que tu sais déjà)]\n${brouillonEnTexte(fichePourAgent(fiche))}`;
+  const history = rappel.history ?? [];
+  // Under a change card the note carries no recap: the entries then keep what their sheet wrote.
+  const film = withoutSheetFields(fichePourAgent(fiche), changements.length ? [] : [...sheetDecisions(history).values()]);
+  let contenu = `${dernier.content}\n\n${MARQUE_FICHE} (tenue par l'application d'après la conversation : ce que tu sais déjà)]\n${brouillonEnTexte(film)}`;
   // Under a change card, the card is the only subject: the note stops there (nothing else to ask before the user has decided).
   if (changements.length) return [...tous.slice(0, -1), { role: "user", content: `${contenu}\n\n${noteChangements(changements)}` }];
   // The moments are settled only when there are enough of them: a validated but too short sequence is still to dig into.
@@ -105,7 +144,6 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
     : "";
   // The synopsis comes first (test feedback 2026-11-23): nothing else is dug before the user has validated one.
   const synopsisAFaire = !rappel.complete && !synopsisDejaValide(utilisateur);
-  const history = rappel.history ?? [];
   // The mini sheets come right after the synopsis, before the essentials (lib/agents/sheet-flow.ts).
   const expected = expectedSheet(fiche, history);
   if (synopsisAFaire) {
@@ -115,7 +153,7 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
   } else if (expected && (expected.why === "others" || !rappel.complete)) {
     contenu += `
 
-[État de l'entretien : ${sheetNote(expected, history)}${dejaDit}${formatDit}]`;
+[État de l'entretien : ${sheetNote(expected)}${dejaDit}${formatDit}]`;
   } else if (rappel.complete) {
     const supposees = suppositions(fiche).map((k) => libelleSupposition(fiche, k));
     contenu += `
@@ -134,7 +172,7 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
 
 [État de l'entretien : tout ce qui se demande est noté${utilisateur.length < minMessagesFiche(utilisateur) ? ", mais l'entretien est encore jeune" : ""}.${request ? ` ${REQUEST_NOTE}` : ""}${premierBloc}${dejaDit}${formatDit}]`;
   }
-  if (!synopsisAFaire) contenu += sheetsRecap(history);
+  if (!synopsisAFaire) contenu += sheetsRecap(fiche, history);
   return [...tous.slice(0, -1), { role: "user", content: contenu }];
 }
 

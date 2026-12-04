@@ -6,7 +6,9 @@ import { MESSAGE_VALIDER_SYNOPSIS } from "./chat-synopsis";
 import duel from "./fixtures/entretien-duel.json";
 import lion from "./fixtures/entretien-lion.json";
 import { PLAFOND_MESSAGES_FERME, lireFiche, type Fiche } from "./sheet";
-import { adoptExpectedName, coveredBySheet, expectedSheet, pendingSheet, turnSheetCard } from "./sheet-flow";
+import { controleurPourSkill } from "../llm/checks";
+import { adoptExpectedName, coveredBySheet, expectedSheet, pendingSheet, readTurnCard, sheetTurn, turnSheetCard } from "./sheet-flow";
+import { writeSheet } from "./sheet-write";
 import type { MessageConversation } from "./types";
 import { sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, type SheetCard, type SheetVariant } from "./visual-sheet";
 
@@ -26,7 +28,7 @@ test("ordre des fiches : les personnages un à un, puis le décor principal ; va
   assert.deepEqual(pendingSheet(sheet, start), { cible: "personnage", nom: "Le Maître" });
   assert.deepEqual(pendingSheet(sheet, firstDone), { cible: "personnage", nom: "L'Élève" });
   const both = [...firstDone, skipped("L'Élève")];
-  assert.deepEqual(pendingSheet(sheet, both), { cible: "lieu", nom: "L'arène" });
+  assert.deepEqual(pendingSheet(sheet, both), { cible: "lieu", nom: "L'arène", unlisted: true });
   assert.equal(pendingSheet(sheet, [...both, validated("L'arène", "lieu")]), null);
 });
 
@@ -34,6 +36,11 @@ test("ordre des fiches : sans personnage noté, celui du synopsis ; trois person
   assert.deepEqual(pendingSheet({ contenu: {}, statuts: {} }, start), { cible: "personnage", nom: null });
   const crowd: Fiche = { contenu: { personnages: ["A", "B", "C", "D"].map((nom) => ({ nom })) }, statuts: {} };
   assert.deepEqual(pendingSheet(crowd, [...start, validated("A"), validated("B"), skipped("C")]), { cible: "lieu", nom: null });
+  // A sheet the author asked for beyond the main ones consumes nothing, and a secondary set does not settle the main one.
+  assert.deepEqual(pendingSheet(crowd, [...start, skipped("Z"), validated("Y"), validated("A")]), { cible: "personnage", nom: "B" });
+  const cave: Fiche = { contenu: { personnages: [{ nom: "A" }], lieux: [{ nom: "La grotte" }, { nom: "La plage" }] }, statuts: {} };
+  assert.deepEqual(pendingSheet(cave, [...start, validated("A"), skipped("La plage", "lieu")]), { cible: "lieu", nom: "La grotte", unlisted: true });
+  assert.equal(pendingSheet(cave, [...start, validated("A"), skipped("La grotte", "lieu")]), null);
   // The sheet proposed as « Le Maître » was renamed « Daigo » in the film sheet.
   assert.deepEqual(pendingSheet({ contenu: { personnages: [{ nom: "Daigo" }, { nom: "L'Élève" }] }, statuts: {} }, firstDone), { cible: "personnage", nom: "L'Élève" });
 });
@@ -42,6 +49,8 @@ test("les bornes libèrent les fiches ; une conversation déjà passée aux mome
   assert.equal(pendingSheet(sheet, [...start, said("Terminons l'entretien ici : je te laisse tout le reste.", { via: "arret" })]), null);
   const long = [...start, ...Array.from({ length: PLAFOND_MESSAGES_FERME }, () => said("Encore un détail."))];
   assert.equal(pendingSheet(sheet, long), null);
+  const others = Array.from({ length: PLAFOND_MESSAGES_FERME - 1 }, () => said(sheetOthersMessage("Le Maître"), { via: "fiche-autres" }));
+  assert.equal(pendingSheet(sheet, [...start, ...others]), null, "des « D'autres variantes » sans fin finissent par libérer l'entretien");
   assert.equal(pendingSheet(sheet, [...start, agent("La suite :"), said(messageValiderSequence(null), { via: "sequence" })]), null);
   const moments: Fiche = { contenu: { ...sheet.contenu, moments: ["a", "b"] }, statuts: { moments: "fourni" } };
   assert.equal(pendingSheet(moments, [...start, agent("Un ton ?"), said("Léger.")]), null);
@@ -55,10 +64,17 @@ const note = (history: MessageConversation[], rappel: { complete?: boolean; manq
 test("note : la fiche due avant les essentiels, la liste des décisions ensuite, sans hex", () => {
   assert.match(note(start), /avant la suite, les mini fiches\. Ton sujet de ce tour : la fiche du personnage « Le Maître », dans le champ « carteFiche » \(cible « personnage », nom exact « Le Maître »\)/);
   assert.ok(!/voici ce qui reste/.test(note(start)));
-  const next = note(firstDone);
+  const written = writeSheet(sheet, { cible: "personnage", nom: "Le Maître", valeurs: values }, start);
+  assert.ok(written.ok);
+  const next = note(firstDone, {}, written.fiche);
+  assert.match(next, /"personnages":\[\{"nom":"Daigo","role":"","tenue":\{"statut":"fourni"\}|"personnages":\[\{"nom":"Daigo"/);
+  assert.ok(!next.includes("visuel") && !next.includes("#4a4e57"));
+  assert.equal(next.split("52 ans").length, 2, "les valeurs validées ne sont dites qu'une fois");
+  assert.equal(next.split("ardoise").length, 2);
+  // Corrected by hand in the brief (the entry lost its `visuel`): the film sheet says it, the recap only names it.
+  assert.match(note(firstDone), /« Le Maître » : corrigée depuis, voir la fiche de notes/);
   assert.match(next, /la fiche du personnage « L'Élève »/);
   assert.match(next, /Mini fiches validées par lui :\n- personnage « Le Maître » : \{"nature":"humanoide","nom":"Daigo"/);
-  assert.ok(!next.includes("#4a4e57"));
   const set = note([...firstDone, skipped("L'Élève")]);
   assert.match(set, /la fiche du décor principal « L'arène ».*s'il reste un personnage principal du synopsis sans fiche/);
   assert.match(set, /Mini fiches remises à plus tard : « L'Élève »\./);
@@ -91,7 +107,53 @@ test("carte sous le tour : nom attendu adopté, jamais avant le synopsis ni just
   const other = (nom: string, last = "") => adoptExpectedName({ ...proposal, nom }, expected, ["Le Maître", "L'Élève"], last).nom;
   assert.equal(other("Le Maître"), "Le Maître", "un autre connu garde son nom");
   assert.equal(other("Le marchand", "Fais la fiche du marchand"), "Le marchand", "celui que l'auteur nomme aussi");
-  assert.equal(other("La disciple"), "L'Élève");
+  assert.equal(other("La jeune élève"), "L'Élève");
+  assert.equal(other("La disciple"), "La disciple", "sans mot en commun, c'est un autre sujet");
+});
+
+const humanCard = (nom: string, cible = "personnage") => ({
+  cible,
+  nom,
+  variantes: [cible === "lieu" ? { description: "Du sable", palette: [{ role: "sol", nom: "sable" }] } : { nature: "humanoide", age: "20 ans", visage: "rond", palette: [{ role: "principale", nom: "ocre" }] }],
+});
+
+test("le sujet du tour : carte attendue absente ou d'un autre sujet, un problème ; les exceptions bornées passent", () => {
+  const due = sheetTurn(sheet, firstDone)!;
+  assert.match(readTurnCard(undefined, due).problem!, /La carte attendue manque.*nom exact « L'Élève »/);
+  assert.match(readTurnCard({ cible: "personnage", nom: "X", variantes: [] }, due).problem!, /inexploitable/);
+  for (const wrong of [humanCard("La plage", "lieu"), humanCard("Le Maître")]) {
+    const r = readTurnCard(wrong, due);
+    assert.equal(r.card, null);
+    assert.ok(r.problem);
+  }
+  assert.equal(readTurnCard(humanCard("La jeune élève"), due).card?.nom, "L'Élève");
+  assert.ok(readTurnCard(humanCard("Le marchand"), due).problem);
+  // A change of a validated sheet, typed in the chat, comes before the due sheet.
+  const retouch = sheetTurn(sheet, [...firstDone, agent("Ok ?"), said("Rends Daigo plus vieux.")])!;
+  assert.equal(readTurnCard(humanCard("Daigo"), retouch).card?.nom, "Le Maître");
+  assert.equal(readTurnCard(humanCard("Le marchand"), sheetTurn(sheet, [...firstDone, said("Fais la fiche du marchand.")])!).card?.nom, "Le marchand");
+  // At the set step, a main character the notes do not list yet may come first; another set may not.
+  const setStep = sheetTurn(sheet, [...firstDone, skipped("L'Élève")])!;
+  assert.equal(readTurnCard(humanCard("Le rival"), setStep).card?.nom, "Le rival");
+  assert.equal(readTurnCard(humanCard("L'arène céleste", "lieu"), setStep).card?.nom, "L'arène");
+  assert.ok(readTurnCard(humanCard("La plage", "lieu"), setStep).problem);
+});
+
+test("« D'autres variantes » : la même cible et la même identité, sinon un problème", () => {
+  const turn = sheetTurn(sheet, [...start, agent("Voici.", { carteFiche: proposal }), said(sheetOthersMessage("Le Maître"), { via: "fiche-autres" })])!;
+  assert.equal(readTurnCard(humanCard("Le Maître"), turn).problem, null);
+  for (const wrong of [humanCard("L'Élève"), humanCard("Le Maître", "lieu"), undefined]) assert.ok(readTurnCard(wrong, turn).problem);
+});
+
+test("le contrôle du skill : mêmes faits que le rangement, aucun sous une carte de changement, un seul renvoi (exécuteur)", () => {
+  const check = (options: unknown) => controleurPourSkill("conversation-agent", [], options);
+  const turn = sheetTurn(sheet, firstDone);
+  assert.equal(check({ sheetTurn: JSON.parse(JSON.stringify(turn)) })!({ reponse: "r" }).length, 1);
+  assert.equal(check({ sheetTurn: null }), undefined);
+  assert.deepEqual(check({})!({ reponse: "r" }), []);
+  // A retouch is judged over the validated values.
+  const partial = { carteFiche: { cible: "personnage", nom: "Daigo", variantes: [{ cheveux: "courts" }] } };
+  assert.deepEqual(check({ sheetTurn: sheetTurn(sheet, [...firstDone, said("Rends Daigo chauve.")]) })!(partial), []);
 });
 
 test("détails : ce qu'une fiche validée dit ne se redemande pas", () => {

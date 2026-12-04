@@ -14,7 +14,7 @@ import { arretDemande, demandeAuScenariste } from "../../lib/agents/sheet";
 import { isChangeDecision, isSheetAction, type SentMessage } from "../../lib/agents/card-messages";
 import { renameToValidated } from "../../lib/agents/sheet-write";
 import { normaliseSheetCard } from "../../lib/agents/sheet-card";
-import { coveredBySheet, pendingSheet, turnSheetCard } from "../../lib/agents/sheet-flow";
+import { coveredBySheet, pendingSheet, sheetTurn, turnSheetCard } from "../../lib/agents/sheet-flow";
 import type { SheetCard } from "../../lib/agents/visual-sheet";
 import { carteChangement, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
 import { normaliserQuestions } from "../../lib/agents/chat-questions";
@@ -178,7 +178,8 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
       pourLaNote,
     ),
     but: "tour",
-    ...(carte ? { options: { changement: carte } } : {}),
+    // `sheetTurn`: what the card of the output is checked against (lib/llm/checks.ts); none expected under a change card.
+    options: carte ? { changement: carte, sheetTurn: null } : { sheetTurn: sheetTurn(fiche, history) ?? undefined },
     projectId: conv.projectId,
     conversationId: conv.id,
   });
