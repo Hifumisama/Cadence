@@ -133,7 +133,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
                 {m.decision ? null : m.via ? (
                   <p className="cn-trace">
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12l5 5L19 8" /></svg>
-                    {traceMessage(m.via, m.content)}
+                    {traceMessage(m.via, m.content, m.choisis)}
                   </p>
                 ) : <p className={`cn-msg ${m.role === "user" ? "is-moi" : "is-agent"}`}>{m.content}</p>}
                 {m.sequence ? (

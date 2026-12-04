@@ -6,8 +6,9 @@ export const VIAS = ["sequence", "questions", "choix", "autres", "suite", "arret
 export type ViaMessage = (typeof VIAS)[number];
 export const estVia = (v: unknown): v is ViaMessage => (VIAS as readonly unknown[]).includes(v);
 
-/** The discreet line shown instead of the bubble. */
-export function traceMessage(via: ViaMessage, contenu: string): string {
+/** The discreet line shown instead of the bubble. `choisis`: the labels the user kept on a choice card (stored with the message); the
+ * text then carries each option's description and colours in parentheses, which the line does not show. */
+export function traceMessage(via: ViaMessage, contenu: string, choisis?: string[]): string {
   switch (via) {
     case "sequence": {
       const m = /temps fort\s*:\s*moment\s*(\d+)/i.exec(contenu);
@@ -22,6 +23,7 @@ export function traceMessage(via: ViaMessage, contenu: string): string {
       return `Réponses envoyées : ${reponses.join(" · ")}`;
     }
     case "choix":
+      if (choisis?.length) return `Choisi : ${choisis.join(", ")}`;
       return `Choisi : ${contenu.replace(/\s*\(couleurs\s*:[^)]*\)/gi, "")}`;
     case "autres":
       return "Autres propositions demandées";

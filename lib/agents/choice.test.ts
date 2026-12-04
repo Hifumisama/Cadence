@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { choixActif, formulerReponse, normaliserChoix, selectionValide } from "./choice";
 import type { MessageConversation } from "./types";
 
@@ -74,6 +75,30 @@ test("le texte de la réponse suit l'ordre des options, et reprend les libellés
   const c = normaliserChoix({ multiple: true, options: [{ libelle: "A" }, { libelle: "B" }, { libelle: "C" }, DECIDER] })!;
   assert.equal(formulerReponse(c, ["C", "A"]), "A, C");
   assert.equal(formulerReponse(c, ["B"]), "B");
+});
+
+test("la réponse reprend la description entre parenthèses (fixture du duel, traces 520 à 524)", () => {
+  const duel = JSON.parse(readFileSync(new URL("./fixtures/entretien-duel.json", import.meta.url), "utf-8")) as { scenariste: { sortie: { choix: unknown } }[] };
+  const choix = normaliserChoix(duel.scenariste[11]!.sortie.choix)!;
+  assert.equal(formulerReponse(choix, ["Noble & Spirituel"]), "Noble & Spirituel (Soie lourde et cuir fin, bleu nuit et argent.)");
+  assert.equal(formulerReponse(choix, ["Je te laisse décider"]), "Je te laisse décider", "la délégation reste le libellé seul");
+  assert.equal(selectionValide(choix, ["Noble & Spirituel"]), true, "la sélection se valide sur le libellé, pas sur le texte envoyé");
+});
+
+test("la réponse d'une carte à palette reprend la description, puis les couleurs et les matières", () => {
+  const c = normaliserChoix({
+    multiple: true,
+    options: [
+      { libelle: "Ocre", description: "Chaud et sobre", couleurs: [{ nom: "Ocre", hex: "#b7791f" }, { nom: "Brun", hex: "#5b4636" }], matieres: "lin brut" },
+      { libelle: "Gris", description: "Froid", couleurs: [{ nom: "Gris", hex: "#6b7280" }, { nom: "Noir", hex: "#111114" }] },
+      { libelle: "Nu", description: "Sans couleur" },
+      DECIDER,
+    ],
+  })!;
+  assert.equal(
+    formulerReponse(c, ["Ocre", "Gris", "Nu"]),
+    "Ocre (Chaud et sobre ; couleurs : Ocre #b7791f, Brun #5b4636 ; matières : lin brut), Gris (Froid ; couleurs : Gris #6b7280, Noir #111114), Nu (Sans couleur)",
+  );
 });
 
 test("les cartes ne répondent que si le dernier message est celui de l'agent", () => {
