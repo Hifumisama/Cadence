@@ -1,7 +1,7 @@
 import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerStructureScenario } from "../agents/screenplay-checks";
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
-import { immobiliteDansNotes } from "../agents/sheet";
+import { delegatedLooksLeftBlank, immobiliteDansNotes } from "../agents/sheet";
 import { contexteDepuisEntree, controlerSortieIterationPlan, type SortieIterationPlan } from "../agents/iteration-clip";
 import { problemesDeRelecture, type EntreeRelecture, type SortieRelecture } from "../agents/review";
 import {
@@ -62,7 +62,8 @@ export function controleurPourSkill(skill: string, entree: unknown): Controleur 
   }
   if (skill === "notes-entretien") {
     // Stillness written as a character's quality or as a moment (project 259): the screenplay obeys it and the film stands still.
-    return (json) => immobiliteDansNotes(json);
+    // And an outfit or a set left to the agent comes out with its colours and materials, else it is asked again.
+    return (json) => [...immobiliteDansNotes(json), ...delegatedLooksLeftBlank(json, entree)];
   }
   if (skill === "traitement-episode") {
     const e = (entree ?? {}) as { nombreDeScenes?: { min: number; max: number }; briefExtrait?: { moments?: unknown } | null };

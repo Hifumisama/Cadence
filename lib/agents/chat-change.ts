@@ -1,5 +1,5 @@
 import { DUREE_MAX_SECONDES, DUREE_MIN_SECONDES, LANGUES_DIALOGUES, SANS_DIALOGUE, type Conception } from "../projects/design";
-import { DEPENDANCES_CHANGEMENT, demandesSurLeCadre, sectionsCitees, valeurVide, type ChangementFiche, type Fiche, type StatutFiche } from "./sheet";
+import { DEPENDANCES_CHANGEMENT, demandesSurLeCadre, sectionsCitees, valeurVide, type ChangementFiche, type Fiche, type SpokenTurn, type StatutFiche } from "./sheet";
 import { SECTIONS_BRIEF } from "./types";
 
 /** The « changement de direction » card (2026-11-18, mock-up C1): when the user changes something already settled (the story: genre, heart,
@@ -153,8 +153,8 @@ export function pointsDetailles(cle: string, avant: unknown, apres: unknown): Om
 
 /** The frame changes the user asked for in their last message: a locked section the notes wanted to write, quoted (`dit`) in that message,
  * with a value the design accepts and that differs from the current one. */
-export function pointsCadre(fiche: Fiche, sortie: unknown, verrous: readonly string[], messagesUtilisateur: string[]): { cle: string; valeur: number | string }[] {
-  const citees = sectionsCitees(sortie, messagesUtilisateur);
+export function pointsCadre(fiche: Fiche, sortie: unknown, verrous: readonly string[], messagesUtilisateur: string[], conversation: readonly SpokenTurn[] = []): { cle: string; valeur: number | string }[] {
+  const citees = sectionsCitees(sortie, messagesUtilisateur, conversation, fiche.contenu);
   return demandesSurLeCadre(fiche, sortie, verrous)
     .filter((d) => (CADRE_MODIFIABLE as readonly string[]).includes(d.cle) && citees.has(d.cle))
     .map((d) => ({ cle: d.cle, valeur: valeurCadre(d.cle, d.valeur) }))
