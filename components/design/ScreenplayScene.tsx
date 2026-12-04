@@ -107,7 +107,6 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
     }
   };
 
-  const manque = conv.notes.filter((n) => n.requis && n.statut === "absent").length;
   const essentielsOuverts = conv.notes.filter((n) => n.requis && !essentielRegle(n, conv.synopsis?.sequence.missing ?? 0)).map((n) => (COURT[n.cle] ?? n.libelle).toLowerCase());
   // The proposed sequences: the last card is the live one; the notes tell whether it was validated (lib/agents/chat-sequence.ts).
   const derniereSequence = conv.messages.reduce((k, m, i) => (m.sequence ? i : k), -1);
@@ -235,7 +234,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
               <span>Tu peux voir le clap, ou continuer à discuter pour affiner : les notes se mettent à jour à chaque message.</span>
             </div>
           ) : (
-            <p className="cn-fiche-pied">{dejaCommence ? (manque ? `Il reste ${manque} sujet${manque > 1 ? "s" : ""} à aborder.` : "Le scénariste vérifie les derniers points.") : "Ce que le scénariste retient se lit dans la Fiche du film, en direct. Rien n’est figé : tout se corrige ensuite."}</p>
+            <p className="cn-fiche-pied">{dejaCommence ? (essentielsOuverts.length ? `Il reste à trancher : ${essentielsOuverts.join(", ")}.` : "Le scénariste vérifie les derniers points.") : "Ce que le scénariste retient se lit dans la Fiche du film, en direct. Rien n’est figé : tout se corrige ensuite."}</p>
           )}
         </aside>
       </div>

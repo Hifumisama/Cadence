@@ -5,6 +5,7 @@
 import { DEPENDANCES_CHANGEMENT, REQUIS, fichePourAgent, demandeAuScenariste, essentielsManquants, libelleDetail, minMessagesFiche, momentsDeFiche, momentsRequis, momentsTranches, premierMessageGrosBloc, suppositions, valeurVide, type ChangementFiche, type Fiche } from "./sheet";
 import { SECTIONS_BRIEF } from "./types";
 import { synopsisDejaValide } from "./chat-synopsis";
+import type { SentMessage } from "./card-messages";
 
 export type MessageLlm = { role: "user" | "assistant"; content: string };
 
@@ -21,7 +22,7 @@ const brouillonEnTexte = (o: unknown): string => JSON.stringify(o);
 
 /** What the code tells the agent after applying the last message to the sheet: the essentials still to ask (`manques`), the
  * details to specify next (`details`, in order: costumes, sets, effects and props, continuity), or "it's complete". */
-export type RappelFiche = { manques: string[]; details?: string[]; complete: boolean };
+export type RappelFiche = { manques: string[]; details?: string[]; complete: boolean; /** The user's messages as stored (card metadata). */ sent?: readonly SentMessage[] };
 
 /** Past the synopsis, an explicit request of the author is the ONLY subject of the turn: the note then names no other one. */
 const REQUEST_NOTE = "Il te demande quelque chose : ton sujet de ce tour est sa demande.";
@@ -37,7 +38,8 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
   const dernier = tous[tous.length - 1];
   if (!dernier || dernier.role !== "user") return tous;
   let contenu = `${dernier.content}\n\n${MARQUE_FICHE} (tenue par l'application d'après la conversation : ce que tu sais déjà)]\n${brouillonEnTexte(fichePourAgent(fiche))}`;
-  if (changements.length) contenu += `\n\n${noteChangements(changements)}`;
+  // Under a change card, the card is the only subject: the note stops there (nothing else to ask before the user has decided).
+  if (changements.length) return [...tous.slice(0, -1), { role: "user", content: `${contenu}\n\n${noteChangements(changements)}` }];
   // The moments are settled only when there are enough of them: a validated but too short sequence is still to dig into.
   const tranches = REQUIS.filter((r) => (r.cle === "moments" ? momentsTranches(fiche) : fiche.statuts[r.cle] === "fourni" || fiche.statuts[r.cle] === "delegue")).map((r) => r.libelle.replace(/ \(.*\)$/, ""));
   const dejaDit = tranches.length ? ` Déjà tranché par l'utilisateur, à ne JAMAIS redemander : ${tranches.join(" ; ")}.` : "";
@@ -57,7 +59,7 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
   const vises = momentsRequis(fiche.contenu.dureeEpisodeSecondes);
   const notes = momentsDeFiche(fiche.contenu).length;
   const last = utilisateur[utilisateur.length - 1] ?? "";
-  const request = demandeAuScenariste(last);
+  const request = demandeAuScenariste(rappel.sent?.at(-1) ?? last);
   const consigneMoments = momentsEnTete && (!request || ABOUT_MOMENTS.test(last))
     ? ` Les moments sont l'étape en cours (${notes} noté${notes > 1 ? "s" : ""}${vises ? ` ; la durée en appelle ${vises}, pas davantage` : ""}) : à toi de proposer la suite, dans le champ « sequence ».`
     : "";
@@ -95,7 +97,7 @@ export function noteChangements(changements: ChangementFiche[]): string {
   const lignes = changements.map((c) => `${libelleSection(c.cle)} (avant : « ${court(c.avant)} » ; maintenant : « ${court(c.apres)} »)`);
   const dependantes = [...new Set(changements.flatMap((c) => DEPENDANCES_CHANGEMENT[c.cle] ?? []))].filter((k) => !changements.some((c) => c.cle === k));
   const libelles = dependantes.map((k) => libelleSection(k).toLowerCase());
-  return `[Changement de direction : son dernier message modifie ce qui était tranché : ${lignes.join(" ; ")}. Une carte s'affiche sous ton message avec l'avant, l'après${libelles.length ? ` et ce que la nouvelle idée entraîne (${libelles.join(", ")})` : ""}, et deux boutons : garder l'ancienne version, prendre la nouvelle (un mélange, il l'écrit simplement dans sa réponse). Dis le changement en une ou deux phrases (« avant on avait…, tu proposes maintenant… »), dis ce que chaque version apporte, et invite-le à trancher avec la carte. Ne recopie pas la carte, ne pose aucune autre question dans ce tour et ne propose pas encore la version revue : une demande de changement n'est jamais une validation. Ne remplis ni « questions », ni « choix », ni « sequence » : tes questions viendront au tour suivant, après sa décision.]`;
+  return `[Changement de direction : son dernier message modifie ce qui était tranché : ${lignes.join(" ; ")}. Une carte s'affiche sous ton message avec l'avant, l'après${libelles.length ? ` et ce que la nouvelle idée entraîne (${libelles.join(", ")})` : ""}, et deux boutons : garder l'ancienne version, prendre la nouvelle (un mélange, il l'écrit simplement dans sa réponse). Dis le changement en une ou deux phrases (« avant on avait…, tu proposes maintenant… »), dis ce que chaque version apporte, et invite-le à trancher avec la carte. Ne recopie pas la carte, ne pose aucune autre question dans ce tour et ne propose pas encore la version revue : une demande de changement n'est jamais une validation. Ta réponse est un simple texte d'accompagnement. Ne remplis ni « questions », ni « choix », ni « sequence », ni « synopsis » : tes questions viendront au tour suivant, après sa décision.]`;
 }
 
 const resume = (v: unknown): string => {

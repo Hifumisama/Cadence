@@ -285,7 +285,7 @@ export async function trancherChangement(conversationUuid: string, indexMessage:
 
   await db.transaction(async (tx) => {
     const fiche = ficheApresDecision(await ficheCourante(tx, conv), carte, choix);
-    await enregistrerFiche(tx, conv, fiche, messages.filter((x) => x.role === "user").map((x) => x.content));
+    await enregistrerFiche(tx, conv, fiche, messages.filter((x) => x.role === "user")); // with their card metadata, as in the worker
     const conception = await lireConception(tx, conv.projectId);
     const nouvelle = conception ? conceptionApresDecision(conception, carte, choix) : null;
     if (nouvelle) await ecrireConception(tx, conv.projectId, nouvelle);
