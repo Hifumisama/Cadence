@@ -104,24 +104,26 @@ export function processInterviewNotes(avant: Fiche, sortie: unknown, history: re
   if (last?.role === "user" && isChangeDecision(last)) {
     return { messages, utilisateur, fiche: avant, changements: [], cadre: [] };
   }
+  // The conversation with its choice cards: what a clicked option holds besides its label proves only the card's point.
+  const spoken = history.map((m, i) => ({ ...messages[i]!, choix: m.choix, choisis: m.choisis }));
   // The whole conversation (the agent's questions included) bounds the delegations: « je te laisse décider » only counts for the question asked.
   // The frame of a designed project (duration, language, style, music « aucune ») has one source, the form: the notes never write it.
-  const notee = appliquerNotes(avant, sortie, utilisateur, messages, verrous);
+  const notee = appliquerNotes(avant, sortie, utilisateur, spoken, verrous);
   // A validation (a card's button, or a short assent under the sequence) says nothing else: no change card, and nothing settled is rewritten.
   // « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
   const validee = sequenceValidee(history);
   if (validee) {
-    const kept = keepSettledSections(avant, notee, "moments");
+    const kept = keepSettledSections(avant, notee, "moments", sortie);
     const fiche: Fiche = { ...kept, contenu: { ...kept.contenu, moments: validee }, statuts: { ...kept.statuts, moments: "fourni" } };
     return { messages, utilisateur, fiche, changements: [], cadre: [] };
   }
   const synopsis = synopsisValide(history);
   if (synopsis !== null) {
-    const fiche = applyValidatedSynopsis(keepSettledSections(avant, notee, "arc"), synopsis, quotedEnding(sortie, utilisateur));
+    const fiche = applyValidatedSynopsis(keepSettledSections(avant, notee, "arc", sortie), synopsis, quotedEnding(sortie, utilisateur, spoken));
     return { messages, utilisateur, fiche, changements: [], cadre: [] };
   }
-  const changements = changementsDeFiche(avant, notee, sortie, utilisateur);
-  const cadre = pointsCadre(avant, sortie, verrous, utilisateur);
+  const changements = changementsDeFiche(avant, notee, sortie, utilisateur, spoken);
+  const cadre = pointsCadre(avant, sortie, verrous, utilisateur, spoken);
   return { messages, utilisateur, fiche: notee, changements, cadre };
 }
 
@@ -157,7 +159,7 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   }
   await creerRun(tx, {
     skill: "conversation-agent",
-    entree: entreeTour(messages, fiche, { manques: manquesEssentiels(fiche), details: detailsAPreciser(fiche).map((d) => d.libelle), complete }, conception ? informationsFormat(conception) : undefined, pourLaNote),
+    entree: entreeTour(messages, fiche, { manques: manquesEssentiels(fiche), details: detailsAPreciser(fiche, utilisateur).map((d) => d.libelle), complete }, conception ? informationsFormat(conception) : undefined, pourLaNote),
     but: "tour",
     ...(carte ? { options: { changement: carte } } : {}),
     projectId: conv.projectId,

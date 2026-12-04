@@ -12,6 +12,7 @@ import {
   MIN_MESSAGES_FICHE,
   MIN_MESSAGES_GROS_BLOC,
   PLAFOND_MESSAGES_DETAILS,
+  PLAFOND_MESSAGES_FERME,
   PLAFOND_MESSAGES_MOMENTS,
   REQUIS,
   SECTIONS_PATCHABLES,
@@ -128,9 +129,9 @@ const momentsDe = (n: number): string[] => Array.from({ length: n }, (_, i) => `
 
 function ficheDite(): Fiche {
   return {
-    contenu: { arc: "A", moments: momentsDe(18), genreTon: "T", style, rythme: "soutenu", dureeEpisodeSecondes: 180, personnages: [{ ...heros, tenue: tenueTheo }] },
-    statuts: { arc: "fourni", fin: "fourni", moments: "fourni", genreTon: "fourni", style: "fourni", rythme: "fourni", dureeEpisodeSecondes: "fourni", personnages: "fourni" },
-    details: { "tenue:theo": "fourni", raccords: "fourni" },
+    contenu: { arc: "A", moments: momentsDe(18), genreTon: "T", style, rythme: "soutenu", dureeEpisodeSecondes: 180, personnages: [{ ...heros, tenue: tenueTheo }], lieux: [{ nom: "La rue", description: "Une rue pavée", aspect: { lumiere: "soir orangé", matieres: "pavés" } }], musique: "N/A" },
+    statuts: { arc: "fourni", fin: "fourni", moments: "fourni", genreTon: "fourni", style: "fourni", rythme: "fourni", dureeEpisodeSecondes: "fourni", personnages: "fourni", lieux: "fourni", musique: "fourni" },
+    details: { "tenue:theo": "fourni", "lieu:la rue": "fourni", raccords: "fourni" },
   };
 }
 
@@ -172,7 +173,8 @@ test("détails : générés depuis la fiche, dans l'ordre tenues, décors, effet
   assert.deepEqual(manquesFiche(f), detailsAPreciser(f).map((d) => d.libelle), "manquesFiche liste les détails après l'essentiel");
   assert.match(manquesFiche(f)[0]!, /tenue de Théo/);
   assert.equal(ficheComplete(f, 5), false, "l'essentiel ne suffit plus");
-  assert.equal(ficheComplete(f, PLAFOND_MESSAGES_DETAILS), true, "au plafond, les détails ne retiennent plus : l'entretien ne s'éternise pas");
+  assert.equal(ficheComplete(f, PLAFOND_MESSAGES_DETAILS), false, "au plafond, le premier décor retient encore");
+  assert.equal(ficheComplete(f, PLAFOND_MESSAGES_FERME), true, "à la borne ferme, plus rien ne retient : l'entretien ne s'éternise pas");
   assert.deepEqual(entreeNotes([], f).detailsATrancher.map((d) => d.cle), detailsAPreciser(f).map((d) => d.cle));
   assert.deepEqual(entreeNotes([], f).aTrancher, [], "aTrancher reste l'essentiel");
 });

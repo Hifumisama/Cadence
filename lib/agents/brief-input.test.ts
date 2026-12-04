@@ -103,7 +103,7 @@ test("tour : les moments sont l'étape en cours : la note donne les comptes et d
   assert.deepEqual(manques, ["les moments du film (3 sur 12)"]);
   const e = entreeTour(convS, f, { manques, complete: false })[2]!.content;
   assert.match(e, /voici ce qui reste : les moments du film \(3 sur 12\)/);
-  assert.match(e, /Les moments sont l'étape en cours \(3 notés ; la durée en appelle au moins 12/);
+  assert.match(e, /Les moments sont l'étape en cours \(3 notés ; la durée en appelle 12, pas davantage/);
   assert.match(e, /à toi de proposer la suite, dans le champ « sequence »/);
   const tranche = /Déjà tranché par l'utilisateur, à ne JAMAIS redemander : ([^.]*)\./.exec(e)?.[1] ?? "";
   assert.ok(tranche.includes("le synopsis") && !tranche.includes("moments"), "une suite trop courte n'est pas « déjà tranchée »");

@@ -31,9 +31,9 @@ function replay(): Map<number, Fiche> {
 
 /** A sheet with every essential settled and no detail to specify. */
 const settled: Fiche = {
-  contenu: { arc: "A", genreTon: "T", moments: ["Il court."], personnages: [{ nom: "Théo" }], style: { nom: "S" }, rythme: "vif", dureeEpisodeSecondes: 10 },
+  contenu: { arc: "A", genreTon: "T", moments: ["Il court."], personnages: [{ nom: "Théo" }], style: { nom: "S" }, rythme: "vif", dureeEpisodeSecondes: 10, lieux: [{ nom: "La rue", aspect: { lumiere: "soir", matieres: "pavés" } }], musique: "N/A" },
   statuts: { arc: "fourni", genreTon: "fourni", moments: "fourni", personnages: "fourni", fin: "fourni", style: "fourni", rythme: "fourni", dureeEpisodeSecondes: "fourni" },
-  details: { "tenue:theo": "delegue", raccords: "delegue" },
+  details: { "tenue:theo": "delegue", "lieu:la rue": "delegue", raccords: "delegue" },
 };
 settled.contenu.personnages = [{ nom: "Théo", tenue: { coupe: "parka", couleurs: "gris", evolution: "aucune" } }];
 
@@ -75,7 +75,7 @@ test("trace 474 : demander des idées ne délègue pas les lieux, et l'entretien
   assert.equal(sheet.statuts.lieux, "deduit");
   assert.equal(sheet.details?.["lieu:la savane"], "deduit");
   assert.equal(closesInterview(sheet, true, author, false), false);
-  assert.equal(replay().get(476)!.statuts.lieux, "delegue", "la réponse suivante, elle, laisse choisir");
+  assert.equal(replay().get(476)!.statuts.lieux, "deduit", "choisir une proposition (« Conte de fées ») ne délègue rien non plus");
 });
 
 test("une délégation formulée avec une demande reste reconnue : globale, explicite ou arrêt", () => {
@@ -140,7 +140,7 @@ test("7. une demande ne retient pas la fiche, seulement la clôture automatique 
 });
 
 test("7. plafond des détails : validations et décisions ne comptent pas, les réponses aux cartes si", () => {
-  const open: Fiche = { ...settled, details: {} };
+  const open: Fiche = { ...settled, details: { "lieu:la rue": "delegue" } }; // the first set is settled, other details are not
   const author = (n: number) => Array.from({ length: n }, (_, i) => `message ${i}`);
   assert.equal(ficheComplete(open, author(PLAFOND_MESSAGES_DETAILS)), true);
   assert.equal(ficheComplete(open, [...author(PLAFOND_MESSAGES_DETAILS - 1), MESSAGE_VALIDER_SYNOPSIS]), false);
@@ -156,7 +156,6 @@ test("8. délégation : une cession affirmative ou impérative, jamais une quest
     ["Le rythme, je te laisse choisir, ça te va ?", "je te laisse choisir"],
     ["Fais comme tu veux. Tu me proposes un titre ?", "Fais comme tu veux"],
     ["On peut s'arrêter là ?", "On peut s'arrêter là"],
-    ["Conte de fées ce sera très bien !", "Conte de fées ce sera très bien"],
     ["1. Rythme — Tu veux que je choisisse ? Je te laisse choisir", "Je te laisse choisir"],
   ];
   const no: [string, string][] = [
@@ -167,6 +166,7 @@ test("8. délégation : une cession affirmative ou impérative, jamais une quest
     ["Ne choisis pas le reste.", "le reste"],
     ["Tu as des idées ? hésite pas à me les proposer :).", "hésite pas à me les proposer"],
     ["Propose-moi un rythme.", "Propose-moi un rythme"],
+    ["Conte de fées ce sera très bien !", "Conte de fées ce sera très bien"], // a picked proposal is said, not delegated
   ];
   for (const [m, c] of yes) assert.equal(apply(m, c), "delegue", m);
   for (const [m, c] of no) assert.equal(apply(m, c), "deduit", m);

@@ -1,7 +1,8 @@
 import { CLES_ABANDONNEES, briefVide, sansClesAbandonnees } from "./brief";
 import { isCardMessage } from "./card-messages";
 import { typedText } from "./chat-questions";
-import type { BriefContenu } from "./types";
+import { synopsisDejaValide } from "./chat-synopsis";
+import type { BriefContenu, Choix } from "./types";
 
 /** The interview's notes sheet: the brief being filled in, held BY THE CODE. At each user message,
  * the `notes-entretien` skill returns a PATCH (the sections this message changes, with the quote that proves it);
@@ -15,7 +16,7 @@ export type StatutFiche = "fourni" | "delegue" | "deduit";
 /** Status of a DETAIL (costume, look of a place, element, continuity): `incertain` = said, but in vague terms ("inspirée de…" without colour
  * nor material): it still has to be specified. */
 type StatutDetail = StatutFiche | "incertain";
-/** `details`: the status of each detail to specify (key `tenue:<normalised name>`, `lieu:…`, `element:…`, `raccords`), absent until one
+/** `details`: the status of each detail to specify (key `tenue:<normalised name>`, `lieu:…`, `element:…`, `musique`, `raccords`), absent until one
  * is followed. It lives in the sheet only: the brief keeps a trace of it in the `statut` of the sub-objects (see `estampillerDetails`). */
 export type Fiche = { contenu: Record<string, unknown>; statuts: Record<string, StatutFiche>; details?: Record<string, StatutDetail> };
 
@@ -91,8 +92,10 @@ export const MIN_MESSAGES_GROS_BLOC = 3;
 /** Length (characters) from which the first message counts as a "gros bloc": an idea usually fits in two or three sentences. */
 export const SEUIL_GROS_BLOC = 500;
 /** Cap on follow-ups about details: from this number of user messages (card clicks aside) on, the details still to specify no longer hold
- * the interview (they stay listed, the agent may keep digging into them). The interview never drags on. */
+ * the interview (they stay listed, the agent may keep digging into them), except the first set and the music, which move to the front. */
 export const PLAFOND_MESSAGES_DETAILS = 10;
+/** Firm upper bound: from this number of user messages (card clicks aside) on, no detail holds the interview. It never drags on. */
+export const PLAFOND_MESSAGES_FERME = 14;
 /** Maximum number of details followed, per family (in sheet order: the hero first). */
 const MAX_DETAILS = { tenue: 3, lieu: 2, element: 2 } as const;
 
@@ -147,7 +150,7 @@ export function lireFiche(brut: unknown): Fiche {
 // character, place, element, capped); each is settled if it is said precisely (verified quote, without a vague formula) or delegated.
 
 export type DetailAPreciser = {
-  /** `tenue:<normalised name>`, `lieu:…`, `element:…` or `raccords`. */
+  /** `tenue:<normalised name>`, `lieu:…`, `element:…`, `musique` or `raccords`. */
   cle: string;
   libelle: string;
   /** (Normalised) words that designate this detail in a question or an answer: its name and its theme. */
@@ -172,7 +175,8 @@ const VETEMENTS = ["robe", "veste", "manteau", "cape", "tunique", "pantalon", "j
 /** A detail key returned by the model, normalised ("tenue:Aang" → "tenue:aang"); null if it does not have the expected shape. */
 function lireCleDetail(brut: unknown): string | null {
   if (typeof brut !== "string") return null;
-  if (normaliser(brut) === "raccords") return "raccords";
+  const alone = normaliser(brut);
+  if (alone === "raccords" || alone === "musique") return alone;
   const i = brut.indexOf(":");
   if (i < 0) return null;
   const famille = normaliser(brut.slice(0, i));
@@ -194,7 +198,10 @@ export function formuleVague(texte: string): boolean {
 }
 
 /** The brief section a detail key belongs to (`raccords` belongs to the characters). */
-const sectionDuDetail = (cle: string): string => (cle.startsWith("lieu:") ? "lieux" : cle.startsWith("element:") ? "elements" : "personnages");
+const sectionDuDetail = (cle: string): string => (cle === "musique" ? "musique" : cle.startsWith("lieu:") ? "lieux" : cle.startsWith("element:") ? "elements" : "personnages");
+
+/** The film wants no score (`MUSIQUE_AUCUNE` from the design form, or said so): the music is then never asked. */
+const NO_MUSIC = /^(n a|aucune( musique)?|pas de musique|sans musique|no music|none)$/;
 
 /** All the details the sheet calls for (settled or not), in interview order: costumes, sets, effects and props, continuity. */
 function detailsCandidats(contenu: Record<string, unknown>): DetailCandidat[] {
@@ -222,6 +229,13 @@ function detailsCandidats(contenu: Record<string, unknown>): DetailCandidat[] {
       texte: [a.lumiere, a.matieres, a.palette].map(chaine).join(" "),
     });
   }
+  // The set and the music are addressed in every film: with no place noted yet, the main set is still to find.
+  if (persos.length && !d.some((x) => x.cle.startsWith("lieu:"))) {
+    d.push({ cle: "lieu:principal", libelle: "le décor principal (lieu, lumière, matières, palette)", themes: ["lieu", "decor", "endroit", "lumiere", "matiere", "palette"], present: false, texte: "" });
+  }
+  if (persos.length && !NO_MUSIC.test(normaliser(chaine(contenu.musique)))) {
+    d.push({ cle: "musique", libelle: "la musique du film (instruments, tempo, caractère)", themes: THEMES_SECTION.musique!, present: !!chaine(contenu.musique), texte: "" });
+  }
   for (const e of listeObjets(contenu.elements).filter((x) => chaine(x.nom)).slice(0, MAX_DETAILS.element)) {
     const nom = chaine(e.nom);
     d.push({
@@ -247,15 +261,29 @@ function detailsCandidats(contenu: Record<string, unknown>): DetailCandidat[] {
 /** A detail is settled: present in the sheet AND said precisely by the user, or delegated by them (verified quote). A detail said
  * in vague terms remains to be specified, whatever its status. */
 function detailTranche(fiche: Fiche, d: DetailCandidat): boolean {
+  // The music is also a brief section: settling the section settles the detail.
+  if (d.cle === "musique" && d.present && tranche(fiche, "musique")) return true;
   const s = fiche.details?.[d.cle];
   return d.present && (s === "delegue" || (s === "fourni" && !formuleVague(d.texte)));
 }
 
-/** The details still to specify, in order (costumes, sets, effects and props, continuity). */
-export function detailsAPreciser(fiche: Fiche): DetailAPreciser[] {
-  return detailsCandidats(fiche.contenu)
+/** The details that still hold the interview past `PLAFOND_MESSAGES_DETAILS`: the first set and the music. */
+function priorityDetails(contenu: Record<string, unknown>): Set<string> {
+  const firstSet = detailsCandidats(contenu).find((d) => d.cle.startsWith("lieu:"))?.cle;
+  return new Set(["musique", ...(firstSet ? [firstSet] : [])]);
+}
+
+const authoredMessages = (messages: number | readonly string[]): number => (typeof messages === "number" ? messages : messages.filter((m) => !isCardMessage(m)).length);
+
+/** The details still to specify, in order (costumes, sets, music, effects and props, continuity). Past the cap on follow-ups
+ * (`messagesUtilisateur` given), the first set and the music come first: they are what still holds the interview. */
+export function detailsAPreciser(fiche: Fiche, messagesUtilisateur?: readonly string[]): DetailAPreciser[] {
+  const open = detailsCandidats(fiche.contenu)
     .filter((d) => !detailTranche(fiche, d))
     .map(({ cle, libelle, themes }) => ({ cle, libelle, themes }));
+  if (!messagesUtilisateur || authoredMessages(messagesUtilisateur) < PLAFOND_MESSAGES_DETAILS) return open;
+  const priority = priorityDetails(fiche.contenu);
+  return [...open.filter((d) => priority.has(d.cle)), ...open.filter((d) => !priority.has(d.cle))];
 }
 
 /** The themes of a section, to recognise a delegation aimed at it (see `delegationsBornees`). */
@@ -274,6 +302,7 @@ const THEMES_SECTION: Record<string, string[]> = {
   episodes: ["episode"],
   lieux: ["lieu", "decor", "endroit", "ville"],
   elements: ["effet", "vfx", "pouvoir", "magie", "objet", "accessoire"],
+  musique: ["musique", "musical", "bande son", "instrument", "melodie", "morceau"],
 };
 
 /** A GLOBAL delegation: only a wording that aims at "le reste" or "tout" ("carte blanche pour le reste", "imagine le reste",
@@ -283,32 +312,97 @@ const GLOBALE = / (carte blanche|le reste|ce qui reste|ce qu il reste|pour tout|
 export const delegationGlobale = (citation: string): boolean => GLOBALE.test(` ${normaliser(citation)} `) || arretDemande(citation);
 
 /** Wordings that hand a choice over (normalised clause); an imperative only counts at the head of its clause. */
-const CESSION = / (je te laisse|je vous laisse|a toi de|a vous de|comme tu veux|comme tu voudras|comme tu le sens|je te fais confiance|carte blanche) |^ (alors |donc |bon |oui |ok |vas y )?(choisis|decide|imagine|invente|fais comme|surprends moi|occupe toi) /;
+const CESSION = / (je te laisse|je vous laisse|a toi de|a vous de|c est toi qui (vois|choisis|decides)|comme tu veux|comme tu voudras|comme tu preferes|comme tu le sens|je te fais confiance|je m en remets a toi|fais toi plaisir|lache toi|peu importe|carte blanche|choisis (toi|pour moi)|decide (toi|pour moi)) |^ (alors |donc |et |bon |oui |ok |vas y |pour (le|la|les) [a-z]+ )*(choisis|decide|imagine|invente|fais comme|surprends moi|occupe toi) /;
 const NEGATED = / (ne|n|pas|jamais) .*(laisse|choisi|decid|imagin|invent|reste)|(laisse|choisi|decid|imagin|invent)[a-z]* (pas|jamais) /;
 /** A closing request for a nod does not turn a handing over into a question (« je te laisse le reste, d'accord ? »). */
 const CONFIRMATION = /[\s,;.!]*(?:d['’]accord|ok|okay|ça te va|ca te va|ça marche|ca marche|hein|tu veux bien|c['’]est bon)\s*\?\s*$/i;
-/** A request for ideas typed without a question mark (« T'aurais des idées de rythme », « hésite pas à me les proposer »). */
-const IDEA_REQUEST = /^ (est ce que )?(t |tu )?(as|aurais) (tu )?(des|une|quelques) idees? | hesite pas a /;
 
-/** Whether a `delegue` quote, read in the whole sentence the user typed, hands nothing over: a question or a request is not a delegation
- * (« Tu as des idées ? » had delegated the places), nor is the formula taken inside a question or a negation. An affirmative or imperative
- * handing over counts, and so does a stop; any other statement is left to the notes (the user picking a proposal: « conte de fées, très bien »). */
-function delegatesNothing(quote: string, authored: readonly string[]): boolean {
-  if (arretDemande(quote)) return false;
+/** Whether a `delegue` quote, read in the whole sentence the user typed, really hands the choice over: only a handing over said in so
+ * many words counts (a click on « Je te laisse décider », « carte blanche », a stop). A question, a negation, a remark or a picked
+ * proposal hands nothing over (trace 503: « pas juste un duel à mort » had delegated the ending). */
+function handsOver(quote: string, authored: readonly string[]): boolean {
+  if (arretDemande(quote)) return true;
   const q = normaliser(quote);
   const source = [...authored].reverse().find((m) => normaliser(m).includes(q));
   if (source === undefined) return false;
   const typed = typedText(source).replace(CONFIRMATION, "");
-  const sentences = (typed.match(/[^.!?…\n]+[.!?…]*/g) ?? []).filter((s) => {
+  const sentences = typed.match(/[^.!?…\n]+[.!?…]*/g) ?? [];
+  const quoted = sentences.filter((s) => {
     const n = normaliser(s);
     return n !== "" && (n.includes(q) || q.includes(n));
   });
-  // Not found in what the user typed: the quote comes from the heading of a card's question.
-  if (!sentences.length) return !normaliser(typed).includes(q);
   const clauses = (s: string): string[] => s.split(/[,;:—]| mais /i).map((c) => ` ${normaliser(c)} `);
   const hands = (s: string): boolean => !s.includes("?") && clauses(s).some((c) => CESSION.test(c) && !NEGATED.test(c));
-  if (sentences.some(hands)) return false;
-  return sentences.some((s) => demandeAuScenariste(s) || IDEA_REQUEST.test(` ${normaliser(s)} `) || clauses(s).some((c) => NEGATED.test(c)));
+  // Not found in what the user typed: the quote comes from the heading of a card's question, and the typed answer decides.
+  if (!quoted.length) return !normaliser(typed).includes(q) && sentences.some(hands);
+  return quoted.some(hands);
+}
+
+/** The ending as a question or an answer names it (« la fin », « comment ça se termine »): « cuir fin » is not it. */
+const ABOUT_ENDING = / (la|une|sa|cette|quelle|de) fin | fin (du|de l) | (finit|finir|finisse|termine|terminer|conclure|conclusion|denouement|en sortant) /;
+
+// --- A click on a choice card carries its option's words, which the user did not write ------------------------------------------
+
+/** A turn of the conversation as the proofs read it: the screenwriter's card, and the labels the user clicked. */
+export type SpokenTurn = { role: string; content: string; choix?: Choix | null; choisis?: readonly string[] };
+
+type CardReply = { /** The message without what the clicked options hold besides their label. */ own: string; /** The card's question (else its message), normalised. */ topic: string };
+
+/** The user messages that answer a choice card (a click, or a message carrying an option's description, colours or materials), by content. */
+function cardReplies(conversation: readonly SpokenTurn[]): Map<string, CardReply> {
+  const replies = new Map<string, CardReply>();
+  for (let i = 1; i < conversation.length; i++) {
+    const message = conversation[i]!;
+    const card = conversation[i - 1]!;
+    if (message.role !== "user" || !card.choix) continue;
+    let own = message.content;
+    for (const o of card.choix.options) {
+      if (message.choisis && !message.choisis.includes(o.libelle)) continue;
+      for (const part of [o.description, o.matieres, ...(o.couleurs ?? []).map((c) => `${c.nom} ${c.hex}`)]) if (part) own = own.split(part).join(" | ");
+    }
+    if (message.choisis?.length || own !== message.content) replies.set(message.content, { own, topic: ` ${normaliser(card.choix.question ?? card.content)} ` });
+  }
+  return replies;
+}
+
+const ownWords = (messages: readonly string[], replies: Map<string, CardReply>): string[] => messages.map((m) => replies.get(m)?.own ?? m);
+
+/** The words that make a card's question one about a family of details. */
+const FAMILY_WORDS: Record<Famille, string[]> = { tenue: ["tenue", "vetement", "costume", "habit"], lieu: ["lieu", "decor", "endroit", "theatre"], element: ["effet", "pouvoir", "magie", "objet", "accessoire"] };
+
+/** Whether a card's question is about this target (a section, `fin` or `detail:<key>`). */
+function onCard(target: string, topic: string, contenu: Record<string, unknown>): boolean {
+  const names = (section: string) => listeObjets(contenu[section]).map(itemName).filter(Boolean);
+  const aboutPlace = / ou (se|est|ca) /.test(topic) || mentionne(topic.trim(), FAMILY_WORDS.lieu);
+  if (target === "fin") return ABOUT_ENDING.test(topic);
+  if (target === "moments") return false;
+  if (target.startsWith("detail:")) {
+    const key = target.slice("detail:".length);
+    if (key === "musique") return mentionne(topic.trim(), THEMES_SECTION.musique!);
+    if (key === "raccords") return mentionne(topic.trim(), ["raccord", "change", "evolu", "transform"]);
+    const famille = key.slice(0, key.indexOf(":")) as Famille;
+    const all = names(sectionDuDetail(key));
+    const named = topic.includes(` ${nomCite(key.slice(key.indexOf(":") + 1))} `);
+    if (famille === "lieu") return named || (aboutPlace && all.length <= 1);
+    return mentionne(topic.trim(), FAMILY_WORDS[famille]) && (named || all.length <= 1);
+  }
+  if (target === "lieux") return aboutPlace || names("lieux").some((n) => topic.includes(` ${n} `));
+  if (target === "personnages" && names("personnages").some((n) => topic.includes(` ${n} `))) return true;
+  return mentionne(topic.trim(), THEMES_SECTION[target] ?? []);
+}
+
+/** Whether a quote proves `target`: found in the user's own words, or in the option they clicked on a card about that very target. */
+function quoteProves(citation: unknown, target: string, messages: readonly string[], replies: Map<string, CardReply>, contenu: Record<string, unknown>): boolean {
+  if (citationVerifiee(citation, ownWords(messages, replies).map(normaliser))) return true;
+  return pointsAtCard(citation, target, messages, replies, contenu);
+}
+
+/** Whether the quote comes from a card reply whose question is about `target`: the card then names what the click is about. */
+function pointsAtCard(citation: unknown, target: string, messages: readonly string[], replies: Map<string, CardReply>, contenu: Record<string, unknown>): boolean {
+  return messages.some((m) => {
+    const reply = replies.get(m);
+    return !!reply && citationVerifiee(citation, [normaliser(m)]) && onCard(target, reply.topic, contenu);
+  });
 }
 
 /** The moments are the user's own only if EVERY one of them is in what they typed. */
@@ -323,6 +417,105 @@ const sameMoments = (a: Record<string, unknown>, b: Record<string, unknown>): bo
   JSON.stringify(momentsDeFiche(a).map(momentKey)) === JSON.stringify(momentsDeFiche(b).map(momentKey));
 
 const mentionne = (texte: string, themes: string[]): boolean => themes.some((m) => m.length > 0 && ` ${texte}`.includes(` ${m}`));
+
+// --- The patch of a list section is MERGED (trace 523 then 527: the student's outfit, left out of the list, was gone) ---------
+
+/** List sections whose items are named: merged by name, field by field. The moments, an ordered story, are replaced as a whole. */
+const MERGED_LISTS: Record<string, Famille> = { personnages: "tenue", lieux: "lieu", elements: "element" };
+
+const itemName = (x: unknown): string => nomCite(chaine(objet(x).nom));
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** `patch` over `before`: a field the patch leaves out (or empty) is kept, sub-objects included; the rest is taken from the patch. */
+function mergeFields(before: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  const merged = { ...before };
+  for (const [k, v] of Object.entries(patch)) {
+    if (valeurVide(v)) {
+      if (!(k in merged)) merged[k] = v;
+      continue;
+    }
+    const old = merged[k];
+    merged[k] = isRecord(old) && isRecord(v) ? mergeFields(old, v) : v;
+  }
+  return merged;
+}
+
+/** Words that open a clause without changing that it is a request. */
+const REMOVAL = /^(?:(?:et|donc|alors|puis|non|oui|ok|finalement|en fait|stp) )*(?:(?:peux tu|tu peux|on peut|il faut|je veux|je voudrais|j aimerais|on va) )?(?:enleve[zr]?|enlevons|retire[zr]?|retirons|supprime[zr]?|supprimons|vire[zr]?|virons) (.+?)(?: (?:du film|de l histoire|completement|finalement|en fait|stp|svp|s il te plait))*$/;
+
+const REPLACEMENT = /^(?:(?:et|donc|alors|puis|non|oui|ok|finalement|en fait|stp) )*(?:(?:peux tu|tu peux|on peut|il faut|je veux|je voudrais|j aimerais|on va) )?(?:remplace[zr]?|remplacons) (.+?) par .+$/;
+
+/** What the user's message asks to take out (« enlève le chat » → « chat »): an imperative or a wish, whose object is the whole rest of
+ * the clause. « enlève la tenue de l'élève » removes no one, « elle retire sa cape » is the story. */
+function removalRequests(message: string | undefined): string[] {
+  if (message === undefined || isCardMessage(message)) return [];
+  return typedText(message)
+    .split(/[,.;:!?…\n—]| mais | et (?=enl|retir|supprim|vire)/i)
+    .map((c) => (REMOVAL.exec(normaliser(c)) ?? REPLACEMENT.exec(normaliser(c)))?.[1])
+    .filter((x): x is string => !!x)
+    .map((x) => nomCite(x.replace(/^(?:(?:le|la|l|ce|cet|cette) )?(?:personnage|lieu|decor) (?:(?:du|de la|de l|de) )?/, "").replace(/^(?:(?:le|la|l|ce|cet|cette) )?(?:element|effet|objet|accessoire) /, "")));
+}
+
+/** The user renamed `before` into `after` in so many words (« renomme le maître en Kenji », « le maître s'appelle Kenji »). */
+function renamedByUser(before: string, after: string, message: string | undefined): boolean {
+  if (message === undefined || isCardMessage(message) || !before || !after) return false;
+  const t = ` ${normaliser(typedText(message))} `;
+  const article = "(?:(?:le|la|l) )?";
+  return (
+    new RegExp(` (?:renomme[zr]?|rebaptise[zr]?) ${article}${before} (?:en )?${article}${after} `).test(t) ||
+    new RegExp(` ${before} (?:s appelle|s appellera|se nomme|devient) ${article}${after} `).test(t) ||
+    new RegExp(`^ (?:appelle|appelons) ${article}${before} ${article}${after} `).test(t)
+  );
+}
+
+/** Merges the patch of a named list into the sheet's list. An item the patch leaves out is KEPT: an omission is never a removal.
+ * Two things take an item away: the user's last message asks for it by its name (or by a word of its role, when the patch also left it
+ * out: « enlève le chat » for Mochi), or the patch renames it — a new name while this one is left out, and either the user said so or
+ * the look is unchanged. Returns the renamed items too (old name → new name), for the details' statuses. */
+function mergeList(before: unknown, patch: unknown, lastMessage: string | undefined): { list: unknown; renamed: [string, string][]; removed: string[] } {
+  const old = Array.isArray(before) ? before : [];
+  const next = patch === undefined ? [] : Array.isArray(patch) ? patch : null;
+  if (!next) return { list: patch, renamed: [], removed: [] };
+  const result: unknown[] = [...old];
+  const matched = new Set<number>();
+  const unmatched: unknown[] = [];
+  for (const item of next) {
+    const name = itemName(item);
+    const i = name ? old.findIndex((x, j) => !matched.has(j) && itemName(x) === name) : -1;
+    if (i < 0) unmatched.push(item);
+    else {
+      matched.add(i);
+      result[i] = mergeFields(objet(old[i]), objet(item));
+    }
+  }
+  const renamed: [string, string][] = [];
+  const keyName = (x: unknown): string => normaliser(chaine(objet(x).nom));
+  const added: unknown[] = [];
+  const look = (x: unknown): string => normaliser(chaine(objet(x).apparence) || chaine(objet(x).description));
+  for (const item of unmatched) {
+    const free = old.map((_, j) => j).filter((j) => !matched.has(j) && itemName(old[j]));
+    let from = free.filter((j) => renamedByUser(itemName(old[j]), itemName(item), lastMessage));
+    if (!from.length) from = free.filter((j) => look(item) !== "" && look(old[j]) === look(item));
+    if (itemName(item) && from.length === 1) {
+      const j = from[0]!;
+      matched.add(j);
+      result[j] = mergeFields(objet(old[j]), objet(item));
+      renamed.push([keyName(old[j]), keyName(item)]);
+    } else added.push(item);
+  }
+  const all = [...result, ...added];
+  const gone = new Set<number>();
+  for (const target of removalRequests(lastMessage)) {
+    let hits = all.map((_, j) => j).filter((j) => itemName(all[j]) === target);
+    if (!hits.length && patch !== undefined) {
+      const omitted = old.map((_, j) => j).filter((j) => !matched.has(j) && ` ${normaliser(chaine(objet(old[j]).role))} `.includes(` ${target} `));
+      if (omitted.length === 1) hits = omitted;
+    }
+    for (const j of hits) gone.add(j);
+  }
+  return { list: all.filter((_, j) => !gone.has(j)), renamed, removed: [...gone].map((j) => keyName(all[j])) };
+}
 
 type Preuve = { cible: string; statut: StatutFiche; citation: string };
 
@@ -347,26 +540,44 @@ function delegationsBornees(preuves: Preuve[], themesDe: (cible: string) => stri
  * (a verified source on an unchanged section turns it to "fourni") but is never lost through an empty patch.
  * Delegations are bounded (`delegationsBornees`), and a delegation on an informative section (open questions, inventions) settles
  * nothing. The details (`details` of the output) follow the same rules; a detail said in vague terms is "incertain".
- * `conversation` (optional: all turns, agent included) is used to find the question a delegation answers. */
+ * `conversation` (optional: all turns, agent included) is used to find the question a delegation answers, and the choice cards: what a
+ * clicked option holds besides its label proves only the point of its card (`quoteProves`), never a delegation nor a moment. */
 export function appliquerNotes(
   fiche: Fiche,
   sortie: unknown,
   messagesUtilisateur: string[],
-  conversation?: { role: string; content: string }[],
+  conversation?: SpokenTurn[],
   /** Sections the patch cannot touch (the frame of a designed project, `SECTIONS_CADRE`): their content and status stay as they are. */
   verrous: readonly string[] = [],
 ): Fiche {
   const authored = messagesUtilisateur.filter((m) => !isCardMessage(m));
+  const replies = cardReplies(conversation ?? []);
+  const own = ownWords(authored, replies);
   const corpus = authored.map(normaliser);
   const o = objet(sortie);
   const modifications = objet(o.modifications);
 
   const contenu = { ...fiche.contenu };
   const touchees = new Set<string>();
+  const followed: Record<string, StatutDetail> = { ...(fiche.details ?? {}) };
   for (const [cle, valeur] of Object.entries(modifications)) {
-    if (!(SECTIONS_PATCHABLES as readonly string[]).includes(cle) || verrous.includes(cle) || valeurVide(valeur)) continue;
+    if (!(SECTIONS_PATCHABLES as readonly string[]).includes(cle) || verrous.includes(cle) || valeurVide(valeur) || cle in MERGED_LISTS) continue;
     contenu[cle] = valeur;
     touchees.add(cle);
+  }
+  for (const [cle, famille] of Object.entries(MERGED_LISTS)) {
+    if (verrous.includes(cle)) continue;
+    const patch = valeurVide(modifications[cle]) ? undefined : modifications[cle];
+    const { list, renamed, removed } = mergeList(contenu[cle], patch, messagesUtilisateur.at(-1));
+    if (patch === undefined && !removed.length) continue;
+    contenu[cle] = list;
+    touchees.add(cle);
+    for (const [from, to] of renamed) {
+      const status = followed[`${famille}:${from}`];
+      delete followed[`${famille}:${from}`];
+      if (status) followed[`${famille}:${to}`] = status;
+    }
+    for (const name of removed) delete followed[`${famille}:${name}`];
   }
   const candidats = detailsCandidats(contenu);
 
@@ -378,16 +589,16 @@ export function appliquerNotes(
   for (const s of sources) {
     const { section, origine, citation } = objet(s);
     if (typeof section !== "string" || !SECTIONS_CITABLES.includes(section)) continue;
-    if ((origine !== "dit" && origine !== "delegue") || !citationVerifiee(citation, corpus)) continue;
-    if (origine === "delegue" && (SECTIONS_INFORMATIVES.includes(section) || delegatesNothing(citation as string, authored))) continue;
-    if (origine === "dit" && section === "moments" && !momentsAuthored(momentsDeFiche(contenu), authored)) continue;
+    if ((origine !== "dit" && origine !== "delegue") || !quoteProves(citation, section, authored, replies, contenu)) continue;
+    if (origine === "delegue" && (SECTIONS_INFORMATIVES.includes(section) || !handsOver(citation as string, own))) continue;
+    if (origine === "dit" && section === "moments" && !momentsAuthored(momentsDeFiche(contenu), own)) continue;
     preuves.push({ cible: section, statut: origine === "dit" ? "fourni" : "delegue", citation: normaliser(citation as string) });
   }
   for (const s of Array.isArray(o.details) ? o.details : []) {
     const { detail, origine, citation } = objet(s);
     const cle = lireCleDetail(detail);
-    if (!cle || (origine !== "dit" && origine !== "delegue") || !citationVerifiee(citation, corpus)) continue;
-    if (origine === "delegue" && delegatesNothing(citation as string, authored)) continue;
+    if (!cle || (origine !== "dit" && origine !== "delegue") || !quoteProves(citation, `detail:${cle}`, authored, replies, contenu)) continue;
+    if (origine === "delegue" && !handsOver(citation as string, own)) continue;
     preuves.push({ cible: `detail:${cle}`, statut: origine === "dit" ? "fourni" : "delegue", citation: normaliser(citation as string) });
   }
   const themesDe = (cible: string): string[] => {
@@ -403,7 +614,10 @@ export function appliquerNotes(
   // detail, only if it contains the subject's whole name (article aside: "danse" does not name "La Scène de Danse") or a word of
   // its theme (THEMES_SECTION, the detail's `themes`). Otherwise the subject stays "déduit". The essentials keep the verbatim check
   // alone: they are quoted in the user's own words, rarely with a theme word, and a missed proof would hold the interview forever.
-  const nommees = preuves.filter((p) => p.statut !== "fourni" || !(p.cible.startsWith("detail:") || SECTIONS_NOMMEES.includes(p.cible)) || mentionne(p.citation, themesDe(p.cible)));
+  // A click on a card about the subject names it too (« Noble & Spirituel » on « La tenue du Maître ? »).
+  const nommees = preuves.filter(
+    (p) => p.statut !== "fourni" || !(p.cible.startsWith("detail:") || SECTIONS_NOMMEES.includes(p.cible)) || mentionne(p.citation, themesDe(p.cible)) || pointsAtCard(p.citation, p.cible, authored, replies, contenu),
+  );
   const contexte = (citation: string): string => {
     const conv = conversation ?? [];
     for (let i = conv.length - 1; i >= 0; i--) {
@@ -415,7 +629,9 @@ export function appliquerNotes(
   };
 
   const verifiees = new Map<string, StatutFiche>(); // section (or "detail:<key>") → "fourni" (verified "dit") or "delegue"
-  for (const p of delegationsBornees(nommees, themesDe, contexte)) if (verifiees.get(p.cible) !== "fourni") verifiees.set(p.cible, p.statut);
+  // The ending is only left to the agent by a handing over that is about it: a global one, or one given where the ending is the topic.
+  const onTopic = nommees.filter((p) => p.cible !== "fin" || p.statut !== "delegue" || delegationGlobale(p.citation) || ABOUT_ENDING.test(` ${contexte(p.citation)} `));
+  for (const p of delegationsBornees(onTopic, themesDe, contexte)) if (verifiees.get(p.cible) !== "fourni") verifiees.set(p.cible, p.statut);
 
   const statuts = { ...fiche.statuts };
   // The tone or the heart the user had settled moves in this patch: the moments rewritten to follow it are the agent's new version, to be
@@ -436,7 +652,7 @@ export function appliquerNotes(
     if (cle === "fin" || !valeurVide(contenu[cle])) statuts[cle] = statuts[cle] === "fourni" && prouve === "delegue" ? "fourni" : prouve;
   }
 
-  const details: Record<string, StatutDetail> = { ...(fiche.details ?? {}) };
+  const details: Record<string, StatutDetail> = followed;
   for (const d of candidats) {
     const prouve = verifiees.get(`detail:${d.cle}`);
     const avant = details[d.cle];
@@ -454,16 +670,26 @@ export function appliquerNotes(
   return { contenu: avecDetails ? estampillerDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) };
 }
 
+/** A patch that swaps items of a named list: it leaves one out and brings a new one (« La savane » → « La jungle »). */
+function swapsItems(before: unknown, patch: unknown): boolean {
+  if (!Array.isArray(before) || !Array.isArray(patch)) return false;
+  const old = before.map(itemName);
+  const next = patch.map(itemName);
+  return old.some((n) => !next.includes(n)) && next.some((n) => !old.includes(n));
+}
+
 /** The turn of a validation (card or assent) says nothing else: a section the user had settled that the patch contradicts takes back its
- * value, status and details. `validated`: the section the validation is about. Additions stay. Pure. */
-export function keepSettledSections(before: Fiche, after: Fiche, validated: string): Fiche {
+ * value, status and details. `validated`: the section the validation is about; `output`: the notes' output (a swapped item of a
+ * named list contradicts too, although the merge keeps both). Additions stay. Pure. */
+export function keepSettledSections(before: Fiche, after: Fiche, validated: string, output?: unknown): Fiche {
   const contenu = { ...after.contenu };
   const statuts = { ...after.statuts };
   const details = { ...(after.details ?? {}) };
   for (const key of Object.keys(before.contenu)) {
     if (key === validated || !tranche(before, key)) continue;
     const unchanged = JSON.stringify(before.contenu[key]) === JSON.stringify(after.contenu[key]);
-    if (unchanged ? tranche(after, key) : !contredit(before.contenu[key], after.contenu[key])) continue;
+    const swapped = key in MERGED_LISTS && swapsItems(before.contenu[key], objet(objet(output).modifications)[key]);
+    if (unchanged ? tranche(after, key) : !swapped && !contredit(before.contenu[key], after.contenu[key])) continue;
     contenu[key] = before.contenu[key];
     statuts[key] = before.statuts[key]!;
     for (const [detail, status] of Object.entries(before.details ?? {})) if (sectionDuDetail(detail) === key) details[detail] = status;
@@ -472,10 +698,10 @@ export function keepSettledSections(before: Fiche, after: Fiche, validated: stri
 }
 
 /** The ending in the user's own words, as the notes quote it (`fin`, `dit`, quote verified); null otherwise. Pure. */
-export function quotedEnding(sortie: unknown, messagesUtilisateur: readonly string[]): string | null {
+export function quotedEnding(sortie: unknown, messagesUtilisateur: readonly string[], conversation: readonly SpokenTurn[] = []): string | null {
   const { origine, citation } = objet(objet(sortie).fin);
-  const corpus = messagesUtilisateur.filter((m) => !isCardMessage(m)).map(normaliser);
-  return origine === "dit" && citationVerifiee(citation, corpus) ? (citation as string).trim() : null;
+  const authored = messagesUtilisateur.filter((m) => !isCardMessage(m));
+  return origine === "dit" && quoteProves(citation, "fin", authored, cardReplies(conversation), {}) ? (citation as string).trim() : null;
 }
 
 /** What the notes model tried to write in a locked section (the frame): the section and the refused value, in the order of the patch.
@@ -549,26 +775,29 @@ export function contredit(avant: unknown, apres: unknown): boolean {
 }
 
 /** The sections a `dit` source of the patch proves with a quote of the LAST user message (never a card's validation or decision). Pure. */
-export function sectionsCitees(sortie: unknown, messagesUtilisateur: string[]): Set<string> {
+export function sectionsCitees(sortie: unknown, messagesUtilisateur: string[], conversation: readonly SpokenTurn[] = [], contenu: Record<string, unknown> = {}): Set<string> {
   const citees = new Set<string>();
-  const dernier = messagesUtilisateur.slice(-1).filter((m) => !isCardMessage(m)).map(normaliser);
+  const dernier = messagesUtilisateur.slice(-1).filter((m) => !isCardMessage(m));
+  const replies = cardReplies(conversation);
   if (!dernier.length) return citees;
   for (const s of Array.isArray(objet(sortie).sources) ? (objet(sortie).sources as unknown[]) : []) {
     const { section, origine, citation } = objet(s);
-    if (typeof section === "string" && origine === "dit" && citationVerifiee(citation, dernier)) citees.add(section);
+    if (typeof section === "string" && origine === "dit" && quoteProves(citation, section, dernier, replies, contenu)) citees.add(section);
   }
   return citees;
 }
 
 /** The sections the user had settled (said or delegated) and that THIS message changes: the content differs, and a source of the patch
  * quotes the last user message on that section. A rewording by the notes model alone (no quote of the new message) is not a change. Pure. */
-export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, messagesUtilisateur: string[]): ChangementFiche[] {
-  const citees = sectionsCitees(sortie, messagesUtilisateur);
+export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, messagesUtilisateur: string[], conversation: readonly SpokenTurn[] = []): ChangementFiche[] {
+  const citees = sectionsCitees(sortie, messagesUtilisateur, conversation, apres.contenu);
   if (!citees.size) return [];
   const res: ChangementFiche[] = [];
   for (const cle of SECTIONS_PATCHABLES) {
     // The moments are re-validated on their own card (« Valider la séquence »): no second confirmation on top.
     if (SECTIONS_INFORMATIVES.includes(cle) || cle === "titre" || cle === "moments") continue;
+    // Until a synopsis has been validated, the story is still being built: remarks on it open no card (traces 501-506).
+    if (cle === "arc" && !synopsisDejaValide(messagesUtilisateur)) continue;
     // Only what the USER said or validated (test feedback 2026-11-23): a point left to the screenwriter changes without a card.
     if (avant.statuts[cle] !== "fourni" || !citees.has(cle) || valeurVide(avant.contenu[cle])) continue;
     // A precision or an addition is not a change of direction: only a value the user had that is replaced or removed.
@@ -650,8 +879,8 @@ export function manquesFiche(fiche: Fiche): string[] {
 
 /** The sheet is complete (decided in code): enough messages (two, three after a big first block), all the essentials settled (the moments:
  * enough for the duration and validated, except past `PLAFOND_MESSAGES_MOMENTS`), and the
- * details settled (said precisely or delegated); beyond `PLAFOND_MESSAGES_DETAILS` messages (card clicks aside), the details no longer
- * hold. A request in the last message does not count here: it only holds back the automatic closing until the screenwriter has answered
+ * details settled (said precisely or delegated); beyond `PLAFOND_MESSAGES_DETAILS` messages (card clicks aside), only the first set and
+ * the music still hold, and beyond `PLAFOND_MESSAGES_FERME` nothing does. A request in the last message does not count here: it only holds back the automatic closing until the screenwriter has answered
  * (worker/agents/postProcessing.ts).
  * `messagesUtilisateur`: the messages (the first tells whether it is a big block), or just their count (ordinary minimum). */
 export function ficheComplete(fiche: Fiche, messagesUtilisateur: number | readonly string[]): boolean {
@@ -663,8 +892,11 @@ export function ficheComplete(fiche: Fiche, messagesUtilisateur: number | readon
   if (typeof messagesUtilisateur !== "number" && messagesUtilisateur.some(arretDemande)) return true;
   const bloquants = essentielsManquants(fiche).filter((r) => r.cle !== "moments" || nb < PLAFOND_MESSAGES_MOMENTS);
   if (nb < min || bloquants.length > 0) return false;
-  const authoredCount = typeof messagesUtilisateur === "number" ? nb : messagesUtilisateur.filter((m) => !isCardMessage(m)).length;
-  return authoredCount >= PLAFOND_MESSAGES_DETAILS || detailsAPreciser(fiche).length === 0;
+  const authored = authoredMessages(messagesUtilisateur);
+  const open = detailsAPreciser(fiche);
+  if (open.length === 0 || authored >= PLAFOND_MESSAGES_FERME) return true;
+  const priority = priorityDetails(fiche.contenu);
+  return authored >= PLAFOND_MESSAGES_DETAILS && !open.some((d) => priority.has(d.cle));
 }
 
 /** The message the « Terminer l'entretien » button sends: a stop (`arretDemande`) AND a global delegation (`delegationGlobale`), so the
@@ -704,6 +936,7 @@ export function suppositions(fiche: Fiche): string[] {
     .filter(
       (d) =>
         d.present &&
+        d.cle !== "musique" && // a section of its own: listed (or not) above
         fiche.details?.[d.cle] !== "fourni" &&
         fiche.details?.[d.cle] !== "delegue" &&
         !sections.includes(sectionDuDetail(d.cle)),
@@ -822,4 +1055,32 @@ export function immobiliteDansNotes(sortie: unknown): string[] {
     if (typeof x === "string" && ditImmobilite(x)) erreurs.push(`moments, n° ${i + 1} : « ${x.trim()} » est une pose, pas un moment ; ${conseil}`);
   }
   return erreurs;
+}
+
+// --- A delegated look left without colours ---------------------------------------------------------------------------------------
+
+/** The outfits and sets a `notes-entretien` output takes as delegated but leaves without what gets drawn: one French message each, for
+ * the resend (lib/llm/checks.ts). `input`: the call's input, whose sheet may already hold them. Still empty, the point is asked again. Pure. */
+export function delegatedLooksLeftBlank(output: unknown, input: unknown): string[] {
+  const modifications = objet(objet(output).modifications);
+  const sheet = objet(objet(objet(input).fiche).contenu);
+  const entries = Array.isArray(objet(output).details) ? (objet(output).details as unknown[]) : [];
+  const errors: string[] = [];
+  for (const entry of entries) {
+    const { detail, origine } = objet(entry);
+    const key = lireCleDetail(detail);
+    if (origine !== "delegue" || !key || !(key.startsWith("tenue:") || key.startsWith("lieu:"))) continue;
+    const section = sectionDuDetail(key);
+    const name = nomCite(key.slice(key.indexOf(":") + 1));
+    const named = (list: unknown) => listeObjets(list).find((x) => itemName(x) === name) ?? {};
+    const merged = mergeFields(named(sheet[section]), named(modifications[section]));
+    if (key.startsWith("tenue:")) {
+      const t = objet(merged.tenue);
+      if (!chaine(t.couleurs) || !chaine(t.matieres)) errors.push(`${String(detail)} est délégué : remplis \`tenue.couleurs\` (couleurs nommées) et \`tenue.matieres\` de ce personnage avec ta proposition.`);
+    } else {
+      const a = objet(merged.aspect);
+      if (!chaine(a.lumiere) || !chaine(a.palette) || !chaine(a.matieres)) errors.push(`${String(detail)} est délégué : remplis \`aspect.lumiere\`, \`aspect.palette\` (couleurs nommées) et \`aspect.matieres\` de ce lieu avec ta proposition.`);
+    }
+  }
+  return errors;
 }

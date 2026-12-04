@@ -59,7 +59,7 @@ export function entreeTour(messages: MessageLlm[], fiche: Fiche, rappel: RappelF
   const last = utilisateur[utilisateur.length - 1] ?? "";
   const request = demandeAuScenariste(last);
   const consigneMoments = momentsEnTete && (!request || ABOUT_MOMENTS.test(last))
-    ? ` Les moments sont l'étape en cours (${notes} noté${notes > 1 ? "s" : ""}${vises ? ` ; la durée en appelle au moins ${vises}` : ""}) : à toi de proposer la suite, dans le champ « sequence ».`
+    ? ` Les moments sont l'étape en cours (${notes} noté${notes > 1 ? "s" : ""}${vises ? ` ; la durée en appelle ${vises}, pas davantage` : ""}) : à toi de proposer la suite, dans le champ « sequence ».`
     : "";
   // The synopsis comes first (test feedback 2026-11-23): nothing else is dug before the user has validated one.
   const synopsisAFaire = !rappel.complete && !synopsisDejaValide(utilisateur);
@@ -95,7 +95,7 @@ export function noteChangements(changements: ChangementFiche[]): string {
   const lignes = changements.map((c) => `${libelleSection(c.cle)} (avant : « ${court(c.avant)} » ; maintenant : « ${court(c.apres)} »)`);
   const dependantes = [...new Set(changements.flatMap((c) => DEPENDANCES_CHANGEMENT[c.cle] ?? []))].filter((k) => !changements.some((c) => c.cle === k));
   const libelles = dependantes.map((k) => libelleSection(k).toLowerCase());
-  return `[Changement de direction : son dernier message modifie ce qui était tranché : ${lignes.join(" ; ")}. Une carte s'affiche sous ton message avec l'avant, l'après${libelles.length ? ` et ce que la nouvelle idée entraîne (${libelles.join(", ")})` : ""}, et deux boutons : garder l'ancienne version, prendre la nouvelle (un mélange, il l'écrit simplement dans sa réponse). Dis le changement en une ou deux phrases (« avant on avait…, tu proposes maintenant… »), dis ce que chaque version apporte, et invite-le à trancher avec la carte. Ne recopie pas la carte, ne pose aucune autre question dans ce tour et ne propose pas encore la version revue : une demande de changement n'est jamais une validation.]`;
+  return `[Changement de direction : son dernier message modifie ce qui était tranché : ${lignes.join(" ; ")}. Une carte s'affiche sous ton message avec l'avant, l'après${libelles.length ? ` et ce que la nouvelle idée entraîne (${libelles.join(", ")})` : ""}, et deux boutons : garder l'ancienne version, prendre la nouvelle (un mélange, il l'écrit simplement dans sa réponse). Dis le changement en une ou deux phrases (« avant on avait…, tu proposes maintenant… »), dis ce que chaque version apporte, et invite-le à trancher avec la carte. Ne recopie pas la carte, ne pose aucune autre question dans ce tour et ne propose pas encore la version revue : une demande de changement n'est jamais une validation. Ne remplis ni « questions », ni « choix », ni « sequence » : tes questions viendront au tour suivant, après sa décision.]`;
 }
 
 const resume = (v: unknown): string => {
