@@ -3,7 +3,8 @@
  * what the prompts read when the data is absent); when the data is there, the prompts' text is composed from it (`registry.ts`). The hex values
  * are for the screen (real swatches), never written into a prompt: image models read colour NAMES. Pure. */
 
-export type CouleurNommee = { nom: string; hex: string };
+/** `role`: which part of the subject takes the colour (set by a validated mini sheet, lib/agents/visual-sheet.ts). */
+export type CouleurNommee = { nom: string; hex: string; role?: string };
 export type PieceTenue = { piece: string; couleur?: string; matiere?: string };
 
 const HEX = /^#[0-9a-f]{6}$/i;

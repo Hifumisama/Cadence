@@ -22,4 +22,6 @@ export const isChoiceClick = (m: SentMessage): boolean => meta(m).via === "choix
 export const isSynopsisValidation = (m: SentMessage): boolean => meta(m).via === "synopsis" || SYNOPSIS_VALIDATION.test(text(m));
 export const isSequenceValidation = (m: SentMessage): boolean => meta(m).via === "sequence" || SEQUENCE_VALIDATION.test(text(m));
 export const isChangeDecision = (m: SentMessage): boolean => !!meta(m).decision || KEEP.test(text(m)) || TAKE.test(text(m));
-export const isCardMessage = (m: SentMessage): boolean => isSynopsisValidation(m) || isSequenceValidation(m) || isChangeDecision(m);
+/** The three buttons of a mini sheet card. Only the metadata counts: the author may well write « je valide la fiche ». */
+export const isSheetAction = (m: SentMessage): boolean => ["fiche", "fiche-autres", "fiche-plus-tard"].includes(meta(m).via as string);
+export const isCardMessage = (m: SentMessage): boolean => isSynopsisValidation(m) || isSequenceValidation(m) || isChangeDecision(m) || isSheetAction(m);

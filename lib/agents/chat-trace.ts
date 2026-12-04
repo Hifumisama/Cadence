@@ -2,7 +2,7 @@
  * automatiquement »): the models read their full text, the screen shows a discreet « ✓ » line instead of a bubble. Pure. */
 
 /** Which card sent the message. */
-export const VIAS = ["sequence", "questions", "choix", "autres", "suite", "arret", "synopsis"] as const;
+export const VIAS = ["sequence", "questions", "choix", "autres", "suite", "arret", "synopsis", "fiche", "fiche-autres", "fiche-plus-tard"] as const;
 export type ViaMessage = (typeof VIAS)[number];
 export const estVia = (v: unknown): v is ViaMessage => (VIAS as readonly unknown[]).includes(v);
 
@@ -33,5 +33,13 @@ export function traceMessage(via: ViaMessage, contenu: string, choisis?: string[
       return "Synopsis validé";
     case "arret":
       return "Entretien terminé : le scénariste complète ce qui manque";
+    case "fiche": {
+      const m = /fiche de (.+?)\.?$/i.exec(contenu);
+      return m ? `Fiche validée : ${m[1]}` : "Fiche validée";
+    }
+    case "fiche-autres":
+      return "Autres variantes demandées";
+    case "fiche-plus-tard":
+      return "Fiche remise à plus tard";
   }
 }

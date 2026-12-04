@@ -4,6 +4,7 @@ import type { CarteChangement } from "./chat-change";
 import type { QuestionsCarte } from "./chat-questions";
 import type { CouleurNommee, PieceTenue } from "./palette";
 import type { ViaMessage } from "./chat-trace";
+import type { SheetCard, SheetSkip, SheetValidation } from "./visual-sheet";
 /** Agent system — types shared by the server, the worker and the interface
  * (conversation → brief → proposal → review → application). No database, disk
  * or Next access here: this file is importable everywhere, including by client components.
@@ -98,6 +99,12 @@ export type MessageConversation = {
   decision?: "garder" | "nouveau";
   /** A user message sent by another card (sequence, questions, choice…): shown as a discreet « ✓ » line (lib/agents/chat-trace.ts). */
   via?: ViaMessage;
+  /** The mini sheet card of a character or a set under a screenwriter's message (lib/agents/visual-sheet.ts). */
+  carteFiche?: SheetCard;
+  /** On the user message its « Valider » button sends. */
+  validationFiche?: SheetValidation;
+  /** On the user message its « Plus tard » button sends. */
+  ficheEcartee?: SheetSkip;
 };
 
 /** The queue task (agent_runs) linked to a step: a conversation turn, the

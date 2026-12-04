@@ -53,6 +53,7 @@ import * as service from "@/lib/agents/service-conversation";
 import { PORTEES, type CibleDemandee, type Profondeur, type Portee, type Resultat } from "@/lib/agents/types";
 import { z } from "zod";
 import { VIAS, type ViaMessage } from "@/lib/agents/chat-trace";
+import { SHEET_TARGETS, type SheetSkip, type SheetValidation } from "@/lib/agents/visual-sheet";
 import { idSchema, texteSchema, uuidSchema, verifier } from "@/lib/validation/args";
 
 const cibleSchema = z.object({ id: idSchema.optional(), uuid: uuidSchema.optional(), code: z.string().max(255).optional() });
@@ -109,6 +110,29 @@ export async function trancherChangement(conversationUuid: string, indexMessage:
   const v = verifier(z.tuple([uuidSchema, z.number().int().min(0), z.enum(["garder", "nouveau"])]), [conversationUuid, indexMessage, choix]);
   if (!v.ok) return v;
   return rafraichir(await service.trancherChangement(conversationUuid, indexMessage, choix));
+}
+
+// --- Mini sheet cards -------------------------------------------------------
+
+const sheetRefSchema = z.object({ cible: z.enum(SHEET_TARGETS), nom: texteSchema(120) });
+
+/** « Valider » on a mini sheet card. The values are checked in full by the service. */
+export async function validerFiche(conversationUuid: string, validation: SheetValidation): Promise<Resultat<{ runUuid: string }>> {
+  const v = verifier(z.tuple([uuidSchema, sheetRefSchema.extend({ valeurs: z.record(z.string(), z.unknown()) })]), [conversationUuid, validation]);
+  if (!v.ok) return v;
+  return rafraichir(await service.validerFiche(conversationUuid, validation));
+}
+
+export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
+  const v = verifier(z.tuple([uuidSchema, sheetRefSchema]), [conversationUuid, skip]);
+  if (!v.ok) return v;
+  return rafraichir(await service.ecarterFiche(conversationUuid, skip));
+}
+
+export async function demanderAutresVariantes(conversationUuid: string, nom: string): Promise<Resultat<{ runUuid: string }>> {
+  const v = verifier(z.tuple([uuidSchema, texteSchema(120)]), [conversationUuid, nom]);
+  if (!v.ok) return v;
+  return rafraichir(await service.demanderAutresVariantes(conversationUuid, nom));
 }
 
 // --- Brief ------------------------------------------------------------------

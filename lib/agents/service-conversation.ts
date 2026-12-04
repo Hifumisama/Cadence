@@ -1,6 +1,7 @@
 import { type Portee, type CibleDemandee, PORTEES, type Profondeur, type MessageConversation, type Resultat, type StatutChamp } from "./types";
 import { contenuPourLlm } from "./chat-sequence";
 import type { ViaMessage } from "./chat-trace";
+import { sheetOthersMessage, type SheetSkip, type SheetValidation } from "./visual-sheet";
 import { db } from "../../db";
 import { projects, episodes, plans, assets, agentConversations, agentRuns, propositions, briefs } from "../../db/schema";
 import { eq, and, isNull, inArray } from "drizzle-orm";
@@ -203,6 +204,26 @@ export async function envoyerMessage(conversationUuid: string, texte: string, ch
     });
   });
   return { ok: true, runUuid: run.uuid };
+}
+
+/** « Valider » on a mini sheet card: the code writes the values into the film sheet, then the validation joins the history.
+ * To be written (lot A). */
+export async function validerFiche(conversationUuid: string, validation: SheetValidation): Promise<Resultat<{ runUuid: string }>> {
+  void conversationUuid;
+  void validation;
+  return ERR("Pas encore disponible.");
+}
+
+/** « Plus tard » on a mini sheet card: the point falls back to the ordinary details. To be written (lot A). */
+export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
+  void conversationUuid;
+  void skip;
+  return ERR("Pas encore disponible.");
+}
+
+/** « Proposer d'autres variantes » on a mini sheet card: the screenwriter answers with a new card of the same name. */
+export async function demanderAutresVariantes(conversationUuid: string, nom: string): Promise<Resultat<{ runUuid: string }>> {
+  return envoyerMessage(conversationUuid, sheetOthersMessage(nom), undefined, undefined, "fiche-autres");
 }
 
 // --- brief ------------------------------------------------------------------
