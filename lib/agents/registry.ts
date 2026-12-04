@@ -93,12 +93,14 @@ function descriptionLieu(l: BriefContenu["lieux"][number]): string {
   return [net(l.description), aspect].filter(Boolean).join(". ");
 }
 
-/** An entry as an image skill reads it: its validated sheet without what must never reach a prompt (powers, placeholder, hex values). */
-function forPrompts<T extends { visuel?: { palette?: unknown } }>(entry: T): T {
-  if (!entry.visuel) return entry;
-  const { pouvoirs: _powers, repere: _shape, palette, ...visual } = entry.visuel as Record<string, unknown>;
-  const colors = Array.isArray(palette) ? palette.map(({ hex: _hex, ...c }: Record<string, unknown>) => c) : [];
-  return { ...entry, visuel: { ...visual, palette: colors } };
+/** Brief data as the image skill reads it (`prompt-asset`): colours by name only. No hex value (validated sheets and older colour
+ * charts alike), no power and no placeholder drawing: none of them may reach an image prompt. A copy; the inventory keeps the powers. */
+export function withoutScreenData<T>(value: T): T {
+  if (typeof value === "string") return (/#[0-9a-f]{6}/i.test(value) ? sansHex(value) : value) as T;
+  if (Array.isArray(value)) return value.map(withoutScreenData) as T;
+  if (!value || typeof value !== "object") return value;
+  const kept = Object.entries(value).filter(([k]) => !["hex", "pouvoirs", "repere"].includes(k));
+  return Object.fromEntries(kept.map(([k, v]) => [k, withoutScreenData(v)])) as T;
 }
 
 /** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `prompt-asset`:
@@ -116,21 +118,21 @@ export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux"
   const memeCode = (type: string, nom: string | undefined) => !!slugifyCode(nom ?? "") && construireCode(type, nom ?? "") === asset.code;
   if (asset.type === "personnage") {
     const p = (brief.personnages ?? []).find((x) => memeCode("personnage", x.nom));
-    return p ? { section: "personnages", entree: forPrompts(p) } : null;
+    return p ? { section: "personnages", entree: withoutScreenData(p) } : null;
   }
   if (asset.type === "decor") {
     const l = (brief.lieux ?? []).find((x) => memeCode("decor", x.nom));
-    return l ? { section: "lieux", entree: forPrompts(l) } : null;
+    return l ? { section: "lieux", entree: withoutScreenData(l) } : null;
   }
   if (asset.type === "prop" || asset.type === "vfx") {
     const elements = (brief.elements ?? []).filter((e) => e.nature === asset.type && slugifyCode(e.nom ?? ""));
     const exact = elements.find((e) => memeCode(asset.type, e.nom));
-    if (exact) return { section: "elements", entree: exact };
+    if (exact) return { section: "elements", entree: withoutScreenData(exact) };
     const suffixe = asset.code.includes("_") ? asset.code.slice(asset.code.indexOf("_") + 1) : asset.code;
     const codes = elements.map((e) => ({ code: construireCode(asset.type, e.nom), type: asset.type, e }));
     const proche = ressemblant(asset.type, suffixe, codes);
     const e = proche ? codes.find((c) => c.code === proche)?.e : undefined;
-    return e ? { section: "elements", entree: e } : null;
+    return e ? { section: "elements", entree: withoutScreenData(e) } : null;
   }
   return null;
 }

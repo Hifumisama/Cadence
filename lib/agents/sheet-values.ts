@@ -187,3 +187,27 @@ export function dropStaleVisuals(section: string, before: unknown, after: unknow
     return rest;
   });
 }
+
+/** A hand-set list (partial brief) taking over the interview's one: what the author validated on a card is not lost. A validated entry
+ * the hand-set list lacks is added; one it holds under the same name keeps the sheet's fields, and what was set by hand besides. */
+export function keepValidatedEntries(section: string, interview: unknown, byHand: unknown): unknown {
+  if (!(section in COVERED) || !Array.isArray(byHand) || !Array.isArray(interview)) return byHand;
+  const key = section as keyof typeof COVERED;
+  const target = SHEET_SECTIONS[key];
+  const nameOf = (x: unknown) => sheetKey(target, String(record(x).nom ?? ""));
+  const result: unknown[] = [...byHand];
+  for (const entry of interview.filter(hasVisual)) {
+    const i = result.findIndex((x) => nameOf(x) === nameOf(entry));
+    if (i < 0) {
+      result.push(entry);
+      continue;
+    }
+    const sub = COVERED[key].sub;
+    const own = filledFields(record(result[i]));
+    const inner = { ...record(record(entry)[sub]), ...filledFields(record(own[sub])) };
+    result[i] = keepSheetFields(key, entry, { ...record(entry), ...own, ...(Object.keys(inner).length ? { [sub]: inner } : {}) });
+  }
+  return result;
+}
+
+const filledFields = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined && v !== null));

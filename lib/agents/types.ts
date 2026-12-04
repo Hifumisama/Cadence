@@ -299,6 +299,8 @@ export type VueConversation = {
   notes: NoteAffichee[];
   /** The whole notes sheet as a film synopsis (« Synopsis du film » popup); null outside the intake interview. */
   synopsis: SynopsisFilm | null;
+  /** The project's brief is validated: the interview no longer writes it, and the mini sheet buttons are refused. */
+  briefValide: boolean;
   propositionUuid: string | null;
   /** Task running or the last unseen one (turn, brief); null otherwise. */
   tache: EtatTache | null;

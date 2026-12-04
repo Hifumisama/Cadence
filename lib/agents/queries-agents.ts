@@ -78,9 +78,11 @@ async function versVueConversation(c: typeof agentConversations.$inferSelect): P
     const [p] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, c.propositionId));
     propositionUuid = p?.uuid ?? null;
   }
+  const [brief] = await db.select({ statut: briefs.statut }).from(briefs).where(eq(briefs.projectId, c.projectId));
   return {
     uuid: c.uuid,
     projectId: c.projectId,
+    briefValide: brief?.statut === "valide",
     portee: c.portee as Portee,
     cibleId: c.cibleId,
     cible: await cibleDemandee(c.portee as Portee, c.cibleId),

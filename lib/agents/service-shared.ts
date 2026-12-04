@@ -9,8 +9,8 @@ export const ERR = (erreur: string) => ({ ok: false as const, erreur });
 
 /** The refusal "a task is already running": it NAMES the blocking task (and returns it) so the window
  * offers to cancel it, instead of a message with no handle (a task left pending blocks the whole conversation). */
-export async function refusSiTacheActive(conversationId: number, message: string, buts?: ButRun[]) {
-  const t = await tacheBloquante(conversationId, buts);
+export async function refusSiTacheActive(conversationId: number, message: string, buts?: ButRun[], d?: Parameters<typeof tacheBloquante>[2]) {
+  const t = await tacheBloquante(conversationId, buts, d);
   if (!t) return null;
   const quoi = `${t.libelle ?? t.skill}, ${t.statut === "en_cours" ? "en cours" : "en attente"}`;
   return { ok: false as const, erreur: `${message} Tâche en cause : ${quoi}.`, bloquante: t as TacheBloquante };

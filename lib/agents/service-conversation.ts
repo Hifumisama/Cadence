@@ -1,9 +1,9 @@
 import { type Portee, type CibleDemandee, PORTEES, type Profondeur, type MessageConversation, type Resultat, type StatutChamp } from "./types";
 import { contenuPourLlm } from "./chat-sequence";
 import type { ViaMessage } from "./chat-trace";
-import { sheetDecisions, sheetKey, sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, type SheetSkip, type SheetTarget, type SheetValidation } from "./visual-sheet";
-import { checkSheetValues, dropStaleVisuals } from "./sheet-values";
-import { formerNames, writeSheet } from "./sheet-write";
+import type { SheetSkip, SheetValidation } from "./visual-sheet";
+import { dropStaleVisuals } from "./sheet-values";
+import { decideOthers, decideSkip, decideValidation } from "./sheet-actions";
 import { db } from "../../db";
 import { projects, episodes, plans, assets, agentConversations, agentRuns, propositions, briefs } from "../../db/schema";
 import { eq, and, isNull, inArray } from "drizzle-orm";
@@ -189,93 +189,81 @@ export async function envoyerMessage(conversationUuid: string, texte: string, ch
   const message = texte.trim();
   if (!message) return ERR("Le message est vide.");
   if (message.length > MAX_MESSAGE) return ERR(`Message trop long (${MAX_MESSAGE} caractères au plus).`);
-  // A turn OR the briefing's writing (the first version goes alone, and is worth waiting for) block the send.
-  { const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"]); if (refus) return refus; }
-
-  return postUserMessage(conv, { role: "user", content: message, at: new Date().toISOString(), ...(choisis ? { choisis } : {}), ...(decision ? { decision } : {}), ...(via ? { via } : {}) });
+  return postUserMessage(conv.id, async () => ({ ok: true, message: { role: "user", content: message, at: new Date().toISOString(), ...(choisis ? { choisis } : {}), ...(decision ? { decision } : {}), ...(via ? { via } : {}) } }));
 }
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Refused = { ok: false; erreur: string };
+/** The user message to add, decided (and its writes done) inside the transaction, from the conversation as it is then. A refusal must
+ * come before any write: the transaction commits. */
+type Decide = (tx: Transaction, conv: ConversationRow, history: MessageConversation[]) => Promise<{ ok: true; message: MessageConversation } | Refused>;
 
-/** Adds a user message to the conversation and posts its turn; `before` writes in the same transaction, ahead of the message. */
-async function postUserMessage(conv: ConversationRow, message: MessageConversation, before?: (tx: Transaction, messages: MessageConversation[]) => Promise<void>): Promise<{ ok: true; runUuid: string }> {
-  const messages = [...((conv.messages as MessageConversation[]) ?? []), message];
-  const run = await db.transaction(async (tx) => {
-    await before?.(tx, messages);
+/** Adds a user message to the conversation and posts its turn, in ONE transaction that locks the conversation: two clicks from two tabs
+ * go one after the other, and the second one sees what the first wrote, its task included. */
+async function postUserMessage(conversationId: number, decide: Decide): Promise<Resultat<{ runUuid: string }>> {
+  return db.transaction(async (tx): Promise<Resultat<{ runUuid: string }>> => {
+    const lire = async () => (await tx.select().from(agentConversations).where(eq(agentConversations.id, conversationId)).for("update"))[0];
+    const conv = await lire();
+    if (!conv) return ERR("Conversation introuvable.");
+    // A turn OR the briefing's writing (the first version goes alone, and is worth waiting for) block the send.
+    const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"], tx);
+    if (refus) return refus;
+    const history = (conv.messages as MessageConversation[]) ?? [];
+    const decided = await decide(tx, conv, history);
+    if (!decided.ok) return decided;
+    const messages = [...history, decided.message];
     await tx.update(agentConversations).set({ messages, briefPret: false, etape: "conversation", updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
     // First the notes (a short call that returns a patch of the sheet): on its return, the worker applies the patch and posts the
     // agent's turn, with the updated sheet and what is still to ask (worker/agents/postProcessing.ts, postNotes).
-    return creerRun(tx, {
+    const run = await creerRun(tx, {
       skill: "notes-entretien",
-      entree: await entreeNotesDuProjet(tx, conv.projectId, messages, await ficheCourante(tx, conv)),
+      entree: await entreeNotesDuProjet(tx, conv.projectId, messages, await ficheCourante(tx, (await lire())!)), // re-read: `decide` may have written it
       but: "tour",
       projectId: conv.projectId,
       conversationId: conv.id,
     });
+    return { ok: true, runUuid: run.uuid };
   });
-  return { ok: true, runUuid: run.uuid };
 }
 
-/** The conversation a mini sheet button acts on, refused while the agent is working. */
-async function sheetConversation(conversationUuid: string): Promise<{ conv: ConversationRow; history: MessageConversation[] } | { ok: false; erreur: string }> {
-  const conv = await conversationParUuid(conversationUuid);
-  if (!conv) return ERR("Conversation introuvable.");
-  if (conv.profondeur !== "complete") return ERR("Cette conversation est courte : elle n'a pas de fiche à valider.");
-  const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"]);
-  if (refus) return refus;
-  // A validated brief is never written by the interview: a sheet validated now would reach nothing.
-  const [brief] = await db.select({ statut: briefs.statut }).from(briefs).where(eq(briefs.projectId, conv.projectId));
-  if (brief?.statut === "valide") return ERR("Ce projet a un brief validé : corrige le personnage ou le lieu dans le Brief.");
-  return { conv, history: (conv.messages as MessageConversation[]) ?? [] };
+/** One mini sheet button: refused on a validated brief, which the interview never writes (a decision would reach nothing). */
+async function sheetAction(conversationUuid: string, decide: Decide): Promise<Resultat<{ runUuid: string }>> {
+  const found = await conversationParUuid(conversationUuid);
+  if (!found) return ERR("Conversation introuvable.");
+  if (found.profondeur !== "complete") return ERR("Cette conversation est courte : elle n'a pas de fiche à valider.");
+  return postUserMessage(found.id, async (tx, conv, history) => {
+    const [brief] = await tx.select({ statut: briefs.statut }).from(briefs).where(eq(briefs.projectId, conv.projectId));
+    if (brief?.statut === "valide") return ERR("Ce projet a un brief validé : corrige le personnage ou le lieu dans le Brief.");
+    return decide(tx, conv, history);
+  });
 }
 
-/** Whether the screenwriter's LAST message carries the card of that sheet. */
-function onLastCard(history: readonly MessageConversation[], cible: SheetTarget, nom: string): boolean {
-  const card = [...history].reverse().find((m) => m.role === "assistant")?.carteFiche;
-  return !!card && sheetKey(card.cible, card.nom) === sheetKey(cible, nom);
-}
-
-/** Whether that sheet was validated before, under this name or the one it took then. */
-function alreadyValidated(history: readonly MessageConversation[], cible: SheetTarget, nom: string): boolean {
-  const key = sheetKey(cible, nom);
-  if (formerNames(history, cible).has(key)) return true;
-  return [...sheetDecisions(history).values()].some((d) => d.etat === "validee" && d.cible === cible && (sheetKey(cible, d.nom) === key || sheetKey(cible, d.valeurs.nom) === key));
-}
-
-const GONE = "Cette fiche n'est plus proposée : réponds dans la zone de saisie.";
-
-/** « Valider » on a mini sheet card: the code checks the values, writes them into the film sheet, then the validation joins the
- * history. Accepted on the card of the screenwriter's last message, or on a sheet validated before (« Modifier » then « Revalider »). */
+/** « Valider » on a mini sheet card: the code checks the values and writes them into the film sheet, then the validation joins the
+ * history (lib/agents/sheet-actions.ts). */
 export async function validerFiche(conversationUuid: string, validation: SheetValidation): Promise<Resultat<{ runUuid: string }>> {
-  const found = await sheetConversation(conversationUuid);
-  if ("erreur" in found) return found;
-  const { conv, history } = found;
-  const { cible, nom } = validation;
-  if (!onLastCard(history, cible, nom) && !alreadyValidated(history, cible, nom)) return ERR(GONE);
-  const checked = checkSheetValues(cible, validation.valeurs);
-  if (!checked.ok) return ERR(checked.error);
-  const accepted: SheetValidation = { cible, nom, valeurs: checked.values };
-  const written = writeSheet(await ficheCourante(db, conv), accepted, history);
-  if (!written.ok) return ERR(written.error);
-  return postUserMessage(conv, { role: "user", content: sheetValidationMessage(checked.values.nom), at: new Date().toISOString(), via: "fiche", validationFiche: accepted }, async (tx, messages) => {
-    await enregistrerFiche(tx, conv, written.fiche, messages.filter((m) => m.role === "user"));
+  return sheetAction(conversationUuid, async (tx, conv, history) => {
+    const decided = decideValidation(history, await ficheCourante(tx, conv), validation, new Date().toISOString());
+    if (!decided.ok) return ERR(decided.error);
+    await enregistrerFiche(tx, conv, decided.fiche, [...history, decided.message].filter((m) => m.role === "user"));
+    return { ok: true, message: decided.message };
   });
 }
 
 /** « Plus tard » on a mini sheet card: nothing is written, the point falls back to the ordinary details. Also « Garder l'ancienne » on
  * a change asked in the chat for a validated sheet: it stays validated (`sheetDecisions`), and the film sheet does not move. */
 export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
-  const found = await sheetConversation(conversationUuid);
-  if ("erreur" in found) return found;
-  const { conv, history } = found;
-  const { cible, nom } = skip;
-  if (!onLastCard(history, cible, nom)) return ERR(GONE);
-  return postUserMessage(conv, { role: "user", content: sheetSkipMessage(nom), at: new Date().toISOString(), via: "fiche-plus-tard", ficheEcartee: { cible, nom } });
+  return sheetAction(conversationUuid, async (_tx, _conv, history) => {
+    const decided = decideSkip(history, skip, new Date().toISOString());
+    return decided.ok ? decided : ERR(decided.error);
+  });
 }
 
 /** « Proposer d'autres variantes » on a mini sheet card: the screenwriter answers with a new card of the same name. */
 export async function demanderAutresVariantes(conversationUuid: string, nom: string): Promise<Resultat<{ runUuid: string }>> {
-  return envoyerMessage(conversationUuid, sheetOthersMessage(nom), undefined, undefined, "fiche-autres");
+  return sheetAction(conversationUuid, async (_tx, _conv, history) => {
+    const decided = decideOthers(history, nom, new Date().toISOString());
+    return decided.ok ? decided : ERR(decided.error);
+  });
 }
 
 // --- brief ------------------------------------------------------------------

@@ -14,7 +14,7 @@ const record = (v: unknown): Item => (v && typeof v === "object" && !Array.isArr
 const string = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
 /** The names a validated sheet has left behind (« L'Élève », once validated as « Kaori ») → the name it goes by now. */
-export function formerNames(history: ValidationHistory, target: SheetTarget): Map<string, string> {
+function formerNames(history: ValidationHistory, target: SheetTarget): Map<string, string> {
   const names = new Map<string, string>();
   for (const m of history) {
     if (m.role !== "user" || !m.validationFiche || m.validationFiche.cible !== target) continue;

@@ -623,6 +623,9 @@ function mergeList(before: unknown, patch: unknown, lastMessage: string | undefi
     if (free.length === 1 && among.length === 1) {
       matched.add(free[0]!);
       result[free[0]!] = keeping(free[0]!, item);
+    } else if (same.length === 1 && hasVisual(old[same[0]!])) {
+      // A second writing of a validated entry (its former name, brought back to it): one entry, never a homonym.
+      result[same[0]!] = mergeFields(objet(result[same[0]!]), { ...objet(item), nom: objet(old[same[0]!]).nom });
     } else if (same.length <= 1) unmatched.push(item);
   }
   const renamed: [string, string][] = [];
@@ -650,7 +653,8 @@ function applyRemovals(contenu: Record<string, unknown>, message: string | undef
     const entries = Object.keys(MERGED_LISTS).flatMap((section) => (Array.isArray(contenu[section]) ? (contenu[section] as unknown[]).map((item) => ({ section, item })) : []));
     let hits = entries.filter((e) => itemName(e.item) === target);
     if (!hits.length) hits = entries.filter((e) => `${nomCite(chaine(objet(e.item).role))} `.startsWith(`${target} `));
-    if (hits.length !== 1 || locked.includes(hits[0]!.section)) continue;
+    // A validated entry stays: the conversation still holds its validation (it is taken out in the Brief).
+    if (hits.length !== 1 || locked.includes(hits[0]!.section) || hasVisual(hits[0]!.item)) continue;
     const { section, item } = hits[0]!;
     contenu[section] = (contenu[section] as unknown[]).filter((x) => x !== item);
     removed.push({ section, name: field(item, "nom") });
@@ -1144,15 +1148,18 @@ function validatedSheets(contenu: Record<string, unknown>): string[] {
   return [...keys("personnages", "tenue"), ...keys("lieux", "lieu")];
 }
 
-/** The sheet without its `visuel` blocks: the notes model neither reads nor writes them. */
+/** The sheet without what a validated mini sheet adds for the code (the `visuel` blocks, the roles of the colour charts): the notes
+ * model neither reads nor writes them. */
 function withoutVisuals(contenu: Record<string, unknown>): Record<string, unknown> {
   const c = { ...contenu };
-  for (const section of Object.keys(SHEET_SECTIONS)) {
+  for (const [section, sub] of [["personnages", "tenue"], ["lieux", "aspect"]] as const) {
     if (!Array.isArray(c[section])) continue;
     c[section] = (c[section] as unknown[]).map((x) => {
       if (!hasVisual(x)) return x;
       const { visuel: _visual, ...rest } = objet(x);
-      return rest;
+      const inner = objet(rest[sub]);
+      if (!Array.isArray(inner.nuancier)) return rest;
+      return { ...rest, [sub]: { ...inner, nuancier: inner.nuancier.map((n) => { const { role: _role, ...color } = objet(n); return color; }) } };
     });
   }
   return c;

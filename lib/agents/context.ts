@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { cheminAssetMedia, MEDIA_ROOT } from "../media";
 import { AIDE_TEMPS_FORT, CREATIVITE_PAR_DEFAUT, CREATIVITE_TEMPS_FORT, LIBELLE_TEMPS_FORT, creativiteDuPlan } from "../h3ir/settings";
 import { SKILL_H3IR } from "../h3ir/result";
-import { detailsDuBrief, libelleDetailsDuBrief } from "./registry";
+import { detailsDuBrief, libelleDetailsDuBrief, withoutScreenData } from "./registry";
 import { editionImposee } from "../assets/asset-state";
 import { poigneePlan, type EntreeInventaire } from "./inventory";
 import { liaisonOuDefaut, type Liaison } from "../clips/clip-link";
@@ -128,7 +128,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
       clauseStyleDuProjet: projet?.clauseStyle ?? "",
       memeFamille: famille.map((f) => ({ code: f.code, description: f.description ?? "" })),
       ...(details ? { detailsDuBrief: details } : {}),
-      briefExtrait: extrait,
+      briefExtrait: withoutScreenData(extrait),
       consigne,
       ...(retour ? { retourUtilisateur: retour } : {}),
     },
@@ -173,7 +173,7 @@ export async function entreePromptAssetCandidat(
       clauseStyleDuProjet: projet?.clauseStyle ?? "",
       memeFamille: [],
       ...(details ? { detailsDuBrief: details } : {}),
-      briefExtrait: extrait,
+      briefExtrait: withoutScreenData(extrait),
       consigne,
       ...(retour ? { retourUtilisateur: retour } : {}),
     },
