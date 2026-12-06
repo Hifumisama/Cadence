@@ -33,6 +33,9 @@ export type OptionsExecution = {
   /** Semantic check of an output VALID against the schema (see lib/llm/checks.ts): its list of
    * errors triggers a resend (within the limit of `maxRenvois`); if they persist, the output is kept. */
   controler?: (json: unknown) => string[];
+  /** The semantic check is binding: when its errors persist after the resends, the call FAILS instead of keeping the output (a structure
+   * the next steps cannot work without, like a treatment that drops scenes: the film would silently lose half of its story). */
+  bloquant?: boolean;
   /** Fields added to the request body; otherwise `LLM_CORPS_<SKILL>` / `LLM_CORPS` (see config.ts). */
   corps?: Record<string, unknown>;
 };
@@ -137,10 +140,15 @@ export async function executerSkill(
 
       const a = analyser(rep, skill.schema);
       // Output valid against the schema: a semantic check can still request ONE resend.
-      if (a.ok && options.controler && renvois < maxRenvois) {
+      if (a.ok && options.controler && (renvois < maxRenvois || options.bloquant)) {
         const soucis = options.controler(a.json);
         if (soucis.length > 0) {
           erreursValidation = soucis;
+          if (renvois >= maxRenvois) {
+            statut = "invalide";
+            erreur = `Sortie refusée après ${renvois} renvoi(s) : ${soucis.slice(0, 3).join(" ; ")}`;
+            throw new ErreurLlm("sortie_invalide", erreur, { erreurs: soucis, texte: rep.texte });
+          }
           renvois += 1;
           courants = [...messages, { role: "assistant", content: rep.texte }, { role: "user", content: messageDeRenvoi(soucis) }];
           continue;

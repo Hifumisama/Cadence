@@ -133,6 +133,9 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
       // A brief update starts again from a draft: the reasoning only served the first version.
       corps: options.sansReflexion ? CORPS_SANS_REFLEXION : undefined,
       controler: controleurPourSkill(run.skill, prep.controle, run.options),
+      // A treatment that drops scenes or moments would silently cut the film (project 73: 1 scene, 5 moments of 12): two resends, then the run fails
+      // visibly and can be started again.
+      ...(run.skill === "traitement-episode" ? { maxRenvois: 2, bloquant: true } : {}),
       signal: abandon.signal,
       surProgres: (jetons) => {
         if (peutEcrire()) enfiler(() => db.update(agentRuns).set({ progressionJetons: jetons }).where(eq(agentRuns.id, run.id)));

@@ -423,6 +423,15 @@ test("executerSkill : si le défaut persiste après le renvoi, la sortie est gar
   assert.equal(s.requetes.length, 2);
 });
 
+test("executerSkill : un contrôle bloquant fait ÉCHOUER l'appel quand le défaut persiste après les renvois", async () => {
+  const s = await demarrer((_c, res) => reponseJson(res, '{"titre":"MAUVAIS","n":1}'));
+  await assert.rejects(
+    executerSkill("demo", "e", { racine, fournisseur: fournisseur(s.url), enregistrer: null, env: {}, maxRenvois: 2, bloquant: true, controler: () => ["Toujours faux."] }),
+    /Toujours faux/,
+  );
+  assert.equal(s.requetes.length, 3);
+});
+
 test("executerSkill : sans renvois autorisés, le contrôle ne relance pas", async () => {
   const s = await demarrer((_c, res) => reponseJson(res, '{"titre":"MAUVAIS","n":1}'));
   const r = await executerSkill("demo", "e", { racine, fournisseur: fournisseur(s.url), enregistrer: null, env: {}, maxRenvois: 0, controler: () => ["Faux."] });
