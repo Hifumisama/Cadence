@@ -26,7 +26,7 @@ import {
 } from "./visual-sheet";
 
 const MAX_NAME = 60;
-const MAX_TEXT = 240;
+const MAX_TEXT = 420;
 const MAX_PIECES = 6;
 const MAX_ACCESSORIES = 5;
 
@@ -119,7 +119,12 @@ const NOTHING = /^(aucune?|aucun accessoire|aucun pouvoir|rien|neant|non|n\/a|sa
 const text = (v: unknown, max = MAX_TEXT): string => {
   const raw = Array.isArray(v) ? v.filter((x) => typeof x === "string").join(", ") : typeof v === "number" ? String(v) : typeof v === "string" ? v : "";
   const t = raw.replace(/\s+/g, " ").trim();
-  return NOTHING.test(bare(t)) ? "" : t.slice(0, max).trimEnd();
+  if (NOTHING.test(bare(t))) return "";
+  if (t.length <= max) return t;
+  // Never cut a word in two: back up to the last space when one is close enough.
+  const cut = t.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return (space > max * 0.7 ? cut.slice(0, space) : cut).trimEnd();
 };
 
 const list = (v: unknown, max: number): string[] => {
@@ -226,7 +231,9 @@ function readVariant(raw: Record<string, unknown>, target: SheetTarget, { cardNa
   const kept = base && base.nature === nature ? base : undefined;
   const given = Object.fromEntries(Object.entries(raw).filter(([k, v]) => v !== undefined && v !== null && !(kept && REQUIRED.includes(k) && !text(v))));
   const v: Record<string, unknown> = kept ? { ...kept, ...given } : given;
-  const nom = text(v.nom, MAX_NAME) || cardName;
+  const label = text(v.nom, MAX_NAME);
+  // A character's variants are labelled « Bit (classique) »: the label tells variants apart, it is not the name.
+  const nom = target === "personnage" && cardName && bare(label).startsWith(`${bare(cardName)} (`) ? cardName : label || cardName;
   const palette = readPalette(raw.palette, nature, kept?.palette);
   if (!nom || !palette.length) return null;
   const resume = text(v.resume);
