@@ -186,7 +186,6 @@ dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-
 .fsy .fs-acte .fs-liste { border-left: 2px solid var(--line-strong); padding-left: 14px; }
 .fsy .fs-acte .fs-temps { display: none; }
 .fsy .fs-texte { color: var(--ink); }
-.fsy-reste { margin: 0; padding-left: 18px; font-size: calc(14px * var(--cn-echelle, 1)); line-height: 1.6; color: var(--ink-2); }
 
 @media (max-width: 760px) {
   dialog.fsy { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
@@ -198,19 +197,20 @@ dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-
   .fsy-colonne { padding: 16px; }
 }
 
-/* Rail de l'entretien (maquette 2026-11-18) : le Synopsis, la jauge de l'essentiel, ce qui reste à creuser. Le détail est dans le Synopsis. */
+/* Rail de l'entretien (maquette 2026-11-18) : la Fiche du film, puis « Où on en est » (les étapes du déroulé). Le détail est dans la Fiche du film. */
 .cn-entretien { grid-template-columns: minmax(0, 1fr) 300px; }
 .cn-rail { position: sticky; top: calc(var(--cn-haut, 64px) + 132px); display: grid; gap: 22px; padding: 20px 18px; border-left: 1px solid var(--line); background: rgba(22, 22, 28, 0.92); }
 .cn-rail-bloc { display: grid; gap: 10px; }
 .cn-rail-titre { margin: 0; font-size: calc(13px * var(--cn-echelle, 1)); color: var(--ink-3); }
-.cn-rail-ligne { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
-.cn-jauge { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.cn-jauge span { display: block; height: 100%; background: var(--or); transition: width 0.5s var(--cn-ease); }
-.cn-pastilles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.cn-pastilles li { font-size: calc(12px * var(--cn-echelle, 1)); padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--or-soft); color: var(--or-glow); }
-.cn-pastilles li.is-fait { border: 0; background: var(--surface-2); color: var(--ink-2); }
-.cn-rail-reste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.cn-rail-reste li { padding: 10px 12px; border-radius: 8px; background: var(--surface); font-size: calc(14px * var(--cn-echelle, 1)); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+.cn-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cn-etapes li, .cn-etapes-reste { display: flex; justify-content: space-between; gap: 12px; font-size: calc(14px * var(--cn-echelle, 1)); line-height: 1.4; color: var(--ink-2); }
+.cn-etape-nom { overflow-wrap: anywhere; }
+.cn-etape-etat { flex: none; font-size: calc(12px * var(--cn-echelle, 1)); color: var(--ink-4); }
+.cn-etapes li.is-todo { color: var(--ink-3); }
+.cn-etapes li.is-doing .cn-etape-etat { color: var(--or-glow); }
+.cn-etapes li.is-done .cn-etape-etat { color: var(--or); }
+.cn-etapes-reste { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.cn-etapes-reste span:last-child { color: var(--or-glow); }
 .cn-rail .cn-pret, .cn-rail .cn-fiche-pied { margin: 0; }
 @media (max-width: 900px) {
   .cn-entretien { grid-template-columns: 1fr; }

@@ -1,6 +1,7 @@
 import { normaliserNuancier, normaliserPieces, piecesEnTexte, type CouleurNommee } from "./palette";
 import { REQUIS, titreManquant, valeurVide, type Fiche, type StatutFiche } from "./sheet";
 import { buildSequence, type SequenceView } from "./sequence-display";
+import { hasVisual } from "./sheet-values";
 
 /** The interview's notes sheet, formatted for the screen (scene "Scénario"): one line per subject, with what the agent kept
  * as readable text, in a reading order (`ORDRE_NOTES`: title, story, ending, universe, characters, places, effects, moments, episodes).
@@ -146,12 +147,17 @@ export type SynopsisFilm = {
   sequence: SequenceView;
 };
 
-export function synopsisPourAffichage(fiche: Fiche): SynopsisFilm {
+/** The film sheet only shows what the author said or validated: a section the notes merely deduced stays out. Characters and sets
+ * also wait for the validated synopsis, unless their mini sheet was validated (the entry then carries its `visuel`). */
+export function synopsisPourAffichage(fiche: Fiche, synopsisValide = false): SynopsisFilm {
   const c = fiche.contenu;
   const duree = c.dureeEpisodeSecondes;
+  const said = (cle: string): boolean => fiche.statuts[cle] === "fourni";
+  const settled = (cle: string, valeur: unknown, afterSynopsis: boolean): unknown =>
+    Array.isArray(valeur) ? valeur.filter((x) => hasVisual(x) || (said(cle) && (synopsisValide || !afterSynopsis))) : [];
   return {
     titre: titreManquant(fiche) ? "" : chaine(c.titre),
-    arc: chaine(c.arc),
+    arc: said("arc") ? chaine(c.arc) : "",
     fin: texteFin(fiche.statuts.fin ?? "absent"),
     genreTon: chaine(c.genreTon),
     dureeSecondes: typeof duree === "number" && Number.isFinite(duree) && duree > 0 ? duree : null,
@@ -159,11 +165,11 @@ export function synopsisPourAffichage(fiche: Fiche): SynopsisFilm {
     langue: chaine(c.langueDialogues),
     rythme: chaine(c.rythme),
     musique: chaine(c.musique),
-    univers: chaine(c.univers),
-    personnages: entrees("personnages", c.personnages),
-    lieux: entrees("lieux", c.lieux),
-    elements: entrees("elements", c.elements),
-    episodes: entrees("episodes", c.episodes),
+    univers: said("univers") ? chaine(c.univers) : "",
+    personnages: entrees("personnages", settled("personnages", c.personnages, true)),
+    lieux: entrees("lieux", settled("lieux", c.lieux, true)),
+    elements: entrees("elements", settled("elements", c.elements, false)),
+    episodes: entrees("episodes", settled("episodes", c.episodes, false)),
     sequence: buildSequence(c, fiche.statuts.moments ?? "absent"),
   };
 }

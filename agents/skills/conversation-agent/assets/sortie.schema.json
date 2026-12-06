@@ -5,8 +5,7 @@
   "additionalProperties": false,
   "required": [
     "reflexion",
-    "reponse",
-    "resteADefinir"
+    "reponse"
   ],
   "properties": {
     "reflexion": {
@@ -25,7 +24,7 @@
       "items": {
         "type": "string"
       },
-      "description": "(French) See « resteADefinir » in the rules."
+      "description": "Legacy, optional and no longer read: the application computes what is still open by itself."
     },
     "choix": {
       "type": "object",

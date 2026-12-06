@@ -1,4 +1,5 @@
 import type { NoteAffichee, SynopsisFilm } from "./sheet-display";
+import type { InterviewProgress } from "./progress";
 import type { SequenceProposee } from "./chat-sequence";
 import type { CarteChangement } from "./chat-change";
 import type { QuestionsCarte } from "./chat-questions";
@@ -293,8 +294,8 @@ export type VueConversation = {
   consigne: string;
   /** The agent considers it has enough to write the brief: the UI offers "Vers le briefing". */
   briefPret: boolean;
-  /** What is still to be defined with the user (short sentences), updated by the agent on each turn. */
-  resteADefinir: string[];
+  /** « Où on en est »: the steps of the interview and where each stands, computed by the code (lib/agents/progress.ts); empty outside the intake interview. */
+  avancee: InterviewProgress;
   /** The interview's notes sheet, formatted for the screen (interview subjects first); empty outside the intake interview. */
   notes: NoteAffichee[];
   /** The whole notes sheet as a film synopsis (« Synopsis du film » popup); null outside the intake interview. */

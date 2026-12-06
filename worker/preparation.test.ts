@@ -80,13 +80,3 @@ test("les autres skills : l'entrée stockée part telle quelle", async () => {
   assert.equal(p.controle, e);
 });
 
-// ── entry conversation: the « reste à définir » list ───────────────────────────────
-
-import { resteADefinirDe } from "./agents/postProcessing";
-
-test("resteADefinirDe : phrases courtes, sans vide ni doublon, plafonnées", () => {
-  assert.deepEqual(resteADefinirDe({ resteADefinir: ["  Choisir le style ", "", "Choisir le style", 3, "Durée"] }), ["Choisir le style", "Durée"]);
-  assert.deepEqual(resteADefinirDe({}), []);
-  assert.equal(resteADefinirDe({ resteADefinir: Array.from({ length: 30 }, (_, i) => `q${i}`) }).length, 12);
-});
-

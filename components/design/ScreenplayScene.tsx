@@ -6,7 +6,7 @@ import { EtatTacheAgent } from "@/components/agents/AgentTaskState";
 import { estTacheActive } from "@/lib/agents/agents-display";
 import { estDecider, messageAutresPalettes } from "@/lib/agents/choice";
 import { etatSequence, messageValiderSequence } from "@/lib/agents/chat-sequence";
-import type { NoteAffichee } from "@/lib/agents/sheet-display";
+import { essentielsOuverts, type InterviewProgress, type StepState } from "@/lib/agents/progress";
 import { awaitingVariants, emptyDraft, keptOldVersion, sheetPlacements, type SheetCardView, type SheetDraft } from "@/lib/agents/sheet-card-view";
 import type { Choix, Resultat, VueConversation } from "@/lib/agents/types";
 import { useDefilementBas } from "@/components/ui/useScrollToBottom";
@@ -155,7 +155,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
     }
   };
 
-  const essentielsOuverts = conv.notes.filter((n) => n.requis && !essentielRegle(n, conv.synopsis?.sequence.missing ?? 0)).map((n) => (COURT[n.cle] ?? n.libelle).toLowerCase());
+  const ouverts = essentielsOuverts(conv.notes, conv.synopsis?.sequence.missing ?? 0);
   // The proposed sequences: the last card is the live one; the notes tell whether it was validated (lib/agents/chat-sequence.ts).
   const derniereSequence = conv.messages.reduce((k, m, i) => (m.sequence ? i : k), -1);
   const sequenceNotes = { moments: conv.synopsis?.sequence.moments.map((m) => m.text) ?? [], tranche: conv.synopsis ? ["fourni", "delegue"].includes(conv.synopsis.sequence.status) : false };
@@ -265,28 +265,22 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
               <button type="button" className="btn btn-gold" disabled={!texte.trim() || occupe || actif} onClick={() => void envoyer()}>{occupe ? "…" : "Envoyer"}</button>
             </div>
             {dejaCommence && !conv.briefPret ? (
-              <TerminerEntretien manquants={essentielsOuverts} desactive={occupe || actif} terminer={() => void envoyer(MESSAGE_ARRET, "arret")} />
+              <TerminerEntretien manquants={ouverts} desactive={occupe || actif} terminer={() => void envoyer(MESSAGE_ARRET, "arret")} />
             ) : null}
             {erreur ? <p className="cn-erreur" role="alert">{erreur}</p> : null}
           </div>
         </div>
 
         <aside className="cn-rail" aria-label="Où on en est">
-          {conv.synopsis ? <FilmSynopsis synopsis={conv.synopsis} resteADefinir={conv.resteADefinir} /> : null}
-          <Avancement notes={conv.notes} momentsManquants={conv.synopsis?.sequence.missing ?? 0} />
-          {conv.resteADefinir.length > 0 ? (
-            <div className="cn-rail-bloc">
-              <p className="cn-rail-titre">Reste à creuser</p>
-              <ul className="cn-rail-reste">{conv.resteADefinir.map((x) => <li key={x}>{x}</li>)}</ul>
-            </div>
-          ) : null}
+          {conv.synopsis ? <FilmSynopsis synopsis={conv.synopsis} /> : null}
+          <OuOnEnEst avancee={conv.avancee} />
           {conv.briefPret && !actif ? (
             <div className="cn-pret" role="status">
               <b>Le scénariste a l’essentiel.</b>
               <span>Tu peux voir le clap, ou continuer à discuter pour affiner : les notes se mettent à jour à chaque message.</span>
             </div>
           ) : (
-            <p className="cn-fiche-pied">{dejaCommence ? (essentielsOuverts.length ? `Il reste à trancher : ${essentielsOuverts.join(", ")}.` : "Le scénariste vérifie les derniers points.") : "Ce que le scénariste retient se lit dans la Fiche du film, en direct. Rien n’est figé : tout se corrige ensuite."}</p>
+            <p className="cn-fiche-pied">{dejaCommence ? (ouverts.length ? `Il reste à trancher : ${ouverts.join(", ")}.` : "Le scénariste vérifie les derniers points.") : "Ce que le scénariste retient se lit dans la Fiche du film, en direct. Rien n’est figé : tout se corrige ensuite."}</p>
           )}
         </aside>
       </div>
@@ -355,21 +349,6 @@ function CartesChoix({ choix, choisis, disponibles, repondre, autres }: { choix:
   );
 }
 
-const COURT: Record<string, string> = {
-  arc: "Histoire",
-  fin: "Fin",
-  genreTon: "Genre",
-  style: "Style",
-  rythme: "Rythme",
-  dureeEpisodeSecondes: "Durée",
-  moments: "Moments",
-  personnages: "Héros",
-  titre: "Titre",
-};
-
-/** An essential is settled: said or left to the screenwriter (the moments: all there). */
-const essentielRegle = (n: NoteAffichee, momentsManquants: number): boolean => (n.statut === "fourni" || n.statut === "delegue") && (n.cle !== "moments" || momentsManquants === 0);
-
 /** « Terminer l'entretien » (test feedback 2026-11-23): the reliable way to stop, whatever is missing. When essentials are still open, a
  * confirmation in place says the screenwriter will propose them; otherwise one click ends it. */
 function TerminerEntretien({ manquants, desactive, terminer }: { manquants: string[]; desactive: boolean; terminer: () => void }) {
@@ -392,23 +371,23 @@ function TerminerEntretien({ manquants, desactive, terminer }: { manquants: stri
   );
 }
 
-/** The essentials as a gauge and chips: done (said or left to the screenwriter) or still to settle. The detail is in the « Fiche du film » popup. */
-function Avancement({ notes, momentsManquants }: { notes: NoteAffichee[]; momentsManquants: number }) {
-  const requis = notes.filter((n) => n.requis);
-  if (requis.length === 0) return null;
-  const regle = (n: NoteAffichee) => essentielRegle(n, momentsManquants);
-  const faits = requis.filter(regle).length;
+const ETAT_ETAPE: Record<StepState, string> = { todo: "à faire", doing: "en cours", done: "validé", left: "laissé au scénariste" };
+
+/** « Où on en est »: the steps of the interview in their order, computed by the code (lib/agents/progress.ts). A sheet put off reads « plus tard ». */
+function OuOnEnEst({ avancee }: { avancee: InterviewProgress }) {
+  if (avancee.steps.length === 0) return null;
   return (
     <div className="cn-rail-bloc">
-      <p className="cn-rail-titre cn-rail-ligne"><span>L’essentiel</span><span>{faits} / {requis.length}</span></p>
-      <div className="cn-jauge" role="progressbar" aria-label="L’essentiel tranché" aria-valuemin={0} aria-valuemax={requis.length} aria-valuenow={faits}>
-        <span style={{ width: `${(100 * faits) / requis.length}%` }} />
-      </div>
-      <ul className="cn-pastilles">
-        {requis.map((n) => (
-          <li key={n.cle} className={regle(n) ? "is-fait" : ""}>{COURT[n.cle] ?? n.libelle}{regle(n) ? " ✓" : ""}</li>
+      <p className="cn-rail-titre">Où on en est</p>
+      <ul className="cn-etapes">
+        {avancee.steps.map((e) => (
+          <li key={e.key} className={`is-${e.state}`}>
+            <span className="cn-etape-nom">{e.label}</span>
+            <span className="cn-etape-etat">{e.state === "left" && /^(personnage|decor)/.test(e.key) ? "plus tard" : ETAT_ETAPE[e.state]}</span>
+          </li>
         ))}
       </ul>
+      {avancee.toSpecify ? <p className="cn-etapes-reste"><span>À préciser</span><span>{avancee.toSpecify}</span></p> : null}
     </div>
   );
 }

@@ -11,7 +11,7 @@ const RYTHMES: Record<string, string> = { lent: "lent", mesure: "mesuré", soute
  * in a few lines and the frame as tags; then the sequence on the left (by acts or direct clips), characters, places and what remains on the
  * right. No poster: it only exists once the brief is validated. Native modal <dialog>: focus kept inside, Escape and a click on the backdrop
  * close it. */
-export function FilmSynopsis({ synopsis, resteADefinir = [] }: { synopsis: SynopsisFilm; resteADefinir?: string[] }) {
+export function FilmSynopsis({ synopsis }: { synopsis: SynopsisFilm }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const titreId = useId();
@@ -64,11 +64,6 @@ export function FilmSynopsis({ synopsis, resteADefinir = [] }: { synopsis: Synop
                 {s.univers ? <Bloc titre="Univers"><p className="fsy-texte">{s.univers}</p></Bloc> : null}
                 {s.musique ? <Bloc titre="Musique"><p className="fsy-texte" lang="en">{s.musique}</p></Bloc> : null}
                 {s.episodes.length ? <Bloc titre="Épisodes"><Entrees liste={s.episodes} /></Bloc> : null}
-                {resteADefinir.length ? (
-                  <Bloc titre="Reste à définir">
-                    <ul className="fsy-reste">{resteADefinir.map((x) => <li key={x}>{x}</li>)}</ul>
-                  </Bloc>
-                ) : null}
               </div>
             </div>
           </>

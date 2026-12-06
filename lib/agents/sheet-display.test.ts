@@ -81,6 +81,30 @@ test("ordre de lecture : titre, histoire, fin, univers, personnages, lieux, effe
   assert.deepEqual(notesPourAffichage(f).map((x) => x.cle), ["titre", "arc", "fin", "genreTon", "style", "rythme", "dureeEpisodeSecondes", "univers", "personnages", "lieux", "elements", "moments", "episodes", "autre"]);
 });
 
+test("fiche du film : le provisoire déduit n'apparaît pas, le validé et le dit oui", () => {
+  const sheet = { nature: "humanoide", palette: [] };
+  const f: Fiche = {
+    contenu: {
+      arc: "Une histoire déduite.",
+      univers: "Un monde déduit.",
+      personnages: [{ nom: "Maya", role: "héroïne" }, { nom: "Kaori", visuel: sheet }],
+      lieux: [{ nom: "Le port" }],
+      elements: [{ nom: "La carte", description: "qui brille" }],
+    },
+    statuts: { personnages: "fourni", lieux: "fourni", elements: "deduit" },
+  };
+  const provisoire = synopsisPourAffichage(f);
+  assert.equal(provisoire.arc, "", "l'arc déduit est tu");
+  assert.equal(provisoire.univers, "");
+  assert.deepEqual(provisoire.personnages.map((p) => p.nom), ["Kaori"], "avant le synopsis validé, seule la fiche validée figure");
+  assert.deepEqual([provisoire.lieux, provisoire.elements], [[], []]);
+  const valide = synopsisPourAffichage({ ...f, statuts: { ...f.statuts, arc: "fourni" } }, true);
+  assert.equal(valide.arc, "Une histoire déduite.");
+  assert.deepEqual(valide.personnages.map((p) => p.nom), ["Maya", "Kaori"]);
+  assert.deepEqual(valide.lieux.map((l) => l.nom), ["Le port"]);
+  assert.deepEqual(valide.elements, [], "les éléments restent déduits");
+});
+
 test("synopsis : toute la fiche, choix de la conception compris ; titre provisoire tu", () => {
   const f: Fiche = {
     contenu: {
@@ -94,9 +118,9 @@ test("synopsis : toute la fiche, choix de la conception compris ; titre provisoi
       lieux: [{ nom: "Le port", aspect: { lumiere: "aube" } }],
       moments: ["Maya court.", "Elle saute.", "Elle tombe."],
     },
-    statuts: { fin: "delegue", moments: "fourni" },
+    statuts: { fin: "delegue", moments: "fourni", arc: "fourni", personnages: "fourni", lieux: "fourni" },
   };
-  const s = synopsisPourAffichage(f);
+  const s = synopsisPourAffichage(f, true);
   assert.equal(s.titre, "");
   assert.equal(s.arc, "Une cartographe retrouve une carte.");
   assert.equal(s.fin, "Laissée au scénariste.");

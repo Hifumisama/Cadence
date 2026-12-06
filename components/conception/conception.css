@@ -180,7 +180,6 @@
 .cn-glisse.is-geant .cn-glisse-texte { padding-left: 130px; font-size: calc(16px * var(--cn-echelle, 1)); letter-spacing: 0.18em; }
 @media (max-width: 720px) { .cn-glisse.is-geant { height: 84px; } .cn-glisse.is-geant .cn-glisse-poignee { width: 92px; font-size: 30px; left: calc(6px + var(--p) * (100% - 104px)); } .cn-glisse.is-geant .cn-glisse-rempli { width: calc(var(--p) * (100% - 12px) + 98px); } .cn-glisse.is-geant .cn-glisse-texte { padding-left: 98px; font-size: calc(12px * var(--cn-echelle, 1)); letter-spacing: 0.1em; } }
 
-.cn-pastilles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .cn-pastille { font-family: var(--font-mono); font-size: calc(11.5px * var(--cn-echelle, 1)); padding: 3px 10px; border: 1px solid var(--line); color: var(--ink-3); }
 .cn-pastille::before { content: "✕ "; }
 .cn-pastille.is-on { border-color: var(--or-soft); color: var(--or-glow); }

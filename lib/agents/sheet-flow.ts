@@ -17,7 +17,7 @@ export type SheetRef = { cible: SheetTarget; nom: string | null; unlisted?: bool
 /** What this turn expects as a card: the next sheet of the order (`due`), or new variants the author asked for (`others`). */
 export type ExpectedSheet = SheetRef & { why: "due" | "others" };
 
-const names = (value: unknown): string[] =>
+export const names = (value: unknown): string[] =>
   (Array.isArray(value) ? value : []).map((x) => (x && typeof x === "object" ? (x as { nom?: unknown }).nom : "")).filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.trim());
 
 /** Every name the conversation knows a character or a set by. */
@@ -27,7 +27,7 @@ function knownNames(sheet: Fiche, history: readonly SheetMessage[]): string[] {
 }
 
 /** The decision on a character or a set, under the name it was proposed with or the one the author gave it. */
-function findDecision(decisions: ReadonlyMap<string, SheetDecision>, cible: SheetTarget, nom: string): SheetDecision | undefined {
+export function findDecision(decisions: ReadonlyMap<string, SheetDecision>, cible: SheetTarget, nom: string): SheetDecision | undefined {
   const key = sheetKey(cible, nom);
   return decisions.get(key) ?? [...decisions.values()].find((d) => d.etat === "validee" && d.cible === cible && sheetKey(cible, d.valeurs.nom) === key);
 }

@@ -81,7 +81,7 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
   if (run.but === "tour") {
     if (run.skill === "notes-entretien") return postNotes(tx, run, json);
     // The screenwriter's hook (first message of a designed project) is filed like an agent turn: it opens the conversation.
-    return postTour(tx, run, json as { reponse: string; resteADefinir?: string[] });
+    return postTour(tx, run, json as { reponse: string });
   }
   if (run.but === "brief") return postBrief(tx, run, json as Record<string, unknown>);
   // The clap poster: the prompt written by `prompt-asset` (variant `affiche`) immediately launches the generation of the project's poster (automatic adoption).
@@ -92,12 +92,6 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
   // An attempt at an asset's sheet: the translated prompt launches the attempt in the image queue.
   if (run.but === BUT_ESSAI) return ecrireEssaiTraduit(tx, run.options, json as { promptGeneration?: unknown });
   if (run.but === "proposition") return postProposition(tx, run, json, execution);
-}
-
-/** The « reste à définir » list of a turn: short sentences, without duplicates or blanks. */
-export function resteADefinirDe(sortie: { resteADefinir?: unknown }): string[] {
-  const l = Array.isArray(sortie.resteADefinir) ? sortie.resteADefinir : [];
-  return [...new Set(l.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean))].slice(0, 12);
 }
 
 export function processInterviewNotes(avant: Fiche, sortie: unknown, history: readonly MessageConversation[], verrous: readonly string[]) {
@@ -199,7 +193,7 @@ export function visibleInterviewReply(response: string, hasCard: boolean): strin
   return hasCard ? "Voici la carte pour poursuivre." : "Je n’ai pas pu formuler ma réponse. Tu peux me demander de reprendre.";
 }
 
-type TurnOutput = { reponse: string; resteADefinir?: string[]; choix?: unknown; sequence?: unknown; questions?: unknown; synopsis?: unknown; carteFiche?: unknown };
+type TurnOutput = { reponse: string;choix?: unknown; sequence?: unknown; questions?: unknown; synopsis?: unknown; carteFiche?: unknown };
 
 /** The screenwriter's message as stored. Under a change card, the card is alone: the user decides the change first, and what the turn
  * also proposed (answer cards, questions, sequence, synopsis, mini sheet) is dropped. A mini sheet card is alone too. Each card is optional
@@ -249,8 +243,8 @@ async function postTour(tx: Tx, run: RunAgent, sortie: TurnOutput) {
   // Once the screenwriter has answered, the sheet alone decides (with the pending mini sheets); the draft brief is written in the same transaction as the button.
   const complete = (await enregistrerFiche(tx, conv, fiche, utilisateur)) && !pendingSheet(fiche, history);
   const pret = readyAfterTurn(complete, message);
-  // The displayed list: what the code notes as not said, then the nuances the agent has noted.
-  const reste = [...manquesFiche(fiche).map(majuscule), ...resteADefinirDe(sortie)].filter((x, i, l) => l.indexOf(x) === i);
+  // What the code notes as not said (the model's own list is no longer kept).
+  const reste = manquesFiche(fiche).map(majuscule).filter((x, i, l) => l.indexOf(x) === i);
   await tx
     .update(agentConversations)
     .set({ messages, briefPret: pret, resteADefinir: reste.slice(0, 12), etape: "conversation", updatedAt: new Date() })
