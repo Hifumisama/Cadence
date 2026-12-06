@@ -386,20 +386,20 @@ dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-
 
 /* Placeholder drawing (SheetMarker) */
 .mf-rep { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: var(--ground); }
-.mf-rep-vue { display: flex; align-items: center; justify-content: center; height: 200px; background: #33333d; overflow: hidden; }
-.mf-rep.is-thumb .mf-rep-vue { height: 130px; }
-.mf-rep.is-decor .mf-rep-vue { height: 132px; }
-.mf-rep.is-decor.is-thumb .mf-rep-vue { height: 104px; }
-.mf-rep.is-quadrupede.is-card .mf-rep-vue, .mf-rep.is-dragon.is-card .mf-rep-vue { height: 150px; }
-.mf-rep.is-bandes.is-card .mf-rep-vue { height: 110px; }
+.mf-rep-vue { display: flex; align-items: center; justify-content: center; height: 112px; background: #33333d; overflow: hidden; }
+.mf-rep.is-thumb .mf-rep-vue { height: 76px; }
+.mf-rep.is-decor .mf-rep-vue { height: 84px; }
+.mf-rep.is-decor.is-thumb .mf-rep-vue { height: 64px; }
+.mf-rep.is-quadrupede.is-card .mf-rep-vue, .mf-rep.is-dragon.is-card .mf-rep-vue { height: 96px; }
+.mf-rep.is-bandes.is-card .mf-rep-vue { height: 72px; }
 .mf-svg { display: block; width: 94%; height: 94%; }
 .mf-svg.is-plein { width: 100%; height: 100%; }
-.mf-rep-legende { padding: 5px 8px; border-top: 1px solid var(--line-strong); font-size: calc(11px * var(--cn-echelle, 1)); line-height: 1.3; text-align: center; color: var(--ink-2); }
+.mf-rep-legende { padding: 5px 8px; border-top: 1px solid var(--line-strong); font-size: calc(10px * var(--cn-echelle, 1)); line-height: 1.25; text-align: center; color: var(--ink-2); }
 
 /* The sheet: drawing, palette, fields */
 .mf-corps { display: grid; gap: 10px 16px; align-items: start; }
-.mf-corps.is-perso { grid-template-columns: 184px minmax(0, 1fr); grid-template-areas: "rep champs" "pal champs"; grid-template-rows: auto 1fr; }
-.mf-corps.is-decor { grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "rep champs" "pal pal"; }
+.mf-corps.is-perso { grid-template-columns: 124px minmax(0, 1fr); grid-template-areas: "rep champs" "pal champs"; grid-template-rows: auto 1fr; }
+.mf-corps.is-decor { grid-template-columns: 150px minmax(0, 1fr); grid-template-areas: "rep champs" "pal pal"; }
 .mf-zone-rep { grid-area: rep; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .mf-zone-pal { grid-area: pal; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mf-zone-champs { grid-area: champs; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -459,9 +459,9 @@ textarea.mf-saisie { field-sizing: content; resize: vertical; }
 @container (max-width: 620px) {
   .mf-variantes { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
   .mf-var { flex-direction: row; align-items: flex-start; }
-  .mf-var .mf-rep { flex: 0 0 112px; }
-  .mf-var.is-decor .mf-rep { flex-basis: 132px; }
-  .mf-corps.is-perso { grid-template-columns: 116px minmax(0, 1fr); grid-template-areas: "rep pal" "champs champs"; grid-template-rows: auto; }
+  .mf-var .mf-rep { flex: 0 0 84px; }
+  .mf-var.is-decor .mf-rep { flex-basis: 96px; }
+  .mf-corps.is-perso { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "rep pal" "champs champs"; grid-template-rows: auto; }
   .mf-corps.is-decor { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rep" "pal" "champs"; }
   .mf-corps.is-decor .mf-palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mf-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
