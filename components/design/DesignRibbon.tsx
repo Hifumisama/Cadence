@@ -1,6 +1,6 @@
 "use client";
 
-/** The filmstrip ribbon of the design's nine steps. Past steps are shown as a summary; `onClick` is only given for
+/** The filmstrip ribbon of the design's eight steps. Past steps are shown as a summary; `onClick` is only given for
  * those that can be reached. Shared by the start page, the interview and the preparation progress. */
 export type CadreRuban = {
   nom: string;

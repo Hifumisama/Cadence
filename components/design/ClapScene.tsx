@@ -163,7 +163,7 @@ export function ClapScene({
 
   return (
     <>
-      <EnteteScene acte="Acte 08" titre={<>Clap, on <em>tourne</em>.</>} sous="Tout ce que nous avons récolté, sur une seule planche. Relis, donne un titre, et on lance la préparation." />
+      <EnteteScene acte="Acte 07" titre={<>Clap, on <em>tourne</em>.</>} sous="Tout ce que nous avons récolté, sur une seule planche. Relis, donne un titre, et on lance la préparation." />
       <div className="cn-clap-layout">
         <AfficheProjet conception={conception} genre={genre} style={style} titre={titre} affiche={affiche} reessayer={reessayer} />
         <div style={{ minWidth: 0 }}>

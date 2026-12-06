@@ -8,7 +8,7 @@ import { lireConversationVue } from "@/app/agents/lecture";
 import { estTacheActive } from "@/lib/agents/agents-display";
 import type { VueConversation } from "@/lib/agents/types";
 import type { Conception } from "@/lib/projects/design";
-import { ETAPES_CONCEPTION, ambianceDuGenre, resumesCadre } from "@/lib/projects/design-ui";
+import { ETAPES_CONCEPTION, ETAPE_SUITE, ambianceDuGenre, resumesCadre } from "@/lib/projects/design-ui";
 import { genreDuFilm } from "@/lib/projects/design";
 import { lireAfficheClap, preparerAfficheClap } from "@/app/affiches/clap-actions";
 import { ClapScene, type AfficheEtat, type StyleAffiche } from "./ClapScene";
@@ -20,8 +20,8 @@ import { ScenarioScene } from "./ScreenplayScene";
  * project's page). The ninth step, the preparation's progress, is the installer's page. Plan: docs/PLAN_CONCEPTION_PROJET.md. */
 
 const ETAPES = ETAPES_CONCEPTION;
-const SCENARIO = 6;
-const CLAP = 7;
+const SCENARIO = ETAPE_SUITE.scenario;
+const CLAP = ETAPE_SUITE.clap;
 
 export function DemarrageAssistant({
   projectId,
@@ -40,7 +40,7 @@ export function DemarrageAssistant({
   estimation?: { nb: number; bas: number; median: number; haut: number } | null;
 }) {
   const [conv, setConv] = useState(convInitiale);
-  const [etape, setEtape] = useState(SCENARIO);
+  const [etape, setEtape] = useState<number>(SCENARIO);
   const [recule, setRecule] = useState(false);
   const [affiche, setAffiche] = useState<AfficheEtat | null>(null);
 

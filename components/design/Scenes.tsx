@@ -118,7 +118,7 @@ export function SceneLangue({ etat, maj }: PropsScene) {
 export function SceneMusique({ etat, maj }: PropsScene) {
   return (
     <>
-      <EnteteScene acte="Acte 06" titre={<>Et la <em>musique</em> ?</>} sous="Combien de place elle prend à côté des voix. Son style (genre, instruments, tempo) se décide avec le scénariste, à partir de ton histoire." />
+      <EnteteScene acte="Acte 05" titre={<>Et la <em>musique</em> ?</>} sous="Combien de place elle prend à côté des voix. Son style (genre, instruments, tempo) se décide avec le scénariste, à partir de ton histoire." />
       <SceneMusicale musique={etat.musique} choisir={(m) => maj((e) => ({ ...e, musique: m }))} />
     </>
   );

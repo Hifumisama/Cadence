@@ -45,6 +45,12 @@ export const ETAPE = { accueil: 0, duree: 1, langue: 2, style: 3, musique: 4 } a
 export const DERNIERE_ETAPE = ETAPES_ASSISTANT.length - 1;
 /** The whole film strip, visible from the start page: the five choices, then what follows the project's creation. */
 export const ETAPES_CONCEPTION = [...ETAPES_ASSISTANT, "Scénario", "Clap", "Avancée"] as const;
+/** Where the steps after the project's creation sit in the whole strip (derived, so a step added before them cannot shift them). */
+export const ETAPE_SUITE = {
+  scenario: ETAPES_ASSISTANT.length,
+  clap: ETAPES_ASSISTANT.length + 1,
+  avancee: ETAPES_ASSISTANT.length + 2,
+} as const;
 export const CLE_SESSION = "cadence.conception.v1";
 
 export function etatInitial(): EtatAssistant {

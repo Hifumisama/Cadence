@@ -9,7 +9,7 @@ import { arreterCreationProjet, reprendreCreationProjet } from "@/app/creation/a
 import { SYMBOLE_SOUS_TACHE } from "@/lib/agents/agents-display";
 import type { VueCreation } from "@/lib/agents/creation-view";
 import type { Conception } from "@/lib/projects/design";
-import { ETAPES_CONCEPTION, ambianceDuGenre, minutesSecondes, resumesCadre } from "@/lib/projects/design-ui";
+import { ETAPES_CONCEPTION, ETAPE_SUITE, ambianceDuGenre, minutesSecondes, resumesCadre } from "@/lib/projects/design-ui";
 import { BoutonGenererImages, useEtatImages } from "@/components/images/ProjectImages";
 import { phraseCompteImages, type EtatImages } from "@/lib/assets/project-images";
 import { AfficheProjet, type StyleAffiche } from "./ClapScene";
@@ -119,12 +119,12 @@ export function AvanceeScene({
     <div className="cn-salle" style={ambiance}>
       <div className="cn-ambiance" aria-hidden="true"><i /><i /></div>
       {conception ? (
-        <RubanConception cadres={NOMS_ETAPES.map((nom, i) => ({ nom, resume: i === 8 ? (vue ? `${vue.faites}/${vue.total}` : "") : (resumes[i] ?? ""), etat: i === 8 ? "courant" : "fait" }))} />
+        <RubanConception cadres={NOMS_ETAPES.map((nom, i) => ({ nom, resume: i === ETAPE_SUITE.avancee ? (vue ? `${vue.faites}/${vue.total}` : "") : (resumes[i] ?? ""), etat: i === ETAPE_SUITE.avancee ? "courant" : "fait" }))} />
       ) : null}
 
       <div className="cn-scene">
         <EnteteScene
-          acte={conception ? "Acte 09" : "Installateur"}
+          acte={conception ? "Acte 08" : "Installateur"}
           titre={titre}
           sous="Chaque étape est écrite puis appliquée toute seule. Tu relis ensuite le résultat là où il se trouve (épisodes, registre, plans) et tu retouches ce qui doit l’être."
         />
