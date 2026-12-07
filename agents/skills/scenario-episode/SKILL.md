@@ -47,21 +47,18 @@ A plan is **one video generation call** of **4 to 10 seconds**, which may hold s
 3. **Duration follows `rythme`.** `lent`: **8–10 s**. `mesure` and `soutenu`: **6–9 s**. `rapide`: **5–7 s**, with brief moments arranged as a montage. `variable`: what each moment holds decides (a held, calm moment long; a clash or a montage shorter). No `rythme`: 6–10 s. A 5–6 s plan outside a fast rhythm is an exception (an isolated gesture, a reaction, an insert).
 4. **The total stays within ±20% of `dureeEpisodeSecondes`.** Add the durations before answering; the application recounts and sends the total back if it is off. The number of plans moves the total most.
 5. **Write the generated duration**, not the duration seen on screen.
-6. **The description** is the plan's **intent**: what happens, **why the plan exists** and, if someone speaks, **the lines** (see "The lines"). It is the only text the video prompt step reads to turn "the first decision we see her make" into observable events, so write it precise and complete (see "What a description holds"). A plan without intention is empty.
-7. **Each description stands alone.** No framing, sound or camera movement of your own (decided per cut, in the video prompt), except the author's explicit directions (see "The author's words"); light only when it changes during the plan (see below); no reference to another plan ("like the previous one": it goes out of sync when a plan moves; order is the array's); no asset list (name the characters, places and objects that matter, with the registry's names).
+6. **The description** is the plan's **intent**: what happens on screen and, if someone speaks, **the lines** (see "The lines"). It is the only text the video prompt step reads, so give it matter to film (see "What a description holds"). An empty plan gets stretched.
+7. **Each description stands alone.** No reference to another plan ("like the previous one": it goes out of sync when a plan moves; order is the array's); no asset list; no sound or light of your own, except a light that changes as an event.
 
 ### What a description holds
 
-Write it in plain, observable French, in this order, in about three to six sentences of narrative:
+Write plain French: only what is seen and heard.
 
-1. **The start, only when the plan opens a moment of its own.** Write it for the **first plan of a scene** and for every plan whose `liaison` is `coupe`: where the characters who matter are, what they face and what they hold, relative to **fixed landmarks of the place** (the fire, the door, the table, the tree), **never relative to the camera**: the camera is chosen shot by shot in the video prompt. The **first plan of a place** names its landmarks in plain words ("un feu au centre, la forêt autour, Mai assise à sa gauche"); later plans find them there. **A plan whose `liaison` is `suite` has no start paragraph**: the video of the previous plan carries over into it (same place, same positions, same light), so begin straight on the first beat. Restating the positions would only repeat the previous plan's last beat.
-2. **The beats, in order.** What each character present does, with visible verbs (she kneels, he steps back, the flames catch), what causes what, and where each line falls among the gestures. Whoever moves says where to (toward the door, around the fire). The listener of a line reacts.
-3. **What changes during the plan.** The state of the things that matter (a fire lit or dying, an object picked up or dropped, a creature arriving or leaving), and the light **only when it changes as an event** (a lamp going out, the flames rising and lighting the faces). The scene's mood (`ambiance`) is held over the whole scene and given apart: do not restate it.
-4. **The end.** The last beat, as the image shows it in the final second: who is where, doing what. It is what the next plan starts from, so make it precise; before a `suite`, it is a movement in progress (rule 5 below).
-5. **Why it matters, and its tone**, in a short clause: what the plan tells or makes felt (a held wait, a first doubt, a small triumph), through a visible sign, never as an abstract feeling alone ("elle se sent seule" shows nothing; "elle serre ses genoux contre elle, seule devant les braises" does).
-6. **The lines**, if anyone speaks, after the narrative, one per line (see "The lines").
+- **Say who acts, what changes on screen and how the others react.** Fit the number of actions to the duration: too little to film, and the video model stretches it into an unwanted slow motion.
+- **Resolve each decisive gesture inside the plan.** If the next plan is a `suite`, it picks up on the visible consequence.
+- **State the framing, the contact or the effect when reading a moment depends on it**; leave the rest to the video prompt step. A wanted slow motion: when it starts, how long it lasts, when real speed returns.
 
-Say each thing once: no beat told twice, no closing sentence that sums up what the beats already said, no appearance the registry or the brief already gives (name the characters by their registry names), no `État en fin de plan :` line (it no longer exists: the end is told by the last beat).
+On the first plan of a scene and on every `coupe`, open with one short sentence: who is where (against fixed landmarks of the place), already moving. A `suite` starts straight on its first action. Never a reason or a feeling that nothing on screen shows. The scene's `ambiance` is given apart: do not restate it. The lines, if any, come after the narrative (see "The lines"). Say each thing once, and no appearance the registry already gives (use the registry's names).
 
 ### The state of the world, plan by plan
 
@@ -71,7 +68,7 @@ The plans are written one after the other, each from the previous one's text alo
 2. **An event happens once.** Two plans may not accomplish the same thing (the fire put out twice, the door opened twice). A plan that only repeats a consequence already shown is merged into its neighbour or dropped.
 3. **Tell only what the plan shows.** Never leave a state the plan did not show (a fire "out" after a plan where it only flickered).
 4. **A state that exists only in one plan** (a ruined set, a transformed creature) is set up by the end of the previous plan and left by its own.
-5. **Before a `suite`, the plan ends in a movement in progress.** A `suite` plan is rendered as the continuation of the previous one, from its last frames and sound, without a cut. So decide each plan's `liaison` first, then write the last beat of a plan before a `suite` **in the middle of a gesture**: a character mid-leap, a foot in mid-step, an arm swinging, a body sliding back, a dodge half-turned, a fist drawn back. Not at rest (« debout, immobile », « face à face », « reprend son souffle »): a plan that ends at rest gives the next one nothing to continue, and a duel plays flat. Stop the description **before** the movement is resolved (`Pika bondit en arrière, les deux pistolets balancés, à mi-saut ; Soom se lance à sa poursuite, la jambe levée.`). **One readable gesture, the body clear**: not a whirl, a blur or a flurry of blows. The next plan then opens by finishing the movement. The end holds still only before a `coupe`, for the last plan of the episode, or when the story needs a held ending (a victory, a silence).
+5. **Before a `suite`, the gesture is finished.** Its last beat shows the consequence (the body that lands, the blade that sticks in the wood), and the next plan reacts to it. Never a gesture left half done or a body suspended in the air for the next plan to finish.
 
 ### How a plan links to the one before: `liaison`
 
@@ -141,11 +138,11 @@ The brief's style and notes apply: you do not redefine them. Stay faithful to th
 ## Before you answer
 
 - Every beat of `parolesDeLAuteur` has its plan; their framing, sound and voice-over directions are in a `Consigne de l'auteur :` sentence; no line is invented that they did not ask for (or it is in `inventions`).
-- Every description is a precise intent: the start only on the first plan of a scene or after a `coupe` (positions relative to landmarks, never to the camera; none after a `suite`), the beats in order, what changes, the end as its last beat, why it matters; no `État en fin de plan :` line; the first plan of a place names its landmarks; no event is done twice.
-- Every plan followed by a `suite` ends in a movement in progress (one sharp gesture), not at rest; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
+- Every description says who acts, what changes and how the others react, with as much matter as its duration needs; framing, contact or effect only where a moment depends on it; no event is done twice.
+- Every decisive gesture is resolved inside its plan; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
 - Every plan has a description with an intention, an integer duration from 4 to 10 within the rhythm's range, and a `liaison` (`suite` or `coupe`).
 - The total is within ±20% of the target.
 - Every scene has a mood; montages are one plan; a tipping point is set up.
-- No consecutive plans could merge into 10 s; no plan refers to another; no description holds framing, light, sound or camera.
+- No consecutive plans could merge into 10 s; no plan refers to another.
 - Every line is in its plan's description as `NAME : « text »`, exact, after the narrative, with at least 2 s of margin; at most three speakers per plan.
 - Your additions are in `inventions`.
