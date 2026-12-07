@@ -12,7 +12,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 ## Prochain (3 au plus)
 1. **Séquence, scénario et plans** (moyen à haut ; le plus important : tout cela règle le prompt vidéo, qui pèse bien plus que le reste). À cadrer avant de coder.
    - Revoir le lien scénario / séquence : la séquence validée couvre tout le film, fin comprise. Le traitement (découpage en scènes) a-t-il encore besoin d'un appel au modèle ?
-   - Quelle forme de scénario Open H3 IR comprend le mieux. Attention : au banc du 2026-11-16, la prose a gagné 3/3 contre un format en champs (voir « Refusé »).
+   - Quelle forme de scénario Open H3 IR comprend le mieux. Le banc du 2026-11-16 (prose 3/3 contre un format en champs) ne tranche pas : d'après toi, il jugeait le texte comme un récit, pas comme un scénario filmable. À retester sur ce critère, surtout si le modèle vidéo garde le découpage.
    - Nombre de shots par plan : Open H3 IR plafonne à 4 (environ un par 3,4 s) tant que Cadence n'en impose pas ; jusqu'à 10 si imposé.
    - Leçons du film 264 (le plus abouti) :
       - un moment a de la substance : une action au résultat visible, puis une révélation (plans 6-7) ;
@@ -54,7 +54,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 - Affichage des dialogues en “ ” dans les vignettes et le tiroir (affichage seulement ; changer le stockage = haut risque).
 
 ## Idées (boîte de réception, non triées)
-- **Étapes de la préparation à revoir** : « Structure » (aucun appel au modèle, on ne fait plus vraiment d'épisodes) ; « Inventaire » (a-t-il encore du sens ? il donne aussi les références de chaque plan). La relecture reste.
+- **Étapes de la préparation à revoir** : « Structure » (aucun appel au modèle, on ne fait plus vraiment d'épisodes) ; « Inventaire » (le retirer ? chaque fiche de plan demanderait ses références, comme `references-plan` le fait déjà en cas de doute ; risque : doublons d'assets et images à faire au dernier moment). La relecture reste.
 - **Appels LLM en parallèle** : `LLM_PARALLELE` existe, non réglé (à aligner sur le `--parallel` du serveur).
 - **Affiche** : passer le décor principal en 2ᵉ source ; revoir le titre écrit par H3 Image.
 - **Phase 6 du projet 259** : rejouer un projet complet de bout en bout après les phases 1 à 5.
