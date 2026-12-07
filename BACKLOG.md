@@ -10,15 +10,20 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 - *(à choisir au prochain tri)*
 
 ## Prochain (3 au plus)
-1. **Leçons du film 264 pour le scénariste et le scénario** (moyen). Le film le plus abouti ; plans 1 à 5 sans retouche. À traduire en règles :
-   - un moment a de la substance : une action au résultat visible, puis une révélation (plans 6-7) ;
-   - raccords : un court passage entre deux lieux, une action continue passe en `suite` (8→9) ;
-   - pas d'effet visuel gratuit (plan 10) ;
-   - le résultat d'une action importante se décide dans l'entretien et se construit sur plusieurs plans (la fresque) ;
-   - le titre se raccorde à l'avant-dernier plan, jamais un plan isolé (plan 12).
-   - Avec les retours T20-T23 : questions « X ou Y » en réponses rapides ; carte palette dès qu'une tenue ou un décor n'a pas ses couleurs.
-2. **Affiche** (faible) : passer le décor principal en 2ᵉ source. Le titre mal écrit (« Pieé ») venait de Qwen : revoir avec H3 Image, qui écrit le texte proprement, avant de le poser par l'app.
-3. **Phase 6 du projet 259** : rejouer un projet complet de bout en bout après les phases 1 à 5.
+1. **Séquence, scénario et plans** (moyen à haut ; le plus important : tout cela règle le prompt vidéo, qui pèse bien plus que le reste). À cadrer avant de coder.
+   - Revoir le lien scénario / séquence : la séquence validée couvre tout le film, fin comprise. Le traitement (découpage en scènes) a-t-il encore besoin d'un appel au modèle ?
+   - Quelle forme de scénario Open H3 IR comprend le mieux. Attention : au banc du 2026-11-16, la prose a gagné 3/3 contre un format en champs (voir « Refusé »).
+   - Nombre de shots par plan : Open H3 IR plafonne à 4 (environ un par 3,4 s) tant que Cadence n'en impose pas ; jusqu'à 10 si imposé.
+   - Leçons du film 264 (le plus abouti) :
+      - un moment a de la substance : une action au résultat visible, puis une révélation (plans 6-7) ;
+      - raccords : un court passage entre deux lieux, une action continue passe en `suite` (8→9) ;
+      - pas d'effet visuel gratuit (plan 10) ;
+      - le résultat d'une action importante se décide dans l'entretien et se construit sur plusieurs plans (la fresque) ;
+      - le titre se raccorde à l'avant-dernier plan, jamais un plan isolé (plan 12).
+      - Avec les retours T20-T23 : questions « X ou Y » en réponses rapides ; carte palette dès qu'une tenue ou un décor n'a pas ses couleurs.
+2. **Fiches de référence d'assets** (moyen) : prompts des personnages et des décors. Cadrer ce qu'il faut à l'auteur (se représenter) et au modèle (informations visuelles et techniques précises).
+   - Décidé : écrire le prompt de chaque asset dès la validation de sa fiche, un appel par asset, sans attendre la fin de l'entretien.
+3. **Fiche du film** (faible) : proposer des maquettes, la présentation actuelle ne convainc pas.
 
 ## À valider par toi (codé, pas encore vu en vrai)
 - **Entretien fiable, 2026-12-04** (branche `entretien-fiable`, pas sur `main`). Parti d'un entretien observé tour par tour (fixture `lib/agents/fixtures/entretien-lion.json`). À vérifier dans un vrai entretien :
@@ -31,7 +36,8 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
   - À discuter ensuite (ADR) : fiches remplies au fil de l'entretien, étape de préparation en vue des assets, bouton « Revoir les étapes », rythme posé par défaut, contexte envoyé au modèle.
   - **Second lot** (après un deuxième entretien, fixture `entretien-duel.json`), à vérifier aussi : aucun champ de personnage ne s'efface ; cliquer un choix transmet sa description sans clore l'entretien ni supprimer personne ; pas de carte avant le premier synopsis validé, et rien d'autre sous une carte ; la fin n'est déléguée que si tu la cèdes ; décor et musique abordés avant la clôture (14 messages libèrent les détails, pas les essentiels) ; cartes palette ; séquence en « mais / donc », filmable, avec une fin concrète.
   - Restes connus : pas de question « lequel ? » sur des homonymes ou plusieurs décors ; délégations reconnues par listes de tournures ; points « peut attendre » de `.scratch/synopsis/review-lot2.md` ; saut de l'étape Scénario dans le ruban, non reproduit.
-- **Mini fiche personnage et décor** (codé le 2026-12-05, essayé en vrai le 2026-12-06 sur un entretien complet : le modèle local sort bien des variantes valides, les séries et les retouches marchent ; corrigés : description coupée à 240 caractères, nom de variante qui remplaçait le nom du personnage, ruban sur « Clap » ; silhouettes réduites, jugées abstraites. **À revérifier** : question sur la tenue redemandée malgré la fiche validée (T14) ; panneau « Fiche du film » rempli avant la validation du synopsis (T02) ; décor renommé par le modèle (« Donjon Grille » devenu « Donjon-abîme »). **Évolution gardée** : aperçu image réel sur demande, pour la variante choisie seulement (GPU, en arrière-plan, remplace la silhouette). **À refondre** : « Fiche du film » et « Questions à creuser », qui n'ont plus vraiment de sens). À vérifier dans un entretien : le modèle local sort-il trois variantes valides (schéma jamais essayé sur llama.cpp, environ 1 200 jetons de plus par tour) ; l'écran, dont 390 px ; valider écrit la fiche et rien n'est redemandé ; « Plus tard », « D'autres variantes », « Modifier », retouche par le chat ; puis une planche de personnage et une de créature (GPU). Restes : « Autres personnages / Faire sa fiche » non porté ; une première fiche jamais affichée après deux échecs du modèle n'a pas de bouton ; écriture en base non couverte par un test ; retouches non validées perdues au rechargement. Maquette v7 : après le synopsis, une fiche à la fois, trois variantes, retouche par champ et par teinte (et par le chat, à valider), humanoïde ou créature, 3 fiches et 3 pouvoirs au plus, silhouettes dessinées par le code (repères, jamais des images ni des références ; utilisables en attente des vraies images avec la préparation en direct). Référence : https://claude.ai/artifact/5K47zmnLvob2NyyZDiX9LQ, sources dans `.scratch/synopsis/maquette/`.
+- **Mini fiche personnage et décor** (codé le 2026-12-05, essayé en vrai le 2026-12-06 sur un entretien complet : le modèle local sort bien des variantes valides, les séries et les retouches marchent ; corrigés : description coupée à 240 caractères, nom de variante qui remplaçait le nom du personnage, ruban sur « Clap » ; silhouettes réduites, jugées abstraites. **À revérifier** : question sur la tenue redemandée malgré la fiche validée (T14) ; décor renommé par le modèle (« Donjon Grille » devenu « Donjon-abîme »). **Évolution gardée** : aperçu image réel sur demande, pour la variante choisie seulement (GPU, en arrière-plan, remplace la silhouette). Panneau « Où on en est » (2026-12-07) vu et validé : l'ordre des sujets est le bon). À vérifier dans un entretien : le modèle local sort-il trois variantes valides (schéma jamais essayé sur llama.cpp, environ 1 200 jetons de plus par tour) ; l'écran, dont 390 px ; valider écrit la fiche et rien n'est redemandé ; « Plus tard », « D'autres variantes », « Modifier », retouche par le chat ; puis une planche de personnage et une de créature (GPU). Restes : « Autres personnages / Faire sa fiche » non porté ; une première fiche jamais affichée après deux échecs du modèle n'a pas de bouton ; écriture en base non couverte par un test ; retouches non validées perdues au rechargement. Maquette v7 : après le synopsis, une fiche à la fois, trois variantes, retouche par champ et par teinte (et par le chat, à valider), humanoïde ou créature, 3 fiches et 3 pouvoirs au plus, silhouettes dessinées par le code (repères, jamais des images ni des références ; utilisables en attente des vraies images avec la préparation en direct). Référence : https://claude.ai/artifact/5K47zmnLvob2NyyZDiX9LQ, sources dans `.scratch/synopsis/maquette/`.
+- **Découpage en scènes** (2026-12-07) : un traitement qui perd des scènes ou des moments est renvoyé deux fois puis échoue au lieu de passer. Jamais essayé sur le serveur.
 - **Retours de test de l'entretien, 2026-11-23** (branche `retours-entretien-2026-11-23`, 5 commits). Termes dans `GLOSSARY.md`. À vérifier dans un vrai entretien :
   - « Terminer l'entretien » quand l'essentiel manque : le scénariste complète-t-il vraiment tout, moments compris ?
   - la carte synopsis arrive en premier (3 à 5 phrases sans la fin) ; ensuite, ton → héros → basculement → moments → fin : plus de fin demandée d'emblée ;
@@ -48,6 +54,10 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 - Affichage des dialogues en “ ” dans les vignettes et le tiroir (affichage seulement ; changer le stockage = haut risque).
 
 ## Idées (boîte de réception, non triées)
+- **Étapes de la préparation à revoir** : « Structure » (aucun appel au modèle, on ne fait plus vraiment d'épisodes) ; « Inventaire » (a-t-il encore du sens ? il donne aussi les références de chaque plan). La relecture reste.
+- **Appels LLM en parallèle** : `LLM_PARALLELE` existe, non réglé (à aligner sur le `--parallel` du serveur).
+- **Affiche** : passer le décor principal en 2ᵉ source ; revoir le titre écrit par H3 Image.
+- **Phase 6 du projet 259** : rejouer un projet complet de bout en bout après les phases 1 à 5.
 - **Retours UX de la conception, 2026-11-24** : 7 tickets dans `.scratch/conception-ux/issues/`. 5 prêts à coder, petits et sans risque (largeur pleine, étape Durée allégée, bouton Retour, glissière cliquable, étape Langue allégée). Le ticket 07 (mise en scène) est clos par l'ADR `docs/adr/0001-open-h3-ir-garde-style-retire.md` : Open H3 IR gardé, style de mise en scène retiré, créativité réduite à un « temps fort » par plan. 06 (styles graphiques) reste à griller.
 - Rejouer avec H3 Image les cas « ne pas éditer » hérités de Qwen (absence, changement de point de vue) : H3 reconstruit une scène autour d'une référence.
 - Carte d'un monde inventé : la règle « aucun texte » venait des lettres illisibles de Krea ; H3 écrit proprement.
