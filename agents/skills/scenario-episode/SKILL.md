@@ -56,7 +56,7 @@ Write plain French: only what is seen and heard.
 
 - **Say who acts, what changes on screen and how the others react.** Fit the number of actions to the duration: too little to film, and the video model stretches it into an unwanted slow motion.
 - **Resolve each decisive gesture inside the plan.** If the next plan is a `suite`, it picks up on the visible consequence.
-- **State the framing, the contact or the effect when reading a moment depends on it**; leave the rest to the video prompt step. A wanted slow motion: when it starts, how long it lasts, when real speed returns.
+- **Direct the strongest moment precisely.** For the climax (the moment marked « (temps fort) », else the decisive one of the scene), say where the camera is, the contact we see and the effect that stresses it, e.g. « Par-dessus l'épaule de Nora, sa clé s'enfonce dans la serrure rouillée ; une gerbe d'étincelles éclaire leurs visages. » Elsewhere, leave the framing to the video prompt step. A wanted slow motion: when it starts, how long it lasts, when real speed returns.
 
 On the first plan of a scene and on every `coupe`, open with one short sentence: who is where (against fixed landmarks of the place), already moving. A `suite` starts straight on its first action. Never a reason or a feeling that nothing on screen shows. The scene's `ambiance` is given apart: do not restate it. The lines, if any, come after the narrative (see "The lines"). Say each thing once, and no appearance the registry already gives (use the registry's names).
 
@@ -138,7 +138,7 @@ The brief's style and notes apply: you do not redefine them. Stay faithful to th
 ## Before you answer
 
 - Every beat of `parolesDeLAuteur` has its plan; their framing, sound and voice-over directions are in a `Consigne de l'auteur :` sentence; no line is invented that they did not ask for (or it is in `inventions`).
-- Every description says who acts, what changes and how the others react, with as much matter as its duration needs; framing, contact or effect only where a moment depends on it; no event is done twice.
+- Every description says who acts, what changes and how the others react, with as much matter as its duration needs; camera, contact and effect on the strongest moment; no event is done twice.
 - Every decisive gesture is resolved inside its plan; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
 - Every plan has a description with an intention, an integer duration from 4 to 10 within the rhythm's range, and a `liaison` (`suite` or `coupe`).
 - The total is within ±20% of the target.
