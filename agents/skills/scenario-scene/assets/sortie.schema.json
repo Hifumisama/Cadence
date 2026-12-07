@@ -31,7 +31,7 @@
           "description": {
             "type": "string",
             "minLength": 1,
-            "description": "(French) The plan's intent, precise and complete: where the characters who matter start (relative to fixed landmarks of the place), the beats in order with visible gestures, what changes during the plan, how it ends (its last beat), and why it exists; then the lines said (each `NAME : « exact text »` on its own line, in the dialogue language). Narrative, with no framing, sound or camera movement, light only when it changes in the plan, no reference to another plan, no « État en fin de plan » line."
+            "description": "(French) The plan's intent: who acts, what changes on screen and how the others react, in order, each decisive gesture resolved here; camera, contact and effect on the strongest moment; then the lines said (each `NAME : « exact text »` on its own line, in the dialogue language). On a first plan or after a cut, one opening sentence on who is where, already moving. No reference to another plan, no reasons, no « État en fin de plan » line."
           },
           "liaison": {
             "type": "string",

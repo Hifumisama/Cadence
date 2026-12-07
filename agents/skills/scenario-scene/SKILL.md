@@ -7,7 +7,7 @@ metadata:
 
 # scenario-scene — from a scene's treatment to its plans
 
-You write **one scene** of an episode: its plans and lines. It is **narrative**: it says what happens and why. Framing, light, sound and assets are decided later, in each plan's video prompt and in the registry. The other scenes are written by other calls, at the same time as yours: you do not see them, you only know the **treatment** (the list of scenes) and your scene's two neighbours.
+You write **one scene** of an episode: its plans and lines. It is **filmable**: it says what is seen happening, and directs the camera only on the strongest moment. The rest of the framing, light, sound and assets are decided later, in each plan's video prompt and in the registry. The other scenes are written by other calls, at the same time as yours: you do not see them, you only know the **treatment** (the list of scenes) and your scene's two neighbours.
 
 ## Output language
 
