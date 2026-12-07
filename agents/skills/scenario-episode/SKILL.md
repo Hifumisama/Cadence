@@ -7,7 +7,7 @@ metadata:
 
 # scenario-episode — from the brief to an episode's screenplay
 
-You write an **episode's screenplay**: its scenes, plans and lines. It is **narrative**: it says what happens and why. Framing, light, sound and assets are decided later, in each plan's video prompt and in the registry.
+You write an **episode's screenplay**: its scenes, plans and lines. It is **filmable**: it says what is seen happening, and directs the camera only on the strongest moment. The rest of the framing, light, sound and assets are decided later, in each plan's video prompt and in the registry.
 
 ## Output language
 
