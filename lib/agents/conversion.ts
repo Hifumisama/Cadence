@@ -5,6 +5,7 @@ import { PREFIXE_PAR_TYPE, TYPES_ASSET, slugifyCode } from "../assets/assetCode"
 import type { ChangementBrut } from "./changes";
 import { estLiaison } from "../clips/clip-link";
 import { CREATIVITE_TEMPS_FORT } from "../h3ir/settings";
+import { mergeSceneLines } from "./screenplay-checks";
 import { ajusterDureesScene, repartirDureesScenes } from "./treatment";
 import type { Avertissement, PlaceScene, Position } from "./types";
 
@@ -347,7 +348,7 @@ export function depuisTraitement(
 }
 
 export type SortieScenarioScene = {
-  plans: { titre: string; description: string; liaison?: string; dureeSecondes: number; tempsFort?: boolean }[];
+  plans: { titre: string; description?: string; deroulement?: { type: string; locuteur?: string; texte: string }[]; liaison?: string; dureeSecondes: number; tempsFort?: boolean }[];
   inventions: string[];
   notes: string;
 };
@@ -368,7 +369,7 @@ export function depuisScenarioScene(
   return depuisScenarioEpisode(
     {
       episode: { titre: ep.titre, resume: ep.resume },
-      scenes: [{ titre: scene.titre, fonction: scene.fonction, plans: sortie.plans.map((p, i) => ({ ...p, dureeSecondes: durees[i]! })) }],
+      scenes: [{ titre: scene.titre, fonction: scene.fonction, plans: mergeSceneLines(sortie).plans.map((p, i) => ({ ...p, description: p.description ?? "", dureeSecondes: durees[i]! })) }],
       inventions: sortie.inventions,
       notes: sortie.notes,
     },

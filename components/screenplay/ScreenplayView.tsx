@@ -13,6 +13,7 @@ import { Icone } from "@/components/ui/Icon";
 import { posterBackgroundImage } from "@/lib/posters/poster";
 import { cleDemande } from "@/lib/tasks/tasks";
 import { intentAffichee } from "@/lib/clips/intent";
+import { lireReplique } from "@/lib/h3ir/brief";
 import { AIDE_TEMPS_FORT, LIBELLE_TEMPS_FORT } from "@/lib/h3ir/settings";
 import { LIBELLE_ETAT, LIBELLE_INTENTION_CHANGEE, cleScene, minutage, romain, type AjoutEnCours, type AjoutSceneEnCours, type PlanVue, type SceneVue } from "@/lib/clips/screenplay-view";
 import { MIME_PLAN, MIME_SCENE, PlanDeplacable, demarrerApercu, lire, marquerDepose, useEnGlissement, type ChargePlan } from "./DragDrop";
@@ -642,7 +643,7 @@ function TiroirPlan({
       <RepereTempsFort p={plan} />
       <RepereIntention p={plan} />
       {plan.src ? <video className="sc-tiroir-video" src={`${plan.src}#t=0.1`} controls loop muted playsInline preload="metadata" aria-label={`Aperçu du plan ${pad(plan.position)}`} /> : null}
-      <p className={`sc-description${intentAffichee(plan.description) ? "" : " is-vide"}`}>{intentAffichee(plan.description) || "Pas encore de description."}</p>
+      <Deroulement texte={intentAffichee(plan.description)} />
       <div className="sc-actions">
         {sansFiche ? <GenererFiche projectId={projectId} planUuid={plan.uuid} demandeEnCours={plan.ficheEnCours} /> : null}
         <button type="button" className={`btn ${sansFiche ? "btn-ghost" : "btn-gold"} btn-sm`} onClick={onOuvrir}>
@@ -768,6 +769,26 @@ function CarteScene({
           {minutage(debut)} · {pluriel(g.plans.length, "plan")}
         </span>
       </span>
+    </div>
+  );
+}
+
+/** A plan's description read as a screenplay: actions, and each line under the name of who says it. */
+function Deroulement({ texte }: { texte: string }) {
+  if (!texte) return <p className="sc-description is-vide">Pas encore de description.</p>;
+  return (
+    <div className="sc-description">
+      {texte.split("\n").filter((l) => l.trim()).map((ligne, i) => {
+        const r = lireReplique(ligne);
+        return r ? (
+          <p key={i} className="sc-replique">
+            <span className="sc-locuteur">{r.nom}</span>
+            {r.texte}
+          </p>
+        ) : (
+          <p key={i}>{ligne}</p>
+        );
+      })}
     </div>
   );
 }

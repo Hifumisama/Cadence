@@ -101,6 +101,25 @@ export const normaliserReplique = (texte: string): string =>
     .replace(/\.{3,}/g, "…")
     .trim();
 
+/** A line of speech of a description, or null. */
+export function lireReplique(ligne: string): { nom: string; texte: string } | null {
+  const m = LIGNE_REPLIQUE.exec(ligne);
+  return m ? { nom: m[1]!.trim(), texte: m[2]! } : null;
+}
+
+/** The narration told to Open H3 IR. The words travel apart (`dialogue`), which says nothing of WHEN they are said: a line followed by more
+ * action leaves a short mention at its place. Lines grouped at the end of a description leave nothing. */
+export function narrationAvecReperes(description: string): string {
+  const lignes = description.replace(/\r\n?/g, "\n").split("\n");
+  const suivie = (i: number) => lignes.slice(i + 1).some((l) => l.trim() && !lireReplique(l) && !ETAT_DE_FIN.test(l) && !/^\s*Consigne de l['’]auteur/i.test(l));
+  const reperees = lignes.map((ligne, i) => {
+    const r = lireReplique(ligne);
+    if (!r || !suivie(i)) return ligne;
+    return estVoixOff(r.nom) ? "On entend la voix off." : `${r.nom} parle.`;
+  });
+  return separerDescription(reperees.join("\n")).narration;
+}
+
 /** Splits a clip's description into narration (without « État en fin de plan ») and lines `{ nom, texte }`, in order. */
 export function separerDescription(description: string): { narration: string; repliques: { nom: string; texte: string }[] } {
   const repliques: { nom: string; texte: string }[] = [];
@@ -198,7 +217,7 @@ export function briefDepuisPlan(entree: EntreeBrief, options: OptionsBrief = {})
   const liens: LienFichier[] = ordonnees.map((r) => ({ path: r.chemin!, code: r.code, type: r.type as LienFichier["type"] }));
 
   // --- Intent: narration, scene ambiance (in French at this step) ---
-  const morceaux = [narration];
+  const morceaux = [narrationAvecReperes(entree.plan.description ?? "")];
   if (entree.scene?.ambiance?.trim()) morceaux.push(`Ambiance : ${entree.scene.ambiance.trim()}`);
   // No scene title in the intent (decision of 2026-11-02, after the demos): a title is a filing word (« Styles ») that would turn up as is in the prompt.
   const intent = sansGuillemetsDroits(morceaux.join("\n\n"));

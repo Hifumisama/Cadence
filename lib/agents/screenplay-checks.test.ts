@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { controlerDureeScenario, controlerLiaisonPremierPlan, dureeTotaleScenario } from "./screenplay-checks";
+import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerRepliquesDeLAuteur, dureeTotaleScenario, mergeSceneLines } from "./screenplay-checks";
 
 const scenes = (...durees: number[]) => ({ scenes: [{ plans: durees.map((d) => ({ dureeSecondes: d })) }] });
 
@@ -59,4 +59,18 @@ test("controlerLiaisonPremierPlan : états différents, aucune règle floue ; sa
   assert.equal(controlerLiaisonPremierPlan(premiere, { plans: [{ titre: "P1", liaison: "suite" }] }).length, 1);
   assert.deepEqual(controlerLiaisonPremierPlan(premiere, { plans: [{ titre: "P1", liaison: "coupe" }] }), []);
   assert.deepEqual(controlerLiaisonPremierPlan(premiere, { plans: [] }), []);
+});
+
+test("mergeSceneLines : actions et répliques dans l'ordre, une sortie sans déroulement reste telle quelle", () => {
+  const deroulement = [{ type: "action", texte: "Elle entre." }, { type: "replique", locuteur: "Nora", texte: "« Salut. »" }, { type: "action", texte: "Il se lève." }];
+  assert.deepEqual(mergeSceneLines({ plans: [{ deroulement }] }).plans, [{ description: "Elle entre.\nNora : « Salut. »\nIl se lève." }]);
+  assert.deepEqual(mergeSceneLines({ plans: [{ description: "Elle entre." }] }).plans, [{ description: "Elle entre." }]);
+});
+
+test("controlerRepliquesDeLAuteur : une réplique citée et absente est signalée, pas un nom ni les autres scènes", () => {
+  const entree = { traitementEpisode: [{}], parolesDeLAuteur: ["Elle lit « La lettre » et dit « Tu comptais me le dire quand ? »"] };
+  assert.equal(controlerRepliquesDeLAuteur(entree, { plans: [{ description: "Elle entre." }] }).length, 1);
+  assert.deepEqual(controlerRepliquesDeLAuteur(entree, { plans: [{ description: "NORA : « Tu comptais me le dire quand ? »" }] }), []);
+  assert.match(controlerRepliquesDeLAuteur(entree, { plans: [] })[0]!, /« Tu comptais me le dire quand \? »/);
+  assert.deepEqual(controlerRepliquesDeLAuteur({ ...entree, traitementEpisode: [{}, {}] }, { plans: [{ description: "Elle entre." }] }), []);
 });

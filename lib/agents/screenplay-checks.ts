@@ -87,3 +87,41 @@ export function controlerLiaisonPremierPlan(
   }
   return [];
 }
+
+/** `scenario-scene` writes a plan as a screenplay: actions and lines in order, each line in a box of its own (written inside a free text, the model
+ * dropped lines in one draw out of three). They become the description, one per line, a line of speech as `NOM : « texte »`, the only form the rest
+ * of the app reads. An output without the list is left as it is. Pure. */
+export function mergeSceneLines<P extends { description?: string; deroulement?: { type?: string; locuteur?: string; texte?: string }[] }, S extends { plans?: P[] }>(sortie: S): S {
+  return {
+    ...sortie,
+    plans: sortie.plans?.map(({ deroulement, ...plan }) => {
+      if (!deroulement) return plan;
+      const lines = deroulement.map((e) => {
+        const text = (e.texte ?? "").replace(/\s*\n\s*/g, " ").trim();
+        if (e.type !== "replique" || !text) return text;
+        // Quotes the model may have added around the text, and colons or quotes in the name, would break the line's pattern.
+        const name = (e.locuteur ?? "").replace(/[:«»\n]/g, " ").trim() || "voix off";
+        return `${name} : « ${text.replace(/^[\s«"“]+|[\s»"”]+$/g, "")} »`;
+      });
+      return { ...plan, description: lines.filter(Boolean).join("\n") };
+    }),
+  } as S;
+}
+
+/** Comparable form of a spoken line: apostrophes and spaces unified (the model retypes both). */
+const lineForm = (s: string) => s.normalize("NFC").replace(/’/g, "'").replace(/\s+/g, " ").trim();
+
+/** Lines the author quoted for this scene that no plan carries (the short skill drops them in some draws). A quote counts as a line when it is a
+ * sentence (several words, ending in . ! ? …), so that a quoted name or sound is left alone. `parolesDeLAuteur` covers the whole film: it is
+ * read only when the episode has a single scene. Pure. */
+export function controlerRepliquesDeLAuteur(
+  entree: { parolesDeLAuteur?: string[]; traitementEpisode?: unknown[]; scene?: { momentsDeLAuteur?: string } | null },
+  sortie: { plans?: { description?: string }[] },
+): string[] {
+  const sources = [entree.scene?.momentsDeLAuteur ?? "", ...(entree.traitementEpisode?.length === 1 ? (entree.parolesDeLAuteur ?? []) : [])];
+  const quoted = sources.flatMap((s) => [...s.matchAll(/[«“"]([^«»“”"]+)[»”"]/g)].map((m) => lineForm(m[1]!)));
+  const written = lineForm((sortie.plans ?? []).map((p) => p.description ?? "").join(" "));
+  return [...new Set(quoted)]
+    .filter((q) => q.includes(" ") && /[.!?…]$/.test(q) && !written.includes(q))
+    .map((q) => `La réplique de l'auteur « ${q} » ne figure dans aucun plan : ajoute-la mot pour mot, avec son locuteur, dans le plan où elle est dite.`);
+}

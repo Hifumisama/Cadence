@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { briefDepuisPlan, sansGuillemetsDroitsHorsRepliques, normaliserReplique, separerDescription, type EntreeBrief, type PersonnageEntree, type ReferenceEntree } from "./brief";
+import { briefDepuisPlan, sansGuillemetsDroitsHorsRepliques, narrationAvecReperes, normaliserReplique, separerDescription, type EntreeBrief, type PersonnageEntree, type ReferenceEntree } from "./brief";
 
 const MAI: PersonnageEntree = { code: "CHAR_mai", label: "Mai" };
 const GARDE: PersonnageEntree = { code: "CHAR_le_garde", label: null };
@@ -51,6 +51,11 @@ test("separerDescription : un point après le guillemet fermant n'empêche pas l
   const r = separerDescription("Texte.\nKatara : « l'Air ».");
   assert.deepEqual(r.repliques, [{ nom: "Katara", texte: "l'Air" }]);
   assert.equal(r.narration, "Texte.");
+});
+
+test("narrationAvecReperes : une réplique suivie d'une action laisse un repère, jamais ses mots", () => {
+  assert.equal(narrationAvecReperes("Mai entre.\nMai : « Salut. »\nLe garde se lève."), "Mai entre.\nMai parle.\nLe garde se lève.");
+  assert.equal(narrationAvecReperes("Mai entre.\nMai : « Salut. »\nConsigne de l'auteur : gros plan."), "Mai entre.\nConsigne de l'auteur : gros plan.");
 });
 
 test("normaliserReplique : trois points deviennent « … » (le paquet rejetait « harmonie... »)", () => {

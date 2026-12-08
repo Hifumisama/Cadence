@@ -576,6 +576,19 @@
   color: var(--ink-2);
   white-space: pre-line;
 }
+.sc-description p {
+  margin: 0 0 0.4em;
+}
+.sc-description .sc-replique {
+  margin: 0.7em 2em;
+  text-align: center;
+}
+.sc-locuteur {
+  display: block;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .sc-description.is-vide {
   font-style: italic;
   color: var(--ink-3);
