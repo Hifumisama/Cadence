@@ -59,7 +59,7 @@ export function titreDansPrompt(prompt: string): boolean {
 /** What the title line says besides the title: the description of the logo (letter shapes, motif, colours) written by the model or by
  * hand. The fixed words of the line (ours, and the old generic sentence) are not a description. */
 function descriptionDuLettrage(ligne: string): string {
-  const apres = /^Title lettering:\s*["“].*["”](.*)$/.exec(ligne)?.[1] ?? "";
+  const apres = /^Title lettering:\s*["“][^"“”]*["”](.*)$/.exec(ligne)?.[1] ?? "";
   return apres
     .replace(/\bNo (?:logo, no )?watermark\.?/gi, "")
     .replace(/^[\s,;:.—-]+/, "")

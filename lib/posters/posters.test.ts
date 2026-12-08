@@ -119,3 +119,8 @@ test("titre en logo : sans description (ancienne phrase générique), une formul
   const ancien = 'A.\nTitle lettering: "X", written once in large elegant lettering integrated into the composition. No logo, no watermark.';
   assert.equal(avecTitreDansImage(ancien, "X", true), 'A.\nTitle lettering: "X", written once as the film\'s title logo, in large lettering integrated into the composition. No watermark.');
 });
+
+test("titre dans l'image : des guillemets dans la description du logo ne la coupent pas", () => {
+  const p = avecTitreDansImage('A poster.\nTitle lettering: "Shiva", carved ice capitals with a snowflake in the "H". No watermark.', "Shiva", true);
+  assert.ok(p.endsWith('written once as the film\'s title logo, carved ice capitals with a snowflake in the "H". No watermark.'), p);
+});
