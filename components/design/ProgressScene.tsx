@@ -112,7 +112,10 @@ export function AvanceeScene({
     ? [...resumesCadre(conception, style.nom), "fait", "fait"]
     : [];
 
-  const pct = vue && vue.total ? Math.round((vue.faites / vue.total) * 100) : 0;
+  // What the code did on its own (nothing to do, or the instant episode creation) is not shown: only the steps worth following.
+  const visibles = vue?.etapes.filter((e) => e.statut !== "passe" && !(e.cle === "squelette" && e.statut !== "echoue")) ?? [];
+  const faites = visibles.filter((e) => e.statut === "fait").length;
+  const pct = visibles.length ? Math.round((faites / visibles.length) * 100) : 0;
   const etapeCourante = vue?.etapes.find((e) => e.statut === "en_cours" || e.statut === "echoue");
   const termine = vue?.statut === "termine";
   // Sheets to write (from the Tournage page): decided by the clips themselves, not by creation.
@@ -128,7 +131,7 @@ export function AvanceeScene({
     <div className="cn-salle" style={ambiance}>
       <div className="cn-ambiance" aria-hidden="true"><i /><i /></div>
       {conception ? (
-        <RubanConception cadres={NOMS_ETAPES.map((nom, i) => ({ nom, resume: i === ETAPE_SUITE.avancee ? (vue ? `${vue.faites}/${vue.total}` : "") : (resumes[i] ?? ""), etat: i === ETAPE_SUITE.avancee ? "courant" : "fait" }))} />
+        <RubanConception cadres={NOMS_ETAPES.map((nom, i) => ({ nom, resume: i === ETAPE_SUITE.avancee ? (vue ? `${faites}/${visibles.length}` : "") : (resumes[i] ?? ""), etat: i === ETAPE_SUITE.avancee ? "courant" : "fait" }))} />
       ) : null}
 
       <div className="cn-scene">
@@ -142,7 +145,7 @@ export function AvanceeScene({
             {conception ? <AfficheProjet conception={conception} genre={genre} style={style} titre={nomProjet === "Sans titre" ? "" : nomProjet} /> : null}
             <p className="cn-grand-pct" aria-label={`${pct} pour cent`}>{pct} %</p>
             <p className="cn-av-sous">{vue?.statut === "termine" ? "Premier jet complet" : etapeCourante ? `${etapeCourante.statut === "echoue" ? "En échec" : "En cours"} : ${etapeCourante.libelle}` : vue ? "En attente" : "Rien n’est lancé"}</p>
-            {vue ? <p className="cn-av-compte">{vue.faites} / {vue.total} étapes</p> : null}
+            {vue ? <p className="cn-av-compte">{faites} / {visibles.length} étapes</p> : null}
           </div>
 
           <div className="cn-av-droite">
@@ -201,7 +204,7 @@ export function AvanceeScene({
                 </div>
               ) : null}
               <ol className="cn-etapes" aria-label="Avancement de la préparation">
-                {vue.etapes.map((e, i) => (
+                {visibles.map((e, i) => (
                   <li key={e.cle} className={`cn-etape s-${e.statut}`} aria-current={etapeCourante?.cle === e.cle ? "step" : undefined}>
                     <span className="cn-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                     <span className="cn-etape-corps">
