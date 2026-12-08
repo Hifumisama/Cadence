@@ -1,12 +1,14 @@
 import { normaliserNuancier, normaliserPieces, piecesEnTexte, type CouleurNommee } from "./palette";
 import { REQUIS, titreManquant, valeurVide, type Fiche, type StatutFiche } from "./sheet";
-import { buildSequence, type SequenceView } from "./sequence-display";
-import { hasVisual } from "./sheet-values";
+import { buildScenes, buildSequence, type SceneView, type SequenceView } from "./sequence-display";
+import { fieldText, MOMENT_LABELS, sheetFields } from "./sheet-card-view";
+import { hasVisual, readVisual, SHEET_SECTIONS } from "./sheet-values";
+import type { SheetVariant } from "./visual-sheet";
 
 /** The interview's notes sheet, formatted for the screen (scene "Scénario"): one line per subject, with what the agent kept
  * as readable text, in a reading order (`ORDRE_NOTES`: title, story, ending, universe, characters, places, effects, moments, episodes).
  * What the design set (genre and tone, style, rhythm, duration, language) is not part of it: the user chose it, it is not discussed here;
- * it comes back in the film's synopsis (`synopsisPourAffichage`), which gathers the whole sheet for the « Synopsis du film » popup.
+ * it comes back in the film's synopsis (`synopsisPourAffichage`), which gathers the whole sheet for the « Fiche du film » screen.
  * Pure. */
 
 export type NoteAffichee = {
@@ -47,7 +49,18 @@ const chaine = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /** `detail`: who or what it is, one sentence; `extra`: what gets drawn on top (outfit, look of a place), a second, quieter line. */
-export type EntreeSynopsis = { nom: string; detail: string; extra?: string; /** Real swatches (outfit, place's look: lib/agents/palette.ts). */ nuancier?: CouleurNommee[] };
+export type EntreeSynopsis = {
+  nom: string;
+  detail: string;
+  extra?: string;
+  /** Real swatches (outfit, place's look: lib/agents/palette.ts). */
+  nuancier?: CouleurNommee[];
+  /** Film sheet only: the second line of the entry in its list, and the labelled fields of its detail. */
+  role?: string;
+  champs?: ChampFiche[];
+};
+
+type ChampFiche = { libelle: string; texte: string };
 
 /** Fragments written by the notes model (« Une trentaine d'années. », « Homme de taille moyenne ») joined into one readable sentence. */
 export function phrase(parties: string[]): string {
@@ -100,6 +113,67 @@ export function resumerSection(cle: string, valeur: unknown): string {
     .join("\n");
 }
 
+const STATUTS_ENTREE: Record<string, string> = { fourni: "donné par toi", deduit: "déduit", delegue: "laissé au scénariste", incertain: "à confirmer" };
+const NATURES_ELEMENT: Record<string, string> = { vfx: "effet", prop: "objet" };
+
+const majuscule = (t: string): string => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+const ligne = (parties: string[]): string => parties.map((p) => p.trim().replace(/[.;,]+$/, "")).filter(Boolean).join(" · ");
+/** The fields that say something: an empty one is not displayed (« — » and « Aucun » are the mini sheet's way of writing empty). */
+const champs = (paires: [string, string][]): ChampFiche[] =>
+  paires.filter(([, texte]) => !["", "—", "Aucun"].includes(texte)).map(([libelle, texte]) => ({ libelle, texte: majuscule(texte) }));
+const champsDeVisuel = (v: SheetVariant): [string, string][] =>
+  sheetFields(v.nature)
+    // The name is the title of the detail, a place's description its summary.
+    .filter((f) => f.key !== "nom" && f.key !== "description")
+    .map((f) => [f.label, fieldText(v, f.key)]);
+
+/** An entry of the film sheet. A validated mini sheet gives its fields; otherwise what the notes hold. */
+export function entreeDeFiche(cle: "personnages" | "lieux" | "elements", x: unknown): EntreeSynopsis {
+  const { extra: _extra, ...base } = entree(cle, x);
+  const o = objet(x);
+  const statut = STATUTS_ENTREE[chaine(o.statut)] ?? "";
+
+  if (cle === "elements") {
+    return {
+      ...base,
+      detail: phrase([chaine(o.description)]),
+      role: NATURES_ELEMENT[chaine(o.nature)] ?? "",
+      champs: champs([["Couleur", chaine(o.couleur)], ["Ampleur", chaine(o.ampleur)], ["Comportement", chaine(o.comportement)]]),
+    };
+  }
+
+  const visuel = readVisual(SHEET_SECTIONS[cle], x);
+  if (cle === "lieux") {
+    const a = objet(o.aspect);
+    const propres: [string, string][] = visuel
+      ? champsDeVisuel(visuel)
+      : [["Lumière", chaine(a.lumiere)], ["Matières", chaine(a.matieres)], ["Couleurs", base.nuancier ? "" : chaine(a.palette)]];
+    return {
+      ...base,
+      role: ligne([visuel?.nature === "lieu" ? MOMENT_LABELS[visuel.moment].toLowerCase() : "", statut]),
+      champs: champs([...propres, ["Ambiance", chaine(a.ambiance)]]),
+    };
+  }
+
+  const t = objet(o.tenue);
+  const age = visuel?.nature === "humanoide" ? visuel.age : visuel?.nature === "creature" ? visuel.espece : chaine(o.age);
+  const propres: [string, string][] = visuel
+    ? champsDeVisuel(visuel)
+    : [
+        ["Tenue", piecesEnTexte(normaliserPieces(t.pieces)) || chaine(t.coupe) || chaine(t.couleurs)],
+        ["Matières", chaine(t.matieres)],
+        ["Accessoires", chaine(t.accessoires)],
+        ["Signe distinctif", chaine(t.signeDistinctif) || chaine(o.reconnaissable)],
+      ];
+  return {
+    ...base,
+    // The look written from a validated sheet repeats its fields: the summary then only says who it is.
+    ...(visuel ? { detail: phrase([chaine(o.role), age]) } : {}),
+    role: ligne([chaine(o.role), age]),
+    champs: champs([...propres, ["Évolution", chaine(t.evolution)]]),
+  };
+}
+
 const rang = (cle: string): number => {
   const i = (ORDRE_NOTES as readonly string[]).indexOf(cle);
   return i === -1 ? ORDRE_NOTES.length : i;
@@ -125,7 +199,7 @@ export function notesPourAffichage(fiche: Fiche): NoteAffichee[] {
   return notes.map((n, i) => ({ n, i })).sort((a, b) => rang(a.n.cle) - rang(b.n.cle) || a.i - b.i).map(({ n }) => n);
 }
 
-/** The whole sheet as a film synopsis (« Synopsis du film » popup): the design's choices included, every field "" or empty when not noted. */
+/** The whole sheet as a film synopsis (« Fiche du film » screen): the design's choices included, every field "" or empty when not noted. */
 export type SynopsisFilm = {
   /** "" while the title is provisional ("Sans titre"…). */
   titre: string;
@@ -145,16 +219,21 @@ export type SynopsisFilm = {
   elements: EntreeSynopsis[];
   episodes: EntreeSynopsis[];
   sequence: SequenceView;
+  /** The treatment's cut; empty while the film has none. */
+  scenes: SceneView[];
 };
 
 /** The film sheet only shows what the author said or validated: a section the notes merely deduced stays out. Characters and sets
  * also wait for the validated synopsis, unless their mini sheet was validated (the entry then carries its `visuel`). */
-export function synopsisPourAffichage(fiche: Fiche, synopsisValide = false): SynopsisFilm {
+export function synopsisPourAffichage(fiche: Fiche, synopsisValide = false, scenes: readonly { titre: string; traitement: unknown }[] = []): SynopsisFilm {
   const c = fiche.contenu;
   const duree = c.dureeEpisodeSecondes;
   const said = (cle: string): boolean => fiche.statuts[cle] === "fourni";
   const settled = (cle: string, valeur: unknown, afterSynopsis: boolean): unknown =>
     Array.isArray(valeur) ? valeur.filter((x) => hasVisual(x) || (said(cle) && (synopsisValide || !afterSynopsis))) : [];
+  const detaillees = (cle: "personnages" | "lieux" | "elements", afterSynopsis: boolean): EntreeSynopsis[] =>
+    (settled(cle, c[cle], afterSynopsis) as unknown[]).map((x) => entreeDeFiche(cle, x)).filter((e) => e.nom || e.detail);
+  const sequence = buildSequence(c, fiche.statuts.moments ?? "absent");
   return {
     titre: titreManquant(fiche) ? "" : chaine(c.titre),
     arc: said("arc") ? chaine(c.arc) : "",
@@ -166,10 +245,11 @@ export function synopsisPourAffichage(fiche: Fiche, synopsisValide = false): Syn
     rythme: chaine(c.rythme),
     musique: chaine(c.musique),
     univers: said("univers") ? chaine(c.univers) : "",
-    personnages: entrees("personnages", settled("personnages", c.personnages, true)),
-    lieux: entrees("lieux", settled("lieux", c.lieux, true)),
-    elements: entrees("elements", settled("elements", c.elements, false)),
+    personnages: detaillees("personnages", true),
+    lieux: detaillees("lieux", true),
+    elements: detaillees("elements", false),
     episodes: entrees("episodes", settled("episodes", c.episodes, false)),
-    sequence: buildSequence(c, fiche.statuts.moments ?? "absent"),
+    sequence,
+    scenes: buildScenes(scenes, sequence.moments),
   };
 }

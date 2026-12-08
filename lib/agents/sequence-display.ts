@@ -1,12 +1,12 @@
 import { estTempsFort, sansMarqueTempsFort } from "./chat-sequence";
 import { momentsDeFiche, momentsRequis, type StatutFiche } from "./sheet";
+import { traitementDeScene } from "./treatment";
 
 /** The film's moments (interview notes sheet, `moments` section), shaped for the sequence component: numbered, each with an approximate
- * position in the film, and optionally grouped. Pure.
+ * position in the film, and the scenes of the treatment once it exists. Pure.
  *
  * The interview stores the moments as a flat ordered list of sentences, with no times and no acts (the treatment distributes them per scene
- * later). So the time of a moment is an even split of the duration, and the "by acts" view is an even split in thirds (beginning, middle,
- * end): both are said to be approximate on screen, never presented as the treatment's cut. */
+ * later). So the time of a moment is an even split of the duration, said to be approximate on screen. */
 
 export type MomentView = {
   /** 1-based rank in the film. */
@@ -20,8 +20,6 @@ export type MomentView = {
   endSeconds: number | null;
 };
 
-export type SequenceGroup = { label: string; moments: MomentView[] };
-
 export type SequenceView = {
   moments: MomentView[];
   /** Who settled the moments as a whole (the sheet has one status per section, not per moment). */
@@ -33,8 +31,6 @@ export type SequenceView = {
   expected: number;
   /** How many more the duration calls for (0 when enough, or duration unknown). */
   missing: number;
-  /** Even thirds (Début / Milieu / Fin); empty under three moments, where a grouping would say nothing. */
-  thirds: SequenceGroup[];
 };
 
 const STATUS_LABELS: Record<StatutFiche, string> = {
@@ -42,8 +38,6 @@ const STATUS_LABELS: Record<StatutFiche, string> = {
   delegue: "laissés au scénariste",
   deduit: "proposés par le scénariste, à valider",
 };
-
-const THIRD_LABELS = ["Début", "Milieu", "Fin"] as const;
 
 const validDuration = (d: unknown): number | null => (typeof d === "number" && Number.isFinite(d) && d > 0 ? d : null);
 
@@ -69,10 +63,6 @@ export function buildSequence(contenu: Record<string, unknown>, status: StatutFi
     startSeconds: duration === null ? null : Math.round((i * duration) / n),
     endSeconds: duration === null ? null : Math.round(((i + 1) * duration) / n),
   }));
-  const thirds: SequenceGroup[] =
-    n < 3
-      ? []
-      : THIRD_LABELS.map((label, k) => ({ label, moments: moments.filter((_, i) => Math.min(2, Math.floor((i * 3) / n)) === k) }));
   return {
     moments,
     status: n === 0 ? "absent" : status,
@@ -80,6 +70,31 @@ export function buildSequence(contenu: Record<string, unknown>, status: StatutFi
     durationSeconds: duration,
     expected: momentsRequis(contenu.dureeEpisodeSecondes),
     missing: Math.max(0, momentsRequis(contenu.dureeEpisodeSecondes) - n),
-    thirds,
   };
+}
+
+/** A moment as a scene of the treatment carries it; `number` is its rank in the sequence, null when no moment of the sheet says the same. */
+type SceneMoment = { number: number | null; text: string; strong: boolean };
+
+export type SceneView = { titre: string; intention: string; dureeSecondes: number; moments: SceneMoment[] };
+
+const bare = (text: string): string =>
+  sansMarqueTempsFort(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The real cut of the film: the scenes that have a treatment, their moments numbered like the sequence (matched on their wording, case,
+ * accents and punctuation aside; each number is used once). */
+export function buildScenes(scenes: readonly { titre: string; traitement: unknown }[], moments: readonly MomentView[]): SceneView[] {
+  const free = [...moments];
+  return scenes.flatMap(({ titre, traitement }) => {
+    const t = traitementDeScene(traitement);
+    if (!t) return [];
+    const own = t.moments.map((raw): SceneMoment => {
+      const i = free.findIndex((m) => bare(m.text) === bare(raw));
+      const found = i < 0 ? undefined : free.splice(i, 1)[0];
+      return found
+        ? { number: found.number, text: found.text, strong: found.strong || estTempsFort(raw) }
+        : { number: null, text: sansMarqueTempsFort(raw), strong: estTempsFort(raw) };
+    });
+    return [{ titre, intention: t.intention, dureeSecondes: t.dureeCibleSecondes, moments: own }];
+  });
 }

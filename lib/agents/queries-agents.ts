@@ -18,7 +18,7 @@ import { carteVue } from "./chat-change";
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, agentRuns, assets, briefs, episodes, plans, propositionChangements, propositions } from "../../db/schema";
+import { agentConversations, agentRuns, assets, briefs, episodes, plans, propositionChangements, propositions, scenes } from "../../db/schema";
 import { briefVide, construireSections, sansClesAbandonnees } from "./brief";
 import { notesPourAffichage, synopsisPourAffichage } from "./sheet-display";
 import { synopsisDejaValide } from "./chat-synopsis";
@@ -68,6 +68,15 @@ async function cibleDemandee(portee: Portee, cibleId: number | null): Promise<Ci
   return { id: cibleId };
 }
 
+/** The scenes of the project's episodes, in screenplay order (their treatment, for the film sheet). */
+const scenesDuProjet = (projectId: number) =>
+  db
+    .select({ titre: scenes.titre, traitement: scenes.traitement })
+    .from(scenes)
+    .innerJoin(episodes, eq(scenes.episodeId, episodes.id))
+    .where(eq(episodes.projectId, projectId))
+    .orderBy(asc(episodes.numero), asc(scenes.ordre), asc(scenes.id));
+
 async function versVueConversation(c: typeof agentConversations.$inferSelect): Promise<VueConversation> {
   const [run] = await db
     .select({ id: agentRuns.id })
@@ -111,9 +120,9 @@ async function versVueConversation(c: typeof agentConversations.$inferSelect): P
     consigne: c.consigne,
     briefPret: c.briefPret,
     ...(c.portee === "projet" && c.profondeur === "complete"
-      ? await ficheCourante(db, c).then((f) => ({
+      ? await Promise.all([ficheCourante(db, c), scenesDuProjet(c.projectId)]).then(([f, lesScenes]) => ({
           notes: notesPourAffichage(f),
-          synopsis: synopsisPourAffichage(f, synopsisDejaValide(history.filter((m) => m.role === "user").map((m) => m.content))),
+          synopsis: synopsisPourAffichage(f, synopsisDejaValide(history.filter((m) => m.role === "user").map((m) => m.content)), lesScenes),
           avancee: interviewProgress(f, history),
         }))
       : { notes: [], synopsis: null, avancee: NO_PROGRESS }),

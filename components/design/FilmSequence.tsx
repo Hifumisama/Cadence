@@ -1,73 +1,66 @@
 "use client";
 
 import { useState } from "react";
-import { formatTime, timeLabel, type MomentView, type SequenceView } from "@/lib/agents/sequence-display";
+import { formatTime, timeLabel, type SceneView, type SequenceView } from "@/lib/agents/sequence-display";
 
-/** The film's moments as a readable sequence: numbered cards with their approximate position in the film. Two views: « Plans directs »
- * (the flat ordered list) and « Par actes » (even thirds Début / Milieu / Fin, offered from three moments on: the interview has no act
- * grouping, the treatment makes the real one). `compact`: the notes sheet's narrow column, list only; `limit`: show only the first ones
- * (preview). Data shaping: sequence-display.ts. */
-export function FilmSequence({ sequence, compact = false, limit, vueInitiale = "direct" }: { sequence: SequenceView; compact?: boolean; limit?: number; vueInitiale?: "direct" | "acts" }) {
-  const [view, setView] = useState<"direct" | "acts">(vueInitiale);
-  const { moments, thirds } = sequence;
-  if (moments.length === 0) return <p className="fs-vide">Aucun moment noté pour l’instant.</p>;
-  const acts = !compact && view === "acts" && thirds.length > 0;
-  const { missing } = sequence;
+/** The « Séquence » tab of the film sheet: the whole sequence of numbered moments with their approximate position in the film, or, once
+ * the treatment has cut the film, one card per scene (same number, same moment). Data shaping: sequence-display.ts. */
+export function FilmSequence({ sequence, scenes }: { sequence: SequenceView; scenes: SceneView[] }) {
+  const [view, setView] = useState<"full" | "scenes">("full");
+  const { moments, missing } = sequence;
+  const byScene = view === "scenes" && scenes.length > 0;
 
   return (
-    <div className={`fs${compact ? " is-compact" : ""}`}>
-      <div className="fs-tete">
-        <p className="fs-resume">
-          {moments.length} moment{moments.length > 1 ? "s" : ""}
-          {sequence.durationSeconds !== null ? ` · ${formatTime(sequence.durationSeconds)}` : ""}
-          {sequence.statusLabel ? <span className={`fs-statut is-${sequence.status}`}> · {sequence.statusLabel}</span> : null}
-          {missing > 0 ? <span className="fs-manque"> · {missing} de plus attendu{missing > 1 ? "s" : ""} pour la durée</span> : null}
-        </p>
-        {!compact && thirds.length > 0 ? (
-          <div className="fs-bascule" role="group" aria-label="Affichage de la séquence">
-            <button type="button" aria-pressed={view === "acts"} onClick={() => setView("acts")}>Par actes</button>
-            <button type="button" aria-pressed={view === "direct"} onClick={() => setView("direct")}>Plans directs</button>
+    <div className="ff-sequence">
+      <div className="ff-sequence-tete">
+        {scenes.length ? (
+          <div className="ff-bascule" role="group" aria-label="Affichage de la séquence">
+            <button type="button" className="ff-btn" aria-pressed={!byScene} onClick={() => setView("full")}>Séquence complète</button>
+            <button type="button" className="ff-btn" aria-pressed={byScene} onClick={() => setView("scenes")}>Par scènes</button>
           </div>
         ) : null}
+        <p className="ff-discret">
+          {moments.length} moment{moments.length > 1 ? "s" : ""}
+          {sequence.durationSeconds !== null ? ` · ${formatTime(sequence.durationSeconds)}` : ""}
+          {sequence.statusLabel ? <span className={`ff-statut is-${sequence.status}`}> · {sequence.statusLabel}</span> : null}
+          {missing > 0 ? ` · ${missing} de plus attendu${missing > 1 ? "s" : ""} pour la durée` : ""}
+        </p>
       </div>
-      {acts ? (
-        <>
-          {thirds.map((g) => (
-            <section key={g.label} className="fs-acte" aria-label={g.label}>
-              <h4>
-                {g.label}
-                {g.moments.length && g.moments[0]!.startSeconds !== null && g.moments[g.moments.length - 1]!.endSeconds !== null ? (
-                  <small>{formatTime(g.moments[0]!.startSeconds!)} – {formatTime(g.moments[g.moments.length - 1]!.endSeconds!)}</small>
-                ) : null}
-              </h4>
-              <Moments moments={g.moments} />
+      {byScene ? (
+        <div className="ff-scenes">
+          {scenes.map((s, k) => (
+            <section key={k} className="ff-carte">
+              <p className="ff-surtitre">Scène {k + 1} · {formatTime(s.dureeSecondes)}</p>
+              <h3>{s.titre}</h3>
+              <p className="ff-discret">{s.intention}</p>
+              <ol>
+                {s.moments.map((m, i) => (
+                  <li key={i}>
+                    <span className="ff-rang">{m.number}</span>
+                    <span className="ff-moment">{m.text}{m.strong ? <span className="ff-fort"> · temps fort</span> : null}</span>
+                  </li>
+                ))}
+              </ol>
             </section>
           ))}
-          <p className="fs-note">Découpage indicatif en trois tiers égaux : la répartition en scènes viendra avec le traitement.</p>
-        </>
+        </div>
       ) : (
-        <Moments moments={limit === undefined ? moments : moments.slice(0, limit)} />
+        <>
+          <ol className="ff-moments">
+            {moments.map((m) => (
+              <li key={m.number} value={m.number} className={m.strong ? "is-fort" : undefined}>
+                <span className="ff-num" aria-hidden="true">{m.number}</span>
+                <span className="ff-moment">
+                  {timeLabel(m) ? <span className="ff-temps">{timeLabel(m)}</span> : null}
+                  {m.text}
+                  {m.strong ? <span className="ff-fort"> · temps fort</span> : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {sequence.durationSeconds !== null ? <p className="ff-discret">Les repères de temps sont approximatifs : la durée partagée à parts égales.</p> : null}
+        </>
       )}
-      {sequence.durationSeconds !== null && !compact ? <p className="fs-note">Les repères de temps sont approximatifs : la durée partagée à parts égales.</p> : null}
     </div>
-  );
-}
-
-function Moments({ moments }: { moments: MomentView[] }) {
-  return (
-    <ol className="fs-liste">
-      {moments.map((m) => {
-        const t = timeLabel(m);
-        return (
-          <li key={m.number} value={m.number}>
-            <span className="fs-num" aria-hidden="true">{String(m.number).padStart(2, "0")}</span>
-            <span className="fs-corps">
-              {t ? <span className="fs-temps">{t}</span> : null}
-              <span className={`fs-texte${m.strong ? " is-fort" : ""}`}>{m.text}{m.strong ? <span className="fs-fort"> · temps fort</span> : null}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
