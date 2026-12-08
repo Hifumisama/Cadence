@@ -25,8 +25,7 @@ import { arreterTravaux, conversationParUuid, genererBrief, ouvrirConversation }
 import { appliquerSelection, propositionParUuid } from "./service-proposals";
 import { relancerSousTache } from "./service-retry";
 import { genererProposition } from "./service-dispatch";
-import { genererInventaire, genererRegistre, genererRelectures, genererScenarios, genererTraitements } from "./service-episodes";
-import { genererPromptsAssetsCrees } from "./service-assets";
+import { genererRegistre, genererScenarios, genererTraitements } from "./service-episodes";
 import type { Resultat } from "./types";
 
 /** The installer's PILOT (rules in lib/agents/creation.ts). `piloterCreations` is called on each turn of the
@@ -245,7 +244,7 @@ async function avancer(c: LigneCreation): Promise<boolean> {
       break;
     }
     case "lancer": {
-      const r = await lancerEtape(c.projectId, cur.cle, conv.uuid, etapes);
+      const r = await lancerEtape(c.projectId, cur.cle, conv.uuid);
       if (r.type === "attendre") return false;
       etapes = remplacer(etapes, cur.cle, r.maj);
       break;
@@ -257,7 +256,7 @@ async function avancer(c: LigneCreation): Promise<boolean> {
 
 /** Launches the step: calls the service function that carries it. A "rien à faire" refusal passes the step, a
  * "occupé" refusal makes it wait, any other refusal makes it fail (with the reason). */
-async function lancerEtape(projectId: number, cle: CleEtapeCreation, convUuid: string, etapes: EtapeCreation[]): Promise<{ type: "attendre" } | { type: "etat"; maj: Partial<EtapeCreation> }> {
+async function lancerEtape(projectId: number, cle: CleEtapeCreation, convUuid: string): Promise<{ type: "attendre" } | { type: "etat"; maj: Partial<EtapeCreation> }> {
   const passe = (detail: string) => ({ type: "etat" as const, maj: { statut: "passe" as const, detail } });
   const lance = (propositionUuid: string | null) => ({ type: "etat" as const, maj: { statut: "en_cours" as const, propositionUuid, erreur: null } });
   const issue = (r: Resultat<{ propositionUuid?: string }>) => {
@@ -266,7 +265,6 @@ async function lancerEtape(projectId: number, cle: CleEtapeCreation, convUuid: s
     if (estRienAFaire(r.erreur)) return passe(r.erreur);
     return { type: "etat" as const, maj: { statut: "echoue" as const, erreur: r.erreur } };
   };
-  const sourceDe = (autre: CleEtapeCreation) => etapes.find((e) => e.cle === autre)?.propositionUuid ?? null;
   const [brief] = await db.select({ statut: briefs.statut }).from(briefs).where(eq(briefs.projectId, projectId));
 
   switch (cle) {
@@ -285,13 +283,5 @@ async function lancerEtape(projectId: number, cle: CleEtapeCreation, convUuid: s
       return issue(await genererScenarios(convUuid));
     case "registre":
       return issue(await genererRegistre(convUuid));
-    case "inventaire":
-      return issue(await genererInventaire(convUuid));
-    case "relecture":
-      return issue(await genererRelectures(convUuid));
-    case "prompts-inventaire": {
-      const source = sourceDe("inventaire");
-      return source ? issue(await genererPromptsAssetsCrees(source)) : passe("Aucun asset ajouté par l'inventaire.");
-    }
   }
 }

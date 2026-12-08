@@ -11,7 +11,8 @@ import { apres, entierRef, REFUS_SUPPRESSION, texte, type Applicateur, type Db }
  * unique in the project, never a voice: it is created at the voice casting) or modify the description,
  * the generation prompt, the method, the duration of a sound.
  * `apres` (creation) = { type, suffixe, description?, promptGeneration?, methodeGeneration?,
- * deriveDeCode? | deriveDeCle?, dureeSecondes? }; (modification) = only the fields changed. */
+ * deriveDeCode? | deriveDeCle?, dureeSecondes? }; (modification) = only the fields changed, plus `siInchange` (registry step): the texts the
+ * task was given; a field that now holds another text was typed since and is not written. */
 
 const CHAMPS_MODIFIABLES = ["description", "promptGeneration", "methodeGeneration"] as const;
 
@@ -62,6 +63,21 @@ async function verifierCreation(
   return { code, deriveDeId };
 }
 
+type GivenTexts = { description?: string; promptGeneration?: string };
+
+/** Removes from `values` what would overwrite a text typed since the task was given `given` (a typed prompt keeps its method too). Pure. */
+export function keepTypedTexts(values: { description?: string | null; promptGeneration?: string | null; methodeGeneration?: string | null }, current: { description: string | null; promptGeneration: string | null }, given: GivenTexts): void {
+  const typed = (field: keyof GivenTexts) => {
+    const now = (current[field] ?? "").trim();
+    return !!now && now !== (given[field] ?? "").trim();
+  };
+  if (typed("description")) delete values.description;
+  if (typed("promptGeneration")) {
+    delete values.promptGeneration;
+    delete values.methodeGeneration;
+  }
+}
+
 export const applicateurAsset: Applicateur = {
   cibleType: "asset",
 
@@ -93,7 +109,7 @@ export const applicateurAsset: Applicateur = {
       garde[champ] = a[champ];
     }
     sortie.avant = avant;
-    sortie.apres = garde;
+    sortie.apres = a.siInchange ? { ...garde, siInchange: a.siInchange } : garde;
     if (statutAsset(courant) === "valide") {
       sortie.ecrase = `${courant.code} est validé : son texte sera remplacé${courant.fichier ? " (l'image existante ne sera pas régénérée)" : ""}.`;
       sortie.avertissements = [...(ch.avertissements ?? []), { type: "ecrase_valide", texte: "Remplace le texte d'un asset validé." }];
@@ -140,6 +156,10 @@ export const applicateurAsset: Applicateur = {
     if (methode && estMethodeAsset(methode)) {
       const [courant] = await tx.select().from(assets).where(eq(assets.id, id));
       if (courant && (methode !== "edition" || courant.deriveDeId != null || courant.type === TYPE_AFFICHE)) valeurs.methodeGeneration = methode;
+    }
+    if (a.siInchange) {
+      const [current] = await tx.select().from(assets).where(eq(assets.id, id));
+      if (current) keepTypedTexts(valeurs, current, a.siInchange as GivenTexts);
     }
     if (Object.keys(valeurs).length) await tx.update(assets).set(valeurs).where(eq(assets.id, id));
   },

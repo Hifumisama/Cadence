@@ -390,106 +390,11 @@ export function plansDeLEntree(e: Partial<EntreeInventaire>): PlanEntreeInventai
   return (e.episodes ?? []).flatMap((ep) => (ep.scenes ?? []).flatMap((s) => s.plans ?? []));
 }
 
-/** A clip's handle in the inventory input ("P07"): a marker for the model, resolved to a uuid by the task's options (never shown). */
-export const poigneePlan = (rang: number): string => `P${String(rang).padStart(2, "0")}`;
 
-/** Budget of ONE inventory call, in tokens (skill + input + expected output). The server context (`LLM_CONTEXTE_TOTAL`, its `--ctx-size`) if it
- * is smaller, otherwise 32 000: beyond that, a small local model reads such a long input badly, and the output (assets + each clip's references)
- * grows with the film. A 5-min film (≈ 50 clips) fits in ≈ 17 000 tokens, a 10-min one (≈ 100 clips) in ≈ 25 000: a single call;
- * a 20-30 min film is split into 2 to 4 scene groups. */
-const PLAFOND_BUDGET_INVENTAIRE = 32_000;
-export const budgetInventaire = (contexteTotal: number | null): number => Math.min(contexteTotal ?? PLAFOND_BUDGET_INVENTAIRE, PLAFOND_BUDGET_INVENTAIRE);
-/** Expected output: the assets and the notes, plus one references line per clip (≈ 30 tokens: the handle and 3 to 6 codes). */
-const SORTIE_INVENTAIRE_BASE = 2500;
-const SORTIE_INVENTAIRE_PAR_PLAN = 30;
-/** Room kept in each group for the assets the previous groups will have proposed (`assetsDejaProposes`, ≈ 60 tokens per asset). */
-const RESERVE_ASSETS_PROPOSES = 3000;
-
-const jetons = (x: unknown) => Math.ceil(JSON.stringify(x ?? {}).length / 4);
-
-/** Tokens an inventory call takes up on this input. */
-export function estimerInventaire(entree: EntreeInventaire, jetonsSkill: number): number {
-  return jetonsSkill + jetons(entree) + SORTIE_INVENTAIRE_BASE + SORTIE_INVENTAIRE_PAR_PLAN * plansDeLEntree(entree).length;
-}
-
-export type GroupeInventaire = { numero: number; total: number; libelle: string; entree: EntreeInventaire; planIds: string[] };
-
-/** Splits the input into CONSECUTIVE scene groups when a single call would exceed the budget (case of a feature film); otherwise a single group, the input
- * as is (common case). Each group keeps the registry, the brief and the instruction, and reserves room for the previous groups' assets. A scene
- * too long for a group on its own is cut between its clips. Pure, tested. */
-export function decouperInventaire(entree: EntreeInventaire, options: { budgetJetons: number; jetonsSkill: number }): GroupeInventaire[] {
-  const tous = plansDeLEntree(entree);
-  if (estimerInventaire(entree, options.jetonsSkill) <= options.budgetJetons || tous.length <= 1) {
-    return [{ numero: 1, total: 1, libelle: "Tout le film", entree, planIds: tous.map((p) => p.id) }];
-  }
-  const fixe = options.jetonsSkill + jetons({ ...entree, episodes: [], partie: "10/10" }) + SORTIE_INVENTAIRE_BASE + RESERVE_ASSETS_PROPOSES;
-  const place = Math.max(1, options.budgetJetons - fixe);
-  // A unit = one scene (or a piece of a scene) of an episode; its cost counts the episode header (cautiously).
-  type Unite = { ep: number; scene: SceneEntreeInventaire; cout: number };
-  const cout = (ep: EpisodeEntreeInventaire, s: SceneEntreeInventaire) => jetons({ episode: ep.episode, resume: ep.resume }) + jetons(s) + SORTIE_INVENTAIRE_PAR_PLAN * s.plans.length;
-  const unites: Unite[] = [];
-  entree.episodes.forEach((ep, i) => {
-    for (const s of ep.scenes) {
-      if (s.plans.length === 0) continue;
-      if (cout(ep, s) <= place) {
-        unites.push({ ep: i, scene: s, cout: cout(ep, s) });
-        continue;
-      }
-      // Scene too long: cut between its clips, each piece keeps the scene's title.
-      let morceau: PlanEntreeInventaire[] = [];
-      const pousser = () => {
-        if (!morceau.length) return;
-        const sc = { ...s, titre: unites.some((u) => u.scene.titre === s.titre && u.ep === i) ? `${s.titre} (suite)` : s.titre, plans: morceau };
-        unites.push({ ep: i, scene: sc, cout: cout(ep, sc) });
-        morceau = [];
-      };
-      for (const p of s.plans) {
-        if (morceau.length && cout(ep, { ...s, plans: [...morceau, p] }) > place) pousser();
-        morceau.push(p);
-      }
-      pousser();
-    }
-  });
-  const paquets: Unite[][] = [];
-  let courant: Unite[] = [];
-  let somme = 0;
-  for (const u of unites) {
-    if (courant.length && somme + u.cout > place) {
-      paquets.push(courant);
-      courant = [];
-      somme = 0;
-    }
-    courant.push(u);
-    somme += u.cout;
-  }
-  if (courant.length) paquets.push(courant);
-
-  const total = paquets.length;
-  return paquets.map((paquet, k) => {
-    const episodes: EpisodeEntreeInventaire[] = [];
-    for (const u of paquet) {
-      const ep = entree.episodes[u.ep]!;
-      const dernier = episodes[episodes.length - 1];
-      if (dernier && dernier.episode === ep.episode) dernier.scenes.push(u.scene);
-      else episodes.push({ ...ep, scenes: [u.scene] });
-    }
-    const planIds = paquet.flatMap((u) => u.scene.plans.map((p) => p.id));
-    const premier = planIds[0]!;
-    const dernier = planIds[planIds.length - 1]!;
-    return {
-      numero: k + 1,
-      total,
-      libelle: `Groupe ${k + 1}/${total} · ${paquet.length} scène${paquet.length > 1 ? "s" : ""}, plans ${premier} à ${dernier}`,
-      entree: { ...entree, episodes, partie: `${k + 1}/${total}` },
-      planIds,
-    };
-  });
-}
 
 // --- subtasks of a split inventory ----------------------------------------------------------------------------------
 
 const PREFIXE_CLE_INVENTAIRE = "inv:";
-export const cleSousTacheInventaire = (numero: number): string => `${PREFIXE_CLE_INVENTAIRE}${numero}`;
 export function groupeInventaireDeCle(cle: string | null | undefined): number | null {
   if (!cle || !cle.startsWith(PREFIXE_CLE_INVENTAIRE)) return null;
   const n = Number(cle.slice(PREFIXE_CLE_INVENTAIRE.length));

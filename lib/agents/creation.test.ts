@@ -7,7 +7,7 @@ import {
   estRienAFaire,
   etapeCourante,
   etapesNeuves,
-  fourchettePreparation,
+  fourchettePreparation, memesEtapes,
   normaliserEtapes,
   plansAEcrire,
   progression,
@@ -22,11 +22,11 @@ const etape = (cle: EtapeCreation["cle"], statut: EtapeCreation["statut"], over:
 const obs = (over: Partial<ObservationEtape> = {}): ObservationEtape => ({ occupe: false, brief: "valide", proposition: null, ...over });
 const prop = (over: Partial<NonNullable<ObservationEtape["proposition"]>> = {}) => ({ statut: "prete", lot: false, echecs: 0, bloques: 0, nbChangements: 3, erreur: null, ...over });
 
-const ORDRE = ["brief", "squelette", "traitement", "scenarios", "relecture", "registre", "inventaire", "prompts-inventaire"];
+const ORDRE = ["brief", "squelette", "traitement", "scenarios", "registre"];
 /** A step as an OLD record stores it (keys and statuses removed since). */
 const ancienne = (cle: string, statut: string) => ({ cle, statut, propositionUuid: null as string | null, essais: 0, detail: null, erreur: null as string | null });
 
-test("étapes : une seule phase, de brief à la relecture ; plus d'étape de fiches", () => {
+test("étapes : une seule phase, de brief au registre ; plus d'étape de fiches", () => {
   assert.deepEqual(ETAPES_CREATION.map((e) => e.cle), ORDRE);
   assert.ok(etapesNeuves().every((x) => x.statut === "a_venir"));
   assert.deepEqual(etapesNeuves().map((x) => x.cle), ORDRE);
@@ -40,7 +40,7 @@ test("étape courante : la première qui n'est ni faite ni passée ; tout fini, 
   assert.equal(etapeCourante(e)?.cle, "traitement");
   for (const x of e) x.statut = "fait";
   assert.equal(etapeCourante(e), null, "tout fait : plus rien à faire");
-  assert.deepEqual(progression(e), { faites: 8, total: 8 });
+  assert.deepEqual(progression(e), { faites: 5, total: 5 });
   assert.equal(statutDepuisEtapes(e, "en_cours"), "termine", "fin de la création = « terminé » (les fiches se demandent ensuite, hors création)");
 });
 
@@ -49,13 +49,13 @@ test("anciens enregistrements : les étapes de fiches (et voix) sont ignorées ;
   const p237 = [...ORDRE.map((c) => ancienne(c, c === "brief" ? "passe" : "fait")), ancienne("fiches", "a_demander"), ancienne("prompts-fiches", "a_demander"), ancienne("compilation", "a_demander")];
   const n237 = normaliserEtapes(p237);
   assert.deepEqual(n237.map((x) => x.cle), ORDRE);
-  assert.deepEqual(progression(n237), { faites: 8, total: 8 });
+  assert.deepEqual(progression(n237), { faites: 5, total: 5 });
   assert.equal(etapeCourante(n237), null);
   assert.equal(statutEffectif(n237, "termine"), "termine");
   // A creation from before the two phases (sheets written by the installer), before the treatment and the review, with a "voix" step.
   const vieille = ["brief", "squelette", "scenarios", "registre", "inventaire", "prompts-inventaire", "voix", "fiches", "prompts-fiches"].map((c) => ancienne(c, "fait"));
   const nv = normaliserEtapes(vieille);
-  assert.deepEqual(nv.map((x) => x.cle), ["brief", "squelette", "scenarios", "registre", "inventaire", "prompts-inventaire"], "ordre gardé, rien d'ajouté");
+  assert.deepEqual(nv.map((x) => x.cle), ["brief", "squelette", "scenarios", "registre"], "ordre gardé, rien d'ajouté");
   assert.equal(statutEffectif(nv, "termine"), "termine");
   // Unreadable inputs: ignored, without crashing.
   assert.deepEqual(normaliserEtapes(null), []);
@@ -76,9 +76,9 @@ test("anciens enregistrements : une création EN COURS sur une étape de fiches 
   const nd = normaliserEtapes(debut);
   assert.equal(etapeCourante(nd)?.cle, "scenarios");
   assert.equal(statutEffectif(nd, "en_cours"), "en_cours");
-  assert.deepEqual(progression(nd), { faites: 3, total: 8 });
+  assert.deepEqual(progression(nd), { faites: 3, total: 5 });
   // A KNOWN step with the removed status `a_demander` (never written, but tolerated) becomes "à venir" again.
-  assert.equal(normaliserEtapes([ancienne("relecture", "a_demander")])[0]!.statut, "a_venir");
+  assert.equal(normaliserEtapes([ancienne("registre", "a_demander")])[0]!.statut, "a_venir");
   // Stopped: stays stopped.
   assert.equal(statutEffectif(nd, "arretee"), "arretee");
 });
@@ -87,8 +87,8 @@ test("garde-fou images (worker/images.ts retient les images d'un projet dont la 
   // The sheets post their images AFTER the creation: so it must leave "en_cours" as soon as its last step is done, whatever its history.
   const neuve = etapesNeuves().map((x) => ({ ...x, statut: "fait" as const }));
   assert.equal(statutDepuisEtapes(neuve, "en_cours"), "termine");
-  const relecturePassee = etapesNeuves().map((x) => ({ ...x, statut: x.cle === "relecture" ? ("passe" as const) : ("fait" as const) }));
-  assert.equal(statutDepuisEtapes(relecturePassee, "en_cours"), "termine");
+  const registrePasse = etapesNeuves().map((x) => ({ ...x, statut: x.cle === "registre" ? ("passe" as const) : ("fait" as const) }));
+  assert.equal(statutDepuisEtapes(registrePasse, "en_cours"), "termine");
   for (const statut of ["a_demander", "a_venir", "en_cours", "echoue"]) {
     const ancienneCreation = normaliserEtapes([...ORDRE.map((c) => ancienne(c, "fait")), ancienne("fiches", statut), ancienne("compilation", "a_venir")]);
     assert.equal(statutDepuisEtapes(ancienneCreation, "en_cours"), "termine", `ancienne étape « fiches » ${statut} : ne retient pas les images`);
@@ -121,7 +121,7 @@ test("décision : le brief est fait quand il est écrit et que plus rien ne tour
 test("décision : une proposition prête est appliquée, une proposition vide est faite sans rien écrire", () => {
   assert.deepEqual(decider(etape("squelette", "en_cours"), obs({ proposition: prop({ statut: "en_generation" }) })), { type: "attendre" });
   assert.deepEqual(decider(etape("squelette", "en_cours"), obs({ proposition: prop() })), { type: "appliquer" });
-  assert.deepEqual(decider(etape("inventaire", "en_cours"), obs({ proposition: prop({ nbChangements: 0 }) })), { type: "fait", detail: "Rien à ajouter." });
+  assert.deepEqual(decider(etape("registre", "en_cours"), obs({ proposition: prop({ nbChangements: 0 }) })), { type: "fait", detail: "Rien à ajouter." });
   assert.equal(decider(etape("squelette", "en_cours"), obs({ proposition: prop({ statut: "appliquee" }) })).type, "fait");
 });
 
@@ -138,8 +138,8 @@ test("décision : un lot avec des échecs est relancé UNE fois, puis l'étape �
 
 test("décision : des changements bloqués par un contrôle sont relancés UNE fois, puis le reste s'applique", () => {
   const bloque = obs({ proposition: prop({ lot: true, bloques: 2 }) });
-  assert.deepEqual(decider(etape("inventaire", "en_cours", { essais: 0 }), bloque), { type: "relancer-echecs" });
-  assert.deepEqual(decider(etape("inventaire", "en_cours", { essais: 1 }), bloque), { type: "appliquer" });
+  assert.deepEqual(decider(etape("registre", "en_cours", { essais: 0 }), bloque), { type: "relancer-echecs" });
+  assert.deepEqual(decider(etape("registre", "en_cours", { essais: 1 }), bloque), { type: "appliquer" });
 });
 
 test("décision : proposition annulée ou disparue = échec ; étape en échec = on attend la reprise", () => {
@@ -174,15 +174,20 @@ test("durée d'une préparation : une fourchette (quartiles) et la médiane, rie
   assert.deepEqual(fourchettePreparation([0, -1, 4, 4, 4]), { nb: 3, bas: 4, median: 4, haut: 4 }, "les durées nulles sont écartées");
 });
 
-test("scénario prêt : tout jusqu'à la relecture est fini, les références peuvent encore tourner", () => {
+test("scénario prêt : les scénarios sont écrits, le registre peut encore tourner", () => {
   const e = etapesNeuves();
   const jusqua = (n: number) => e.map((x, i) => ({ ...x, statut: i < n ? ("fait" as const) : ("a_venir" as const) }));
-  assert.equal(scenarioPret(jusqua(4)), false, "scénarios écrits, pas encore relus");
-  assert.equal(scenarioPret(jusqua(5)), true);
-  assert.equal(scenarioPret(jusqua(5).map((x) => (x.cle === "registre" ? { ...x, statut: "echoue" as const } : x))), true);
-  assert.equal(scenarioPret(jusqua(5).map((x) => (x.cle === "traitement" ? { ...x, statut: "passe" as const } : x))), true);
-  // A creation launched before the new order keeps the review last: ready only at the end.
-  const ancien = ["brief", "scenarios", "registre", "relecture"].map((c) => ancienne(c, c === "relecture" ? "en_cours" : "fait"));
-  assert.equal(scenarioPret(normaliserEtapes(ancien)), false);
+  assert.equal(scenarioPret(jusqua(3)), false);
+  assert.equal(scenarioPret(jusqua(4)), true);
+  assert.equal(scenarioPret(jusqua(4).map((x) => (x.cle === "registre" ? { ...x, statut: "echoue" as const } : x))), true);
   assert.equal(scenarioPret([]), false);
+});
+
+test("anciennes créations avec relecture et inventaire : lisibles, ces étapes ignorées ; elles ne comptent pas dans l'estimation", () => {
+  const ancien = ["brief", "scenarios", "relecture", "registre", "inventaire", "prompts-inventaire"].map((c) => ancienne(c, c === "inventaire" ? "en_cours" : "fait"));
+  assert.deepEqual(normaliserEtapes(ancien).map((x) => x.cle), ["brief", "scenarios", "registre"]);
+  assert.equal(statutEffectif(normaliserEtapes(ancien), "en_cours"), "termine");
+  assert.equal(memesEtapes(ancien), false);
+  assert.equal(memesEtapes(etapesNeuves()), true);
+  assert.equal(memesEtapes(null), false);
 });

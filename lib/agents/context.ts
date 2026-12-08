@@ -14,7 +14,6 @@ import { AIDE_TEMPS_FORT, CREATIVITE_PAR_DEFAUT, CREATIVITE_TEMPS_FORT, LIBELLE_
 import { SKILL_H3IR } from "../h3ir/result";
 import { couleursValidees, detailsDuBrief, libelleDetailsDuBrief, withoutScreenData } from "./registry";
 import { editionImposee } from "../assets/asset-state";
-import { poigneePlan, type EntreeInventaire } from "./inventory";
 import { liaisonOuDefaut, type Liaison } from "../clips/clip-link";
 import { sansEtatDeFin } from "../clips/intent";
 import { nombreDeScenesVise, traitementDeScene, type TraitementScene } from "./treatment";
@@ -776,76 +775,6 @@ export async function entreeIterationPlan(
       ...(avecPlanche
         ? { planche: { jobId: rendu.id, cheminSortie: rendu.cheminSortie, maxVignettes: MAX_VIGNETTES_ITERATION, importe } }
         : { sansPlanche: true }),
-    },
-  };
-}
-
-// --- asset inventory -----------------------------------------------------------
-
-/** `inventaire-assets` input: ALL the project's clips (title and intent, by scene and by episode), the current
- * registry and the brief. A single call for the project: the overview is what avoids duplicates between clips.
- * `null` if the project has no written clip. */
-export async function entreeInventaire(db: Db, projectId: number, consigne: string, retour?: string): Promise<(EntreeSkill & { nbPlans: number; planUuids: Record<string, string>; entree: EntreeInventaire }) | null> {
-  const eps = await db
-    .select({ id: episodes.id, numero: episodes.numero, titre: episodes.titre, resume: episodes.resume })
-    .from(episodes)
-    .where(eq(episodes.projectId, projectId))
-    .orderBy(asc(episodes.numero));
-  if (eps.length === 0) return null;
-  const ids = eps.map((e) => e.id);
-  const lesScenes = await db.select({ id: scenes.id, episodeId: scenes.episodeId, titre: scenes.titre, fonction: scenes.fonction }).from(scenes).where(inArray(scenes.episodeId, ids)).orderBy(asc(scenes.ordre), asc(scenes.id));
-  const lesPlans = await db
-    .select({ uuid: plans.uuid, episodeId: plans.episodeId, sceneId: plans.sceneId, titre: plans.titre, description: plans.description })
-    .from(plans)
-    .where(inArray(plans.episodeId, ids))
-    .orderBy(asc(plans.ordre), asc(plans.id));
-  if (lesPlans.length === 0) return null;
-  // Each clip receives a handle ("P07", in the input's reading order) that the model cites in `references`; the handle → uuid mapping stays
-  // in the task's options (`planUuids`), never shown (lib/agents/inventory.ts).
-  const planUuids: Record<string, string> = {};
-
-  const registre = (await registreResume(db, projectId));
-  const lireBrief = await lireBriefDuProjet(db, projectId);
-  const { extrait, contexte: contexteBrief } = extraitsBrief(lireBrief?.contenu ?? null);
-  const [projet] = await db.select({ clauseStyle: projects.clauseStyle }).from(projects).where(eq(projects.id, projectId));
-
-  const episodesEntree = eps.map((e) => {
-    const sc = lesScenes.filter((s) => s.episodeId === e.id);
-    const duPlan = lesPlans.filter((p) => p.episodeId === e.id);
-    const plansDe = (sceneId: number | null) =>
-      duPlan
-        .filter((p) => p.sceneId === sceneId)
-        .map((p) => {
-          const id = poigneePlan(Object.keys(planUuids).length + 1);
-          planUuids[id] = p.uuid;
-          return { id, titre: p.titre, intention: sansEtatDeFin(p.description).slice(0, 400) };
-        });
-    const desScenes = sc.map((s) => ({ titre: s.titre, fonction: s.fonction ?? "", plans: plansDe(s.id) }));
-    const orphelins = plansDe(null);
-    return {
-      episode: `Épisode ${e.numero} · ${e.titre}`,
-      resume: e.resume,
-      scenes: [...desScenes, ...(orphelins.length ? [{ titre: "(hors scène)", fonction: "", plans: orphelins }] : [])],
-    };
-  });
-  const contexte: ContexteUtilise[] = [
-    { type: "registre", libelle: `Registre : ${registre.length} asset${registre.length > 1 ? "s" : ""} existant${registre.length > 1 ? "s" : ""}` },
-    { type: "projet", libelle: `${lesPlans.length} plan${lesPlans.length > 1 ? "s" : ""} sur ${eps.length} épisode${eps.length > 1 ? "s" : ""}` },
-    ...(projet?.clauseStyle ? [{ type: "projet" as const, libelle: "Clause de style du projet" }] : []),
-    ...contexteBrief,
-  ];
-  return {
-    skill: "inventaire-assets",
-    contexte,
-    nbPlans: lesPlans.length,
-    planUuids,
-    entree: {
-      registre,
-      brief: extrait,
-      clauseStyleDuProjet: projet?.clauseStyle ?? "",
-      episodes: episodesEntree,
-      consigne,
-      ...(retour ? { retourUtilisateur: retour } : {}),
     },
   };
 }

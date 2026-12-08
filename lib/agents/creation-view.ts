@@ -3,7 +3,7 @@ import { db } from "../../db";
 import { agentConversations, creationsProjet, plans } from "../../db/schema";
 import { libelleEtatSousTache, libelleTache } from "./agents-display";
 import { lireConversation, lireProposition } from "./queries-agents";
-import { ETAPES_CREATION, fourchettePreparation, normaliserEtapes, progression, scenarioPret, statutEffectif, type EtapeCreation, type StatutCreation } from "./creation";
+import { ETAPES_CREATION, fourchettePreparation, memesEtapes, normaliserEtapes, progression, scenarioPret, statutEffectif, type EtapeCreation, type StatutCreation } from "./creation";
 import { lireCreation } from "./creation-db";
 import type { VueSousTache } from "./types";
 
@@ -16,7 +16,7 @@ export type VueCreation = {
   erreur: string | null;
   faites: number;
   total: number;
-  /** The screenplay can be read (written and reviewed), even if the references are still being made (`scenarioPret`). */
+  /** The screenplay can be read (written), even if the references are still being made (`scenarioPret`). */
   scenarioPret: boolean;
   /** The project's plans that do not have a sheet yet (draft status): what "Écrire les fiches" would write (requests per clip, outside the
    * creation). Decided by the clips themselves, not by the creation (an old creation may have written everything, or nothing). */
@@ -43,7 +43,7 @@ export async function lireVueCreation(projectId: number): Promise<VueCreation | 
   const [conv] = await db.select({ uuid: agentConversations.uuid }).from(agentConversations).where(eq(agentConversations.projectId, projectId));
 
   const detailees = await Promise.all(
-    // Shown in the creation's OWN order (an older one keeps the review last), and with its own steps only: those added since (e.g.
+    // Shown in the creation's OWN order (an older one keeps its stored order), and with its own steps only: those added since (e.g.
     // "traitement") are not shown to it, those removed since (the sheets of the old phase 2) are ignored by `normaliserEtapes`.
     (etapes.length === 0 ? ETAPES_CREATION : etapes.map((x) => ETAPES_CREATION.find((d) => d.cle === x.cle)!)).map(async (def) => {
       const e = etapes.find((x) => x.cle === def.cle);
@@ -97,10 +97,10 @@ export async function plansSansFicheApresCreation(projectId: number): Promise<nu
 /** What the clap says about the wait: the range of the last finished preparations (see `fourchettePreparation`), null without enough of them. */
 export async function lireEstimationPreparation(): Promise<ReturnType<typeof fourchettePreparation>> {
   const lignes = await db
-    .select({ debut: creationsProjet.createdAt, fin: creationsProjet.updatedAt })
+    .select({ debut: creationsProjet.createdAt, fin: creationsProjet.updatedAt, etapes: creationsProjet.etapes })
     .from(creationsProjet)
     .where(eq(creationsProjet.statut, "termine"))
     .orderBy(desc(creationsProjet.createdAt))
-    .limit(12);
-  return fourchettePreparation(lignes.map((l) => (l.fin.getTime() - l.debut.getTime()) / 60000));
+    .limit(48);
+  return fourchettePreparation(lignes.filter((l) => memesEtapes(l.etapes)).slice(0, 12).map((l) => (l.fin.getTime() - l.debut.getTime()) / 60000));
 }

@@ -194,12 +194,22 @@ export function choisirReferences(entree: EntreeReferencesPlan): ResultatReferen
   }
 
   // --- Brief elements evoked: their asset, otherwise a doubt ---
+  // « Le souffle de vent de Lina » is evoked by « un souffle de vent »: a character's name in an element's name is not required.
+  const characterWords = new Set(personnages.flatMap((c) => clesDe(c).flat()));
   for (const e of entree.elements ?? []) {
-    const cle = motsDe(e.nom);
-    if (cle.length === 0 || (cle.length === 1 ? !mots.includes(cle[0]!) : tousLesMots(mots, cle) < 0)) continue;
+    const all = motsDe(e.nom);
+    const own = all.filter((m) => !characterWords.has(m));
+    const cle = own.length > 0 ? own : all;
+    if (cle.length === 0 || !mots.includes(cle[0]!)) continue;
+    const complete = cle.length === 1 || tousLesMots(mots, cle) >= 0;
     const types = e.nature === "vfx" ? ["vfx"] : ["prop", "oth"];
     const possibles = candidats.filter((c) => types.includes(c.type) && clesDe(c).some((k) => k.some((m) => cle.includes(m))));
     if (possibles.some((c) => retenus.has(c.code))) continue;
+    if (!complete) {
+      // Only its first word (« la lanterne » for « La lanterne de cuivre »): the skill decides.
+      if (possibles.length > 0) douter("element_sans_asset", `L'élément du brief « ${e.nom} » est peut-être évoqué : ${possibles.map((c) => c.code).join(" ou ")}.`);
+      continue;
+    }
     if (possibles.length === 1) retenir(possibles[0]!, groupeDe(possibles[0]!), tousLesMots(mots, cle), `élément du brief « ${e.nom} »`);
     else if (possibles.length === 0) douter("element_sans_asset", `L'élément du brief « ${e.nom} » (${e.nature}) est évoqué mais aucun asset ne le porte.`);
     else douter("element_sans_asset", `L'élément du brief « ${e.nom} » peut être ${possibles.map((c) => c.code).join(" ou ")}.`);
