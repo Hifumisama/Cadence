@@ -106,7 +106,7 @@ export async function reprendreCreation(projectId: number): Promise<Resultat> {
  * Refused while a creation runs: worker/images.ts then holds back the project's images, the sheets would wait. */
 export async function lancerFichesApresCreation(projectId: number, options: { tous?: boolean } = {}): Promise<Resultat<{ lancees: number; demandeIds: number[]; erreurs: string[] }>> {
   const c = await lireCreation(projectId);
-  if (c?.statut === "en_cours") return ERR("La préparation est encore en cours : les fiches s'écrivent une fois le scénario relu.");
+  if (c?.statut === "en_cours") return ERR("La préparation est encore en cours : les fiches s'écrivent une fois les références prêtes.");
   const lus = await db.select({ id: plans.id, uuid: plans.uuid, statut: plans.statut }).from(plans).where(eq(plans.projectId, projectId));
   const occupes = new Set(
     (await db.select({ cibleId: demandes.cibleId }).from(demandes).where(and(eq(demandes.projectId, projectId), eq(demandes.cibleType, "plan"), eq(demandes.statut, "en_cours")))).map((d) => d.cibleId),

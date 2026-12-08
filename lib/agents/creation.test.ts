@@ -12,6 +12,7 @@ import {
   plansAEcrire,
   progression,
   statutDepuisEtapes,
+  scenarioPret,
   statutEffectif,
   type EtapeCreation,
   type ObservationEtape,
@@ -21,7 +22,7 @@ const etape = (cle: EtapeCreation["cle"], statut: EtapeCreation["statut"], over:
 const obs = (over: Partial<ObservationEtape> = {}): ObservationEtape => ({ occupe: false, brief: "valide", proposition: null, ...over });
 const prop = (over: Partial<NonNullable<ObservationEtape["proposition"]>> = {}) => ({ statut: "prete", lot: false, echecs: 0, bloques: 0, nbChangements: 3, erreur: null, ...over });
 
-const ORDRE = ["brief", "squelette", "traitement", "scenarios", "registre", "inventaire", "prompts-inventaire", "relecture"];
+const ORDRE = ["brief", "squelette", "traitement", "scenarios", "relecture", "registre", "inventaire", "prompts-inventaire"];
 /** A step as an OLD record stores it (keys and statuses removed since). */
 const ancienne = (cle: string, statut: string) => ({ cle, statut, propositionUuid: null as string | null, essais: 0, detail: null, erreur: null as string | null });
 
@@ -31,14 +32,14 @@ test("étapes : une seule phase, de brief à la relecture ; plus d'étape de fic
   assert.deepEqual(etapesNeuves().map((x) => x.cle), ORDRE);
 });
 
-test("étape courante : la première qui n'est ni faite ni passée ; la relecture finie, la création est terminée", () => {
+test("étape courante : la première qui n'est ni faite ni passée ; tout fini, la création est terminée", () => {
   const e = etapesNeuves();
   assert.equal(etapeCourante(e)?.cle, "brief");
   e[0]!.statut = "fait";
   e[1]!.statut = "passe";
   assert.equal(etapeCourante(e)?.cle, "traitement");
   for (const x of e) x.statut = "fait";
-  assert.equal(etapeCourante(e), null, "relecture faite : plus rien à faire");
+  assert.equal(etapeCourante(e), null, "tout fait : plus rien à faire");
   assert.deepEqual(progression(e), { faites: 8, total: 8 });
   assert.equal(statutDepuisEtapes(e, "en_cours"), "termine", "fin de la création = « terminé » (les fiches se demandent ensuite, hors création)");
 });
@@ -82,7 +83,7 @@ test("anciens enregistrements : une création EN COURS sur une étape de fiches 
   assert.equal(statutEffectif(nd, "arretee"), "arretee");
 });
 
-test("garde-fou images (worker/images.ts retient les images d'un projet dont la création est « en_cours ») : jamais en cours une fois la relecture finie", () => {
+test("garde-fou images (worker/images.ts retient les images d'un projet dont la création est « en_cours ») : jamais en cours une fois la dernière étape finie", () => {
   // The sheets post their images AFTER the creation: so it must leave "en_cours" as soon as its last step is done, whatever its history.
   const neuve = etapesNeuves().map((x) => ({ ...x, statut: "fait" as const }));
   assert.equal(statutDepuisEtapes(neuve, "en_cours"), "termine");
@@ -171,4 +172,17 @@ test("durée d'une préparation : une fourchette (quartiles) et la médiane, rie
   assert.equal(fourchettePreparation([3, 5]), null);
   assert.deepEqual(fourchettePreparation([3, 3, 5, 6, 9, 11, 15, 16]), { nb: 8, bas: 3, median: 6, haut: 11 });
   assert.deepEqual(fourchettePreparation([0, -1, 4, 4, 4]), { nb: 3, bas: 4, median: 4, haut: 4 }, "les durées nulles sont écartées");
+});
+
+test("scénario prêt : tout jusqu'à la relecture est fini, les références peuvent encore tourner", () => {
+  const e = etapesNeuves();
+  const jusqua = (n: number) => e.map((x, i) => ({ ...x, statut: i < n ? ("fait" as const) : ("a_venir" as const) }));
+  assert.equal(scenarioPret(jusqua(4)), false, "scénarios écrits, pas encore relus");
+  assert.equal(scenarioPret(jusqua(5)), true);
+  assert.equal(scenarioPret(jusqua(5).map((x) => (x.cle === "registre" ? { ...x, statut: "echoue" as const } : x))), true);
+  assert.equal(scenarioPret(jusqua(5).map((x) => (x.cle === "traitement" ? { ...x, statut: "passe" as const } : x))), true);
+  // A creation launched before the new order keeps the review last: ready only at the end.
+  const ancien = ["brief", "scenarios", "registre", "relecture"].map((c) => ancienne(c, c === "relecture" ? "en_cours" : "fait"));
+  assert.equal(scenarioPret(normaliserEtapes(ancien)), false);
+  assert.equal(scenarioPret([]), false);
 });

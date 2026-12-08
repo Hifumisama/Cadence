@@ -3,7 +3,7 @@ import { db } from "../../db";
 import { agentConversations, creationsProjet, plans } from "../../db/schema";
 import { libelleEtatSousTache, libelleTache } from "./agents-display";
 import { lireConversation, lireProposition } from "./queries-agents";
-import { ETAPES_CREATION, fourchettePreparation, normaliserEtapes, progression, statutEffectif, type EtapeCreation, type StatutCreation } from "./creation";
+import { ETAPES_CREATION, fourchettePreparation, normaliserEtapes, progression, scenarioPret, statutEffectif, type EtapeCreation, type StatutCreation } from "./creation";
 import { lireCreation } from "./creation-db";
 import type { VueSousTache } from "./types";
 
@@ -16,6 +16,8 @@ export type VueCreation = {
   erreur: string | null;
   faites: number;
   total: number;
+  /** The screenplay can be read (written and reviewed), even if the references are still being made (`scenarioPret`). */
+  scenarioPret: boolean;
   /** The project's plans that do not have a sheet yet (draft status): what "Écrire les fiches" would write (requests per clip, outside the
    * creation). Decided by the clips themselves, not by the creation (an old creation may have written everything, or nothing). */
   plansSansFiche: number;
@@ -41,9 +43,9 @@ export async function lireVueCreation(projectId: number): Promise<VueCreation | 
   const [conv] = await db.select({ uuid: agentConversations.uuid }).from(agentConversations).where(eq(agentConversations.projectId, projectId));
 
   const detailees = await Promise.all(
-    // An old creation does not have the steps added since (e.g. "traitement"): they are not shown to it; those removed since (the sheets
-    // of the old phase 2) are ignored by `normaliserEtapes`.
-    ETAPES_CREATION.filter((def) => etapes.length === 0 || etapes.some((x) => x.cle === def.cle)).map(async (def) => {
+    // Shown in the creation's OWN order (an older one keeps the review last), and with its own steps only: those added since (e.g.
+    // "traitement") are not shown to it, those removed since (the sheets of the old phase 2) are ignored by `normaliserEtapes`.
+    (etapes.length === 0 ? ETAPES_CREATION : etapes.map((x) => ETAPES_CREATION.find((d) => d.cle === x.cle)!)).map(async (def) => {
       const e = etapes.find((x) => x.cle === def.cle);
       let activite: string | null = null;
       let sousTaches: SousTacheVue[] = [];
@@ -76,6 +78,7 @@ export async function lireVueCreation(projectId: number): Promise<VueCreation | 
     erreur: statutEffectif(etapes, c.statut as StatutCreation) === "termine" ? null : c.erreur,
     faites: p.faites,
     total: p.total,
+    scenarioPret: scenarioPret(etapes),
     plansSansFiche: Number(sansFiche?.n ?? 0),
     etapes: detailees,
     misAJour: c.updatedAt.toISOString(),

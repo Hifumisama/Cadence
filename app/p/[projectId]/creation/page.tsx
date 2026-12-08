@@ -15,8 +15,8 @@ import { lireEtatImages } from "@/lib/assets/queries-images";
 
 export const dynamic = "force-dynamic";
 
-/** The ninth step of the project design: the progress of the preparation (the installer: brief, structure, treatment, screenplays, registry,
- * inventory, review), without intermediate validation, then the « first draft complete » screen that leads to the screenplay (the sheets are
+/** The ninth step of the project design: the progress of the preparation (the installer: brief, structure, treatment, screenplays, review, registry,
+ * inventory), without intermediate validation, then the « first draft complete » screen that leads to the screenplay (the sheets are
  * written from the Tournage page). Here we follow the progress; the worker does the work. A project created before the design is shown without the ribbon or the poster. */
 export default async function CreationPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;

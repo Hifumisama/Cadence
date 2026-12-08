@@ -7,7 +7,11 @@
  * The only undo of a creation is deleting the project: so we only apply what is ticked
  * outright (creations; an overwrite is unticked by default and is never confirmed here).
  *
- * A SINGLE PHASE (2026-11-09, wave 4b): the creation goes from the brief to the screenplay review, then STOPS (status `termine`): we review
+ * SCREENPLAY FIRST (2026-12-08): the review runs right after the screenplays, so the Tournage can be read as soon as it is done
+ * (`scenarioPret`) while the references (registry, inventory, prompts) finish in the background. Creations already launched keep their
+ * stored order.
+ *
+ * A SINGLE PHASE (2026-11-09, wave 4b): the creation goes from the brief to the end of the references, then STOPS (status `termine`): we review
  * the clips' intents (a sheet written on a wrong intent costs a render and an iteration for nothing) while the reference images
  * are being made. Sheets are NO LONGER creation steps: "Écrire les fiches" posts one `fiche-plan` request per clip
  * (`lancerDemandesFiches`, lib/tasks/requests-*.ts), independent of the creation. Reason: while a creation is running, worker/images.ts
@@ -18,10 +22,10 @@ export const ETAPES_CREATION = [
   { cle: "squelette", libelle: "Structure du projet", detail: "L'épisode du film, depuis le brief." },
   { cle: "traitement", libelle: "Traitement du film", detail: "Le film découpé en scènes : ce que chacune raconte, d'où elle part, où elle arrive (dès 1 min 30 de film)." },
   { cle: "scenarios", libelle: "Scénarios des épisodes", detail: "Les plans et les répliques, scène par scène quand le film a un traitement, sinon un épisode d'un seul tenant." },
+  { cle: "relecture", libelle: "Relecture des scénarios", detail: "Cohérence, motifs, doublons, résolution : les plus petites corrections, avant d'écrire les fiches." },
   { cle: "registre", libelle: "Registre d'assets", detail: "Personnages et lieux du brief, avec leurs prompts d'image." },
   { cle: "inventaire", libelle: "Inventaire des assets", detail: "Accessoires, états de décor, effets que les plans réclament." },
   { cle: "prompts-inventaire", libelle: "Prompts des assets de l'inventaire", detail: "Un prompt d'image par asset ajouté." },
-  { cle: "relecture", libelle: "Relecture des scénarios", detail: "Cohérence, motifs, doublons, résolution : les plus petites corrections, avant d'écrire les fiches." },
 ] as const;
 
 export type CleEtapeCreation = (typeof ETAPES_CREATION)[number]["cle"];
@@ -63,6 +67,13 @@ export function normaliserEtapes(etapes: unknown): EtapeCreation[] {
 /** The next step to process: the first one that is neither done nor skipped; null when everything is finished. */
 export function etapeCourante(etapes: EtapeCreation[]): EtapeCreation | null {
   return etapes.find((x) => !estFinale(x)) ?? null;
+}
+
+/** The screenplay is written and reviewed: every step up to the review is finished (a creation without a review step: all of them). Pure. */
+export function scenarioPret(etapes: EtapeCreation[]): boolean {
+  const relecture = etapes.findIndex((e) => e.cle === "relecture");
+  const jusqueLa = relecture < 0 ? etapes : etapes.slice(0, relecture + 1);
+  return jusqueLa.length > 0 && jusqueLa.every(estFinale);
 }
 
 /** What the pilot observes for the current step. */
@@ -131,7 +142,7 @@ export function progression(etapes: EtapeCreation[]): { faites: number; total: n
   return { faites: etapes.filter(estFinale).length, total: etapes.length };
 }
 
-/** The creation's status from its steps. `termine`: all its steps are finished (the review is the last one; the sheets are requested
+/** The creation's status from its steps. `termine`: all its steps are finished (the sheets are requested
  * afterwards, outside the creation). */
 export function statutDepuisEtapes(etapes: EtapeCreation[], actuel: StatutCreation): StatutCreation {
   if (actuel === "arretee") return "arretee";
