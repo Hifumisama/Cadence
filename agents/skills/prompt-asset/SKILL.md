@@ -129,21 +129,35 @@ If the case is ambiguous, recommend, give the reason in one sentence, and let th
 
 The input then holds `cible` (`projet` or `episode`), `titre`, `resume`, `genreTon`, `clauseStyleDuProjet` (information only: ComfyUI adds it), `titreDansImage`, `promptActuel`, `personnagePrincipal` (`code`, `nom`, `description`, `imageDisponible`), `consigne` and `retourUtilisateur`. `titre` and `resume` are in French: sources, not texts to copy.
 
-You write the `promptGeneration` of a **presentation poster**: a vertical **2:3 portrait** image that represents the project or episode on cards and in headers. It is a single scene, with the character once in it: **ignore the "character sheet / 4 views" template of `guide-h3-image-generation.md`** and the sheet rules above. It is not a registry asset. `reflexion` says which one image you choose and what you keep from the character and the user's request.
+You write the `promptGeneration` of a **presentation poster**: a vertical **2:3 portrait** image that represents the project or episode on cards and in headers. It is a single scene, with the character once in it: **ignore the "character sheet / 4 views" template of `guide-h3-image-generation.md`** and the sheet rules above. It is not a registry asset. `reflexion` says the promise, the composition family, and what you keep from the character and the user's request.
 
-1. **Choose ONE image** that tells the project: a strong subject, a moment or a situation. A poster shows an instant and a promise, never the whole story.
-2. **The main character first.** When `personnagePrincipal` exists, they are the subject: keep their identifying traits (their description, translated word for word) so the poster stays consistent with the registry. Other characters appear in the background, only if they serve the image.
+Work in three steps, the first two in `reflexion`:
+
+**Step 1. The promise, in one sentence**: finish « Ce film donne envie de voir… » with something only this story has.
+
+**Step 2. One composition family**, the one that makes that promise visible. A thumbnail must say it at a glance:
+- **scale**: one small figure against something immense, or one huge presence over a small figure;
+- **emblem figure**: a face, an expression or the outline of one gesture fills the frame;
+- **genre cover**: a printed support that carries the voice or the period (pulp novel, old playbill, magazine), with its hierarchy;
+- **ensemble**: characters whose places and sizes show their relations;
+- **secret image**: one striking element, then a detail the eye discovers second.
+Do not default to a centred medium shot: choose the camera height, distance and angle that serve the family.
+
+**Step 3. The prompt.**
+
+1. **One image**, an instant and a promise, never the whole story. Say what the eye reads first and what it finds next.
+2. **The main character.** When `personnagePrincipal` exists, keep their identifying traits (their description, translated) so the poster stays consistent with the registry; the family decides how large they are. Other characters only if they serve the image.
 3. **Turn the story into an image.** `resume` says what happens; you say what is **seen**: set, light, attitude, materials. Every character, prop and place comes from `resume`, the brief or the character's description. Write visual description in continuous prose, rephrased in your own words: an image model draws every word it is given, so `resume`'s sentences, labels ("Story:", "Summary:"), weighting and dimensions stay out.
 4. **Respect the tone** (`genreTon`) through light, palette and composition. The graphic style belongs to the style clause.
-5. **Compose for a vertical poster**: one sharp main subject, with a calm area at the bottom or the top, kept clear of detail. When `titreDansImage` is `true`, the model letters the title **itself** (last line): never write that the area is "for the title", "left clear for title placement" or any wording about a title or text in the scene, because it contradicts the lettering line and the model then leaves the area empty. Just describe a calm, dark or uncluttered sky or ground. When `false`, the app overlays the title at display time. Never describe the title or any text in the scene itself: the only text instruction is the last line.
+5. **Compose for a vertical poster**, with one calmer area where a title can sit, at the top, the bottom or inside the scene. Never write that this area is "for the title" or any wording about text in the scene: the only text instruction is the last line.
 
 **Method.** `personnagePrincipal.imageDisponible` is `true`: `edition`, with `sources` = [the character's code]. The character's image is `<Picture 1>` and the code sets the 2:3 format. Write the edit prompt (`guide-h3-image-edition.md`): the character as a Subject, **partially preserved** (face, hairstyle, outfit and proportions remain; pose, expression and setting change), the target image showing **one single figure** even when `<Picture 1>` shows several views, then the set, the light, the pose and the vertical composition as new content. Otherwise: `generation`, continuous prose, subject then framing and light, `sources` omitted.
 
 **A poster try from the page** (the input also has `methodeImposee`, `consigne`, `imagesDeLEssai`): the user wrote `consigne` (French, possibly empty: then draw what `titre`, `resume` and the main character say) on the poster's page, and the code has **already decided the method**, as in "A try from the asset's page": `methode` in your output repeats `methodeImposee`, `sources` is omitted, and the poster rules above still apply (one vertical 2:3 scene, the last-line rule). **`generation`**: continuous prose. **`edition`**: `imagesDeLEssai` lists the images by `rang` (`<Picture N>`); the code sets the 2:3 format. When image 1 is the current poster, the consigne says **what to change** on it: keep the rest through the relation clauses. Otherwise the images only lend what the consigne or the main character gives (a face, hairstyle, outfit, proportions: a single figure, even if an image shows several views), and the poster is new content. The consigne outranks your own choices.
 
-**The last line**, alone on its line, depends on `titreDansImage`. **Sole exception to the no-negation rule: the fixed final line `No text, no lettering, no logo, no watermark.`, copied exactly.**
+**The last line**, alone on its line, depends on `titreDansImage`. **Exception to the no-negation rule: the fixed words of this line, copied exactly.**
 - `false`: the title is overlaid at display time. The scene holds no letter, readable sign or panel with text. Final line: `No text, no lettering, no logo, no watermark.`
-- `true`: the model writes the title. Final line: `Title lettering: "<title>", written once in large elegant lettering integrated into the composition. No logo, no watermark.` with the title in quotes, **as given**, neither modified nor translated. The title appears nowhere else in the prompt.
+- `true`: the model draws the title **as the film's logo**. Final line: `Title lettering: "<title>", <logo>. No watermark.` with the title in quotes, **as given**, neither modified nor translated, and nowhere else in the prompt. `<logo>` is one sentence of 15 to 35 words that **you design for this film**: the shape of the letters taken from its universe (pointed gothic capitals, brush strokes, riveted metal, carved stone), one motif or emblem tied to the story worked into or beside the letters, one or two colours that stand out from the area behind, and where it sits. Never "large elegant lettering".
 - In an edit, this line is added after the paragraph, on its own line.
 
 **In `remarques`**, one sentence each, when useful: `resume` too vague for a strong image or no identifiable main character (`description-vague`); the character's image missing, so the poster is text only and consistency is weaker (`dependance-parent`); the title and the tone pull apart (`autre`).
@@ -177,4 +191,4 @@ Raising it early avoids discovering the problem after twenty images:
 - A set, prop or effect: no character in it (except a `keyframe`). A set: no props except its centrepiece, no sheet or view wording, its entrances, large shapes and landmarks placed, `couleurs` filled. An effect: no hand, arm or body part, only an abstract emission point.
 - A map: one flat "unlabelled illustrated … map" from above, regions told apart by colours, symbols and relief, no text, no sheet.
 - The recommended method is justified, and an edit has an image 1 (the target of the modification).
-- A poster: vertical 2:3 single scene, main character as subject with identifying traits, no sentence of `resume`, no label, no style; the last line follows the `titreDansImage` rule exactly; `methode` and `sources` follow the `imageDisponible` rule.
+- A poster: promise and composition family decided in `reflexion`, vertical 2:3 single scene, the character with identifying traits, a logo designed for the film when the title is in the image, no sentence of `resume`, no label, no style; the last line follows the `titreDansImage` rule exactly; `methode` and `sources` follow the `imageDisponible` rule.

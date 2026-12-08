@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GABARIT_AFFICHE, afficheAttendLeHeros, entreeAfficheClap, signatureAffiche, type DonneesAffiche } from "./poster-clap";
+import { afficheAttendLeHeros, entreeAfficheClap, signatureAffiche, type DonneesAffiche } from "./poster-clap";
 
 const base: DonneesAffiche = {
   titre: "",
@@ -45,7 +45,7 @@ test("affiche : l'arrivée (ou le remplacement) de l'image du héros change l'em
   assert.notEqual(avec, signatureAffiche({ ...base, heros: { ...herosAvecImage, fichier: "7/CHAR_yasmine_v2.png" } }));
 });
 
-test("entrée du skill prompt-affiche : depuis l'image du héros, dans son apparence principale, avec le gabarit", () => {
+test("entrée du skill prompt-affiche : depuis l'image du héros, dans son apparence principale, sans cadrage imposé", () => {
   const e = entreeAfficheClap({ ...base, heros: herosAvecImage }) as Record<string, unknown> & { personnagePrincipal: { code: string; nom: string; description: string; imageDisponible: boolean } };
   assert.equal(e.cible, "projet");
   assert.equal(e.titreDansImage, false, "pas encore de titre : pas de lettrage");
@@ -53,9 +53,9 @@ test("entrée du skill prompt-affiche : depuis l'image du héros, dans son appar
   assert.equal(e.personnagePrincipal.code, "CHAR_yasmine");
   assert.equal(e.personnagePrincipal.nom, "Yasmine");
   assert.equal(e.personnagePrincipal.imageDisponible, true);
-  assert.match(String(e.consigne), /image 2/);
+  assert.match(String(e.consigne), /image 1 \(<Picture 1>\)/);
+  assert.doesNotMatch(String(e.consigne), /medium shot|bottom quarter/, "le cadrage appartient au skill");
   assert.match(String(e.consigne), /never a later state/);
-  assert.ok(String(e.consigne).includes(GABARIT_AFFICHE));
   assert.match(String(e.resume), /Idrissi/);
   assert.match(String(e.resume), /Lieux : la médina/);
   assert.match(String(e.genreTon), /^Aventure \+ Thriller$/);
@@ -65,7 +65,6 @@ test("entrée du skill prompt-affiche : sans personnage, une affiche abstraite",
   const e = entreeAfficheClap({ ...base, personnages: [] });
   assert.equal(e.personnagePrincipal, null);
   assert.match(String(e.consigne), /abstract poster, without any person/);
-  assert.ok(String(e.consigne).includes(GABARIT_AFFICHE));
 });
 
 import { titreDeLAffiche } from "./poster-clap";

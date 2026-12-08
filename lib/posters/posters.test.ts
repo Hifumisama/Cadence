@@ -89,7 +89,8 @@ test("la ligne du titre ne demande pas d'éviter le texte (AF-03 : elle contredi
   const ligne = avecTitreDansImage("A.", "Rubis", true).split("\n").pop() ?? "";
   assert.match(ligne, /^Title lettering: "Rubis"/);
   assert.doesNotMatch(ligne, /no other text/i);
-  assert.match(ligne, /No logo, no watermark\.$/);
+  assert.match(ligne, /No watermark\.$/);
+  assert.doesNotMatch(ligne, /no logo/i, "le titre est un logo");
 });
 
 test("la phrase du titre collée à la fin d'un paragraphe n'est pas demandée deux fois (AF-03, affiche du projet 237)", () => {
@@ -105,4 +106,16 @@ test("la phrase du titre collée à la fin d'un paragraphe n'est pas demandée d
   assert.doesNotMatch(sans, /Title lettering/);
   assert.match(sans, /No text, no lettering/);
   assert.equal(titreDansPrompt(colle), true);
+});
+
+test("titre en logo : la description du lettrage écrite par le modèle est gardée, le titre reste celui du code", () => {
+  const modele = 'A nave seen from above.\nTitle lettering: "Nave of Blood", once in tall ivory capitals with pointed serifs, a crimson drop in the B. No logo, no watermark.';
+  const sortie = avecTitreDansImage(modele, "Nef de Sang", true);
+  assert.equal(sortie, 'A nave seen from above.\nTitle lettering: "Nef de Sang", written once as the film\'s title logo, in tall ivory capitals with pointed serifs, a crimson drop in the B. No watermark.');
+  assert.equal(avecTitreDansImage(sortie, "Nef de Sang", true), sortie, "idempotent");
+});
+
+test("titre en logo : sans description (ancienne phrase générique), une formule de repli", () => {
+  const ancien = 'A.\nTitle lettering: "X", written once in large elegant lettering integrated into the composition. No logo, no watermark.';
+  assert.equal(avecTitreDansImage(ancien, "X", true), 'A.\nTitle lettering: "X", written once as the film\'s title logo, in large lettering integrated into the composition. No watermark.');
 });
