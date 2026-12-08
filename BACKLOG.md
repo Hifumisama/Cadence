@@ -26,6 +26,9 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 3. **Fiche du film** (faible) : proposer des maquettes, la présentation actuelle ne convainc pas.
 
 ## À valider par toi (codé, pas encore vu en vrai)
+- **Format scénario, 2026-12-08** (branche `scenario-filmable`) : `scenario-scene` (court) et `scenario-episode` écrivent actions et répliques dans l'ordre. Vu : duel rendu avec enchaînements, essai texte du port. À voir : un vrai projet de bout en bout, l'affichage des répliques dans le tiroir. Restes : ouvertures sans action, distances et contacts non tenus à l'image. Notes : `.scratch/skills/reprise.md`.
+  - Ensuite, un étage à la fois : comparer Open H3 IR, un prompt écrit directement et le guide officiel MiniMax ; puis, si le placement reste mauvais, une image-clé (`.scratch/skills/codex-spatial.md`).
+  - Démêler `scenario-episode` (moyen) : sortir insertion et correction dans un skill à part, avec sa propre sortie (le surplus est aujourd'hui jeté en silence).
 - **Entretien fiable, 2026-12-04** (branche `entretien-fiable`, pas sur `main`). Parti d'un entretien observé tour par tour (fixture `lib/agents/fixtures/entretien-lion.json`). À vérifier dans un vrai entretien :
   - valider le synopsis n'ouvre pas de carte « changement de direction » et la fin déjà dite reste ; cliquer sur une carte n'en rouvre pas ;
   - les moments ne sont validés que par le bouton, un « ça me va » juste sous la carte, ou des moments écrits par toi ; la séquence garde ta fin ;
