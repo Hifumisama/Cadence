@@ -7,9 +7,10 @@ import { DUREE_GENERATION_MAX, DUREE_GENERATION_MIN } from "../clips/clip-checks
 const DUREE_PLAN_MIN = DUREE_GENERATION_MIN;
 const DUREE_PLAN_MAX = DUREE_GENERATION_MAX;
 
-/** Below this target duration, the episode is written in one piece (skill `scenario-episode`): one or two scenes, a treatment adds nothing.
- * Above it, even a short film is split: its scenes (2 to 5 clips) are written in parallel. */
-export const SEUIL_TRAITEMENT_SECONDES = 90;
+/** Below this target duration, the episode is written in one piece (skill `scenario-episode`): one scene per place and time, a treatment adds nothing.
+ * Above it, the film is split into scenes (2 to 5 clips) written one call each. Raised from 90 s on 2026-12-08: the context and the output
+ * budget hold a whole short film, and the split forced three scenes on a single place. To be judged on a real 2-minute film. */
+export const SEUIL_TRAITEMENT_SECONDES = 300;
 
 /** Target duration of a scene, in seconds, to set the number of scenes (about one scene per minute and a half). */
 const DUREE_SCENE_MOYENNE = 90;

@@ -30,6 +30,9 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
    - À part, gratuit : `suite` seulement si le geste et la position continuent (14 sur 14 sur Nef de Sang).
 
 ## À valider par toi (codé, pas encore vu en vrai)
+- **Prompts d'image, 2026-12-08** (fusionné dans `scenario-filmable`) : planches assemblées par le code, créature à part, plan vu de dessus du décor, affiche « promesse » et titre en logo, nom et traits du style partout (vidéo comprise), `suite` seulement si le geste continue. À voir : un film neuf (le modèle local remplit-il les nouveaux champs ?), puis un plan vidéo (recopie des expressions, de la palette, du plan ?). Reste : essai du logo posé en seconde image.
+- **Traitement à partir de 5 min** (au lieu de 1 min 30) : juger un film de 2 minutes écrit d'un seul tenant ; si c'est bon, supprimer le code du traitement.
+  - Ensuite, à essayer avant de décider : se passer de l'inventaire (assets de l'entretien créés par le code, références choisies sans lui).
 - **Moins d'attente à la préparation, 2026-12-08** (fusionné dans `scenario-filmable`) : le scénario s'ouvre après la relecture, les références se terminent derrière ; le prompt d'un personnage ou d'un décor s'écrit à la validation de sa fiche. À voir sur un entretien jusqu'au clap : l'encart « Le scénario est prêt », l'étape registre sans appel, la qualité des prompts écrits tôt. Jamais lancé contre la base ni le modèle.
 - **Les moments de la séquence, 2026-12-08** (fusionné dans `scenario-filmable`, base à jour) : chaque plan garde le moment qu'il montre, chaque scène son lieu et son moment de la journée ; une scène par changement de lieu ou de moment. À voir sur un petit film neuf : les moments, la sobriété des actions, les en-têtes de scène.
   - Conséquence à juger : deux moments de la séquence ne partagent plus un plan.
