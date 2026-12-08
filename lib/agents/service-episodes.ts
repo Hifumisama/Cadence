@@ -2,7 +2,7 @@ import type { EpisodePourScenario, Resultat } from "./types";
 import { db } from "../../db";
 import { episodes, plans, scenes, propositions, assets } from "../../db/schema";
 import { eq, asc, count, inArray, and } from "drizzle-orm";
-import { lireBriefDuProjet, entreeScenarioScene, entreeScenarioEpisode, entreeTraitement, entreeRelecture, type EntreeSkill, entreePromptAssetCandidat, entreeInventaire } from "./context";
+import { lireBriefDuProjet, entreeScenarioScene, entreeScenarioEpisode, entreeTraitement, entreeRelecture, type EntreeSkill, entreePromptAssetCandidat } from "./context";
 import { cleSousTacheScene, cleSousTacheEpisode } from "./batches-pure";
 import { creerRun } from "./runs";
 import { SEUIL_TRAITEMENT_SECONDES } from "./treatment";
@@ -10,11 +10,8 @@ import { type CandidatRegistre, candidatsRegistre, cleSousTacheAsset } from "./r
 import { ATTENTE_PROMPTS_FICHE } from "./sheet-prompt";
 import { promptFicheEnCours, retirerAssetsDeFichePerimes } from "./sheet-prompt-db";
 import { horsAffiches } from "../assets/assets-visible";
-import { decouperInventaire, budgetInventaire, type OptionsRunInventaire, cleSousTacheInventaire } from "./inventory";
-import { contexteTotalDepuisEnv } from "../llm/budget-context";
-import { chargerSkill } from "../llm/skills";
 import { conversationParUuid } from "./service-conversation";
-import { CONSIGNE_INVENTAIRE, CONSIGNE_REGISTRE, CONSIGNE_RELECTURE, CONSIGNE_SCENARIO, CONSIGNE_TRAITEMENT, ERR, refusSiTacheActive } from "./service-shared";
+import { CONSIGNE_REGISTRE, CONSIGNE_RELECTURE, CONSIGNE_SCENARIO, CONSIGNE_TRAITEMENT, ERR, refusSiTacheActive } from "./service-shared";
 import { nouvelleProposition } from "./service-proposals";
 
 /** A project's episodes that can be offered for writing their screenplay, in order,
@@ -158,50 +155,6 @@ export async function genererTraitements(
   return { ok: true, propositionUuid: prop!.uuid, nbSousTaches: sousTaches.length };
 }
 
-/** Screenplay review (FRICTIONS 2026-10-19): a model pass that reflects on each WRITTEN episode, after the screenplays and the inventory, BEFORE the
- * clip sheets. A BATCH like the screenplays (one `relecture-scenario` task per episode that has clips): an isolated failure does not lose the rest. The corrections
- * are clip changes (description, link, duration, removal of a duplicate, resolution clip added) to review and apply like any proposal. */
-export async function genererRelectures(
-  conversationUuid: string,
-  options: { episodeIds?: number[]; consigne?: string } = {},
-): Promise<Resultat<{ propositionUuid: string; nbSousTaches: number }>> {
-  const conv = await conversationParUuid(conversationUuid);
-  if (!conv) return ERR("Conversation introuvable.");
-  if (conv.portee !== "projet") return ERR("La relecture se demande depuis le projet.");
-  { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur cette conversation."); if (refus) return refus; }
-  const dispo = (await episodesPourScenarios(conv.projectId)).filter((e) => e.nbPlans > 0);
-  if (dispo.length === 0) return ERR("Aucun épisode n'a de plan à relire : écris d'abord les scénarios.");
-  const choisis = options.episodeIds ? dispo.filter((e) => options.episodeIds!.includes(e.id)) : dispo;
-  if (choisis.length === 0) return ERR("Aucun des épisodes choisis n'a de plan à relire.");
-  const consigne = (options.consigne ?? "").trim() || CONSIGNE_RELECTURE;
-  const sousTaches: { e: EpisodePourScenario; entree: NonNullable<Awaited<ReturnType<typeof entreeRelecture>>> }[] = [];
-  for (const e of choisis) {
-    const entree = await entreeRelecture(db, conv.projectId, e.id, consigne);
-    if (entree) sousTaches.push({ e, entree });
-  }
-  if (sousTaches.length === 0) return ERR("Aucun épisode lisible.");
-  const contexte = [
-    { type: "episode" as const, libelle: `${sousTaches.length} épisode${sousTaches.length > 1 ? "s" : ""} à relire, un par un` },
-    ...sousTaches[0]!.entree.contexte.filter((c) => c.type === "brief" || c.type === "registre"),
-  ];
-  const propId = await nouvelleProposition(conv, { skill: "relectures", consigne, contexte, lot: true });
-  for (const { e, entree } of sousTaches) {
-    await creerRun(db, {
-      skill: "relecture-scenario",
-      entree: entree.entree,
-      options: { planUuids: entree.planUuids },
-      but: "proposition",
-      projectId: conv.projectId,
-      conversationId: conv.id,
-      propositionId: propId,
-      cleSousTache: cleSousTacheEpisode(e.id),
-      libelleSousTache: `Épisode ${e.numero} · ${e.titre}`,
-    });
-  }
-  const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
-  return { ok: true, propositionUuid: prop!.uuid, nbSousTaches: sousTaches.length };
-}
-
 /** The masters the brief describes (characters, places), with what already exists in the registry.
  * Empty as long as the project has no written brief. */
 export async function candidatsDuProjet(projectId: number): Promise<CandidatRegistre[]> {
@@ -215,10 +168,10 @@ export async function candidatsDuProjet(projectId: number): Promise<CandidatRegi
 }
 
 /** Step 2: "créer le registre d'assets" — ONE batch of `prompt-asset` subtasks, one per master of the
- * brief (character, place), one after the other. Each subtask creates the asset if it does not exist
+ * brief (character, place, object, effect), one after the other. Each subtask creates the asset if it does not exist
  * (brief description + prompt) or writes the prompt of an existing asset. From the project or a
  * season (changes to existing assets only go through the project scope: the lock
- * refuses the rest, with its reason). Voices, props, effects and sounds are NOT created here. */
+ * refuses the rest, with its reason). Voices and sounds are NOT created here. */
 export async function genererRegistre(
   conversationUuid: string,
   options: { codes?: string[]; consigne?: string } = {},
@@ -228,14 +181,14 @@ export async function genererRegistre(
   if (conv.portee !== "projet") return ERR("Le registre se crée depuis le projet : ouvre l'agent sur le projet.");
   { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur cette conversation."); if (refus) return refus; }
   const brief = await lireBriefDuProjet(db, conv.projectId);
-  if (!brief || brief.statut === "partiel") return ERR("Écris d'abord le brief du projet : le registre en descend (personnages, lieux).");
+  if (!brief || brief.statut === "partiel") return ERR("Écris d'abord le brief du projet : le registre en descend (personnages, lieux, objets, effets).");
 
   // Prompts started at the sheets' validation (sheet-prompt.ts): wait for them, then drop those the brief has moved away from.
   if (await promptFicheEnCours(db, conv.projectId)) return ERR(ATTENTE_PROMPTS_FICHE);
   if (!options.codes) await retirerAssetsDeFichePerimes(db, conv.projectId, candidatsRegistre(brief.contenu, []));
 
   const candidats = await candidatsDuProjet(conv.projectId);
-  if (candidats.length === 0) return ERR("Le brief ne décrit aucun personnage ni lieu : rien à créer.");
+  if (candidats.length === 0) return ERR("Le brief ne décrit aucun personnage, lieu, objet ni effet : rien à créer.");
   const voulus = options.codes ?? candidats.filter((c) => c.aTraiter).map((c) => c.code);
   if (voulus.length === 0) return ERR("Tous les assets du brief ont déjà un prompt : choisis ceux à réécrire.");
   const choisis = candidats.filter((c) => voulus.includes(c.code));
@@ -270,48 +223,4 @@ export async function genererRegistre(
   }
   const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
   return { ok: true, propositionUuid: prop!.uuid, nbSousTaches: sousTaches.length };
-}
-
-/** Asset inventory: AFTER the screenplays and the registry from the brief, BEFORE the clip sheets. A single call
- * (`inventaire-assets`) reads all the clips, the registry and the brief, and proposes the missing assets (props,
- * states of a set, effects) as one consolidated list: the sheets then rely on a registry that exists, instead of
- * each inventing its own assets (duplicates). From the PROJECT's conversation; without an image prompt (they are written
- * afterwards, as for the assets created by the sheets). */
-export async function genererInventaire(
-  conversationUuid: string,
-  options: { consigne?: string } = {},
-): Promise<Resultat<{ propositionUuid: string; runUuid: string }>> {
-  const conv = await conversationParUuid(conversationUuid);
-  if (!conv) return ERR("Conversation introuvable.");
-  if (conv.portee !== "projet") return ERR("L'inventaire se demande depuis le projet : ouvre l'agent sur le projet.");
-  { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur cette conversation."); if (refus) return refus; }
-  const consigne = (options.consigne ?? "").trim() || CONSIGNE_INVENTAIRE;
-  const e = await entreeInventaire(db, conv.projectId, consigne);
-  if (!e) return ERR("Aucun plan écrit pour l'instant : écris d'abord les scénarios des épisodes.");
-  // The inventory also returns each clip's references (2026-11-09). A single call when everything fits in the budget (common case); a long film
-  // is split into consecutive scene groups (lib/agents/inventory.ts, `decouperInventaire`), posted one after the other (each group sees
-  // the assets the previous ones propose: worker/agents/postProcessing.ts).
-  const groupes = decouperInventaire(e.entree, { budgetJetons: budgetInventaire(contexteTotalDepuisEnv()), jetonsSkill: chargerSkill("inventaire-assets").jetonsEstimes });
-  const plansDuGroupe = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, e.planUuids[id]!]));
-  const lot = groupes.length > 1;
-  const contexte = lot ? [...e.contexte, { type: "projet" as const, libelle: `Film découpé en ${groupes.length} groupes de scènes, lus l'un après l'autre` }] : e.contexte;
-  const propId = await nouvelleProposition(conv, { skill: "inventaire-assets", consigne, contexte, lot });
-  const [premier, ...suite] = groupes;
-  const optionsRun: OptionsRunInventaire = {
-    plans: plansDuGroupe(premier!.planIds),
-    ...(lot ? { suite: suite.map((g) => ({ cle: cleSousTacheInventaire(g.numero), libelle: g.libelle, entree: g.entree, plans: plansDuGroupe(g.planIds) })) } : {}),
-  };
-  const run = await creerRun(db, {
-    skill: "inventaire-assets",
-    entree: premier!.entree,
-    options: optionsRun,
-    but: "proposition",
-    projectId: conv.projectId,
-    conversationId: conv.id,
-    propositionId: propId,
-    ...(lot ? { cleSousTache: cleSousTacheInventaire(1), libelleSousTache: premier!.libelle } : {}),
-  });
-  if (!lot) await db.update(propositions).set({ runId: run.id }).where(eq(propositions.id, propId));
-  const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
-  return { ok: true, propositionUuid: prop!.uuid, runUuid: run.uuid };
 }

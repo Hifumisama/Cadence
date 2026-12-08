@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { assets, briefs, planRefs, plans, scenes } from "../../db/schema";
 import type { Db } from "../agents/appliers/common";
+import { isCarriedObject } from "../agents/registry";
+import type { BriefContenu } from "../agents/types";
 import { horsAffiches } from "../assets/assets-visible";
 import { liaisonOuDefaut } from "../clips/clip-link";
 import { choisirReferences, type CandidatReference, type EntreeReferencesPlan, type ResultatReferencesPlan } from "./references-clip";
@@ -83,9 +85,11 @@ async function chargerDonneesReferencesPlan(db: Db, planId: number): Promise<Don
     : [];
 
   const [b] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, p.projectId));
-  const elements = ((b?.contenu as { elements?: { nom?: string; nature?: string }[] } | undefined)?.elements ?? [])
-    .filter((e) => e.nom?.trim() && e.nature)
-    .map((e) => ({ nom: e.nom!, nature: e.nature! }));
+  const contenu = b?.contenu as BriefContenu | undefined;
+  const elements = (contenu?.elements ?? [])
+    // An object its owner never leaves has no asset of its own: evoking it raises no doubt.
+    .filter((e) => e.nom?.trim() && e.nature && !isCarriedObject(e, contenu?.personnages))
+    .map((e) => ({ nom: e.nom, nature: e.nature }));
 
   const actuelles = await db
     .select({ code: assets.code, typeRef: planRefs.type })

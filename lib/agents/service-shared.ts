@@ -26,8 +26,6 @@ export const CONSIGNE_RELECTURE = "Relis le scénario de cet épisode et rends l
 
 export const CONSIGNE_REGISTRE = "Écris le prompt de génération de ce master (image de référence) à partir de sa description canonique.";
 
-export const CONSIGNE_INVENTAIRE = "Dresse la liste des assets qui manquent au registre pour écrire les fiches de plan de ce projet.";
-
 // --- step 3: clip sheets ------------------------------------------
 
 export const CONSIGNE_FICHE = "Écris la fiche de plan complète.";

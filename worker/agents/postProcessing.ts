@@ -562,7 +562,7 @@ async function postSousTacheRegistre(
   const cle = run.cleSousTache;
   const code = codeDeCleAsset(cle);
   if (!cle || !code) throw new Error(`Sous-tâche de registre inconnue (« ${cle ?? "?"} »).`);
-  const entree = run.entree as { asset?: { code?: string; type?: string; descriptionCanonique?: string } };
+  const entree = run.entree as { asset?: { code?: string; type?: string; descriptionCanonique?: string; promptActuel?: string } };
   const type = entree.asset?.type;
   if (!type) throw new Error("Sous-tâche de registre sans type d'asset.");
   const [existant] = await tx.select().from(assets).where(and(eq(assets.projectId, prop.projectId), eq(assets.code, code)));
@@ -577,8 +577,11 @@ async function postSousTacheRegistre(
       ? { id: existant.id, code: existant.code, type: existant.type, methodeGeneration: existant.methodeGeneration, deriveDeId: existant.deriveDeId }
       : null,
   });
+  // What the user types between the launch and the application is never overwritten.
+  const siInchange = { description: entree.asset?.descriptionCanonique ?? "", promptGeneration: entree.asset?.promptActuel ?? "" };
+  const gardes = bruts.map((c) => (c.operation === "modifier" ? { ...c, apres: { ...(c.apres as Record<string, unknown>), siInchange } } : c));
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
-  await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
+  await enregistrerChangements(tx, prop.id, prop.projectId, scope, gardes, { sousTache: cle, baseOrdre: base });
   await finaliserLot(tx, prop.id, { runTermineId: run.id });
 }
 

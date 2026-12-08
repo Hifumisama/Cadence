@@ -6,10 +6,9 @@ import { readVisual } from "./sheet-values";
 import { characterText, placeText } from "./sheet-text";
 
 /** Step 2 of the pipeline: the asset REGISTRY from the brief. Pure (no reads): from the brief's
- * characters and places to the "candidates" to create or complete, one per asset. Voices
- * do not go through here (they are created in the voice casting), nor props/effects/sounds (they are
- * derived from the clips, step 3). "L'histoire d'abord": the screenplay declares no asset, the
- * brief alone provides the masters. */
+ * characters, places, objects and effects (`elements`, and the powers of the validated character sheets) to the "candidates"
+ * to create or complete, one per asset. Voices do not go through here (voice casting), nor sounds. "L'histoire d'abord": the
+ * screenplay declares no asset; what a clip needs beyond the brief is chosen when its sheet is generated. */
 
 const PREFIXE_CLE_ASSET = "asset:";
 export const cleSousTacheAsset = (code: string): string => `${PREFIXE_CLE_ASSET}${code}`;
@@ -17,7 +16,7 @@ export function codeDeCleAsset(cle: string | null | undefined): string | null {
   return cle && cle.startsWith(PREFIXE_CLE_ASSET) && cle.length > PREFIXE_CLE_ASSET.length ? cle.slice(PREFIXE_CLE_ASSET.length) : null;
 }
 
-type TypeMaster = "personnage" | "decor";
+type TypeMaster = "personnage" | "decor" | "prop" | "vfx";
 
 export type AssetExistant = {
   id: number;
@@ -49,7 +48,7 @@ export type CandidatRegistre = {
   aTraiter: boolean;
 };
 
-const LIBELLE_TYPE: Record<TypeMaster, string> = { personnage: "Personnage", decor: "Décor" };
+const LIBELLE_TYPE: Record<TypeMaster, string> = { personnage: "Personnage", decor: "Décor", prop: "Objet", vfx: "Effet" };
 
 /** A character's canonical description: what is SEEN (age, look, recognisable trait), never their role
  * nor their voice (an image asset described by a voice gives a random image). A brief written before these fields
@@ -156,9 +155,34 @@ export function libelleDetailsDuBrief(d: DetailsDuBrief): string {
   return `Brief · ${nom} : ${quoi}${douteux}`;
 }
 
-/** The registry candidates for a brief, in brief order (characters then places). A name
- * that would give a code already taken by a previous candidate is ignored (no duplicate). */
-export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lieux">, existants: AssetExistant[]): CandidatRegistre[] {
+/** Words of a name or of an accessory, without articles and linking words. */
+const significantWords = (s: string): string[] => slugifyCode(s).split("_").filter((m) => m && !["le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "son", "sa", "ses"].includes(m));
+
+/** An object that never leaves its owner is not an asset: it stays in the character's description. Said only on a CLEAR match (in doubt the
+ * asset is created): the object's name, its owner's name aside, is the beginning of one of a character's worn accessories
+ * (« Les lunettes de Maya » ↔ « lunettes rondes »; not « La lanterne de cuivre » ↔ « lanterne »). Pure. */
+export function isCarriedObject(element: { nom?: string; nature?: string }, personnages: BriefContenu["personnages"] | undefined): boolean {
+  if (element.nature !== "prop") return false;
+  return (personnages ?? []).some((p) => {
+    const owner = new Set(significantWords(p.nom ?? ""));
+    const name = significantWords(element.nom ?? "").filter((m) => !owner.has(m));
+    if (name.length === 0) return false;
+    const sheet = readVisual("personnage", p);
+    const worn = [...(p.tenue?.accessoires ?? "").split(/[,;.]| et /), ...(sheet && sheet.nature !== "lieu" ? sheet.accessoires : [])];
+    return worn.some((a) => {
+      const words = significantWords(a);
+      return name.every((m, i) => words[i] === m);
+    });
+  });
+}
+
+const elementDescription = (e: NonNullable<BriefContenu["elements"]>[number]): string =>
+  [e.description, e.couleur, e.ampleur, e.comportement].map(net).filter(Boolean).join(". ");
+
+/** The registry candidates for a brief, in brief order (characters, places, objects and effects, then powers). A name
+ * that would give a code already taken by a previous candidate is ignored (no duplicate). An object or an effect that the registry
+ * (or, for a power, an effect of the brief) already holds under a close name is not proposed again. */
+export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements">, existants: AssetExistant[]): CandidatRegistre[] {
   const parCode = new Map(existants.map((a) => [a.code, a]));
   const vus = new Set<string>();
   const sortie: CandidatRegistre[] = [];
@@ -186,5 +210,27 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
   };
   for (const p of brief.personnages ?? []) ajouter("personnage", p.nom ?? "", descriptionPersonnage(p));
   for (const l of brief.lieux ?? []) ajouter("decor", l.nom ?? "", descriptionLieu(l));
+  /** A name without its leading article (« La lanterne » → `PROP_lanterne`). */
+  const addElement = (type: "prop" | "vfx", nom: string, description: string) => {
+    const short = nom.trim().replace(/^(?:(?:le|la|les|un|une|des)\s+|l['’])/i, "");
+    const suffixe = slugifyCode(short);
+    if (!suffixe) return;
+    if (!parCode.has(construireCode(type, suffixe))) {
+      const proposed = sortie.map((c) => ({ code: c.code, type: c.type }));
+      if (ressemblant(type, suffixe, existants.filter((a) => !proposed.some((c) => c.code === a.code)).map((a) => ({ code: a.code, type: a.type })))) return;
+    }
+    ajouter(type, short, description);
+  };
+  for (const e of brief.elements ?? []) {
+    if ((e.nature === "prop" || e.nature === "vfx") && !isCarriedObject(e, brief.personnages)) addElement(e.nature, e.nom ?? "", elementDescription(e));
+  }
+  for (const p of brief.personnages ?? []) {
+    const sheet = readVisual("personnage", p);
+    for (const power of sheet && sheet.nature !== "lieu" ? sheet.pouvoirs : []) {
+      const effects = sortie.filter((c) => c.type === "vfx");
+      if (ressemblant("vfx", slugifyCode(power), effects)) continue; // the same effect as an element or another power
+      addElement("vfx", power, `Pouvoir « ${net(power)} » de ${(p.nom ?? "").trim()} : le phénomène seul`);
+    }
+  }
   return sortie;
 }

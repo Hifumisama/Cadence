@@ -6,14 +6,10 @@ import {
   controlerDescriptionsImmobiles,
   controlerPersonnagesNommes,
   controlerReferences,
-  decouperInventaire,
   nomsPersonnagesDuBrief,
   depuisInventaire,
-  estimerInventaire,
   groupeInventaireDeCle,
-  cleSousTacheInventaire,
   plansDeLEntree,
-  poigneePlan,
   ressemblant,
   type AssetConnu,
   type EntreeInventaire,
@@ -228,7 +224,7 @@ test("controlerReferences : poignée inconnue et plan oublié = erreurs ; une se
 
 // --- input, re-prompt checker, split ---
 
-const planE = (n: number, intention = "Une action sur le quai.") => ({ id: poigneePlan(n), titre: `Plan ${n}`, intention });
+const planE = (n: number, intention = "Une action sur le quai.") => ({ id: `P${String(n).padStart(2, "0")}`, titre: `Plan ${n}`, intention });
 const entreeDe = (episodes: EntreeInventaire["episodes"]): EntreeInventaire => ({
   registre: [{ code: "CHAR_heroine", type: "personnage", description: "Une femme" }, { code: "DEC_port", type: "decor", description: "Un port" }],
   brief: null,
@@ -252,49 +248,6 @@ test("contrôleur du skill : une référence à un asset de la réponse passe (c
   // Assets already proposed by a previous group can be cited.
   const ctx = contexteReferencesDepuisEntree({ ...entree, assetsDejaProposes: [{ code: "PROP_boussole", type: "prop", description: "x" }] }, { assets: [] });
   assert.ok(ctx.connus.some((c) => c.code === "PROP_boussole"));
-});
-
-test("decouperInventaire : un film qui tient dans le budget = un seul appel, l'entrée telle quelle", () => {
-  const entree = entreeDe([{ episode: "Épisode 1", resume: "r", scenes: [{ titre: "S1", fonction: "", plans: [planE(1), planE(2), planE(3)] }] }]);
-  const g = decouperInventaire(entree, { budgetJetons: 32_000, jetonsSkill: 5000 });
-  assert.equal(g.length, 1);
-  assert.equal(g[0]!.entree, entree);
-  assert.deepEqual(g[0]!.planIds, ["P01", "P02", "P03"]);
-  assert.equal(g[0]!.entree.partie, undefined);
-});
-
-test("decouperInventaire : un long film (40 scènes, 400 plans) est découpé en groupes de scènes consécutives sous le budget, chaque plan une fois", () => {
-  const longue = "Elle traverse la place, s'arrête devant l'étal, regarde le ciel qui se couvre et reprend sa marche vers le port. ".repeat(3);
-  let n = 0;
-  const scenes = Array.from({ length: 40 }, (_, s) => ({ titre: `Scène ${s + 1}`, fonction: "f", plans: Array.from({ length: 10 }, () => planE(++n, longue)) }));
-  const entree = entreeDe([{ episode: "Épisode 1", resume: "Un long film.", scenes }]);
-  const jetonsSkill = chargerSkill("inventaire-assets").jetonsEstimes;
-  const budget = 32_000;
-  assert.ok(estimerInventaire(entree, jetonsSkill) > budget, "l'entrée artificielle dépasse bien le budget");
-  const g = decouperInventaire(entree, { budgetJetons: budget, jetonsSkill });
-  assert.ok(g.length > 1);
-  assert.deepEqual(g.flatMap((x) => x.planIds), plansDeLEntree(entree).map((p) => p.id), "tous les plans, dans l'ordre, une seule fois");
-  for (const x of g) {
-    assert.ok(estimerInventaire(x.entree, jetonsSkill) + 3000 <= budget, `groupe ${x.numero} sous le budget (place gardée pour les assets proposés)`);
-    assert.equal(x.entree.partie, `${x.numero}/${g.length}`);
-    assert.equal(x.entree.registre, entree.registre, "chaque groupe garde le registre");
-    assert.ok(x.entree.episodes[0]!.scenes.every((s) => s.plans.length === 10), "des scènes entières");
-  }
-});
-
-test("decouperInventaire : une scène trop longue à elle seule est coupée entre ses plans", () => {
-  const longue = "x".repeat(400);
-  const entree = entreeDe([{ episode: "Épisode 1", resume: null, scenes: [{ titre: "(hors scène)", fonction: "", plans: Array.from({ length: 300 }, (_, i) => planE(i + 1, longue)) }] }]);
-  const g = decouperInventaire(entree, { budgetJetons: 20_000, jetonsSkill: 4000 });
-  assert.ok(g.length > 1);
-  assert.equal(g.flatMap((x) => x.planIds).length, 300);
-  assert.match(g[1]!.entree.episodes[0]!.scenes[0]!.titre, /\(suite\)/);
-});
-
-test("clés de sous-tâche d'un inventaire découpé", () => {
-  assert.equal(cleSousTacheInventaire(2), "inv:2");
-  assert.equal(groupeInventaireDeCle("inv:2"), 2);
-  assert.equal(groupeInventaireDeCle("ep:2"), null);
 });
 
 test("controlerDescriptionsImmobiles : statique, immobile, figée, static, pose… font renvoyer (A5)", () => {

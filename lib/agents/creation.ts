@@ -7,9 +7,9 @@
  * The only undo of a creation is deleting the project: so we only apply what is ticked
  * outright (creations; an overwrite is unticked by default and is never confirmed here).
  *
- * SCREENPLAY FIRST (2026-12-08): the review runs right after the screenplays, so the Tournage can be read as soon as it is done
- * (`scenarioPret`) while the references (registry, inventory, prompts) finish in the background. Creations already launched keep their
- * stored order.
+ * SCREENPLAY FIRST: the Tournage can be read as soon as the screenplays are written (`scenarioPret`) while the registry finishes in the
+ * background. SHORT PREPARATION (2026-12-09): the screenplay review and the asset inventory are no longer steps ("Générer la fiche" chooses a
+ * clip's references when it is needed).
  *
  * A SINGLE PHASE (2026-11-09, wave 4b): the creation goes from the brief to the end of the references, then STOPS (status `termine`): we review
  * the clips' intents (a sheet written on a wrong intent costs a render and an iteration for nothing) while the reference images
@@ -22,10 +22,7 @@ export const ETAPES_CREATION = [
   { cle: "squelette", libelle: "Structure du projet", detail: "L'épisode du film, depuis le brief." },
   { cle: "traitement", libelle: "Traitement du film", detail: "Le film découpé en scènes : ce que chacune raconte, d'où elle part, où elle arrive (dès 5 min de film)." },
   { cle: "scenarios", libelle: "Scénarios des épisodes", detail: "Les plans et les répliques, scène par scène quand le film a un traitement, sinon un épisode d'un seul tenant." },
-  { cle: "relecture", libelle: "Relecture des scénarios", detail: "Cohérence, motifs, doublons, résolution : les plus petites corrections, avant d'écrire les fiches." },
-  { cle: "registre", libelle: "Registre d'assets", detail: "Personnages et lieux du brief, avec leurs prompts d'image." },
-  { cle: "inventaire", libelle: "Inventaire des assets", detail: "Accessoires, états de décor, effets que les plans réclament." },
-  { cle: "prompts-inventaire", libelle: "Prompts des assets de l'inventaire", detail: "Un prompt d'image par asset ajouté." },
+  { cle: "registre", libelle: "Registre d'assets", detail: "Personnages, lieux, objets et effets du brief, avec leurs prompts d'image." },
 ] as const;
 
 export type CleEtapeCreation = (typeof ETAPES_CREATION)[number]["cle"];
@@ -52,7 +49,7 @@ export const estFinale = (e: Pick<EtapeCreation, "statut">) => FINALES.includes(
 
 const CLES_CONNUES = new Set<string>(ETAPES_CREATION.map((e) => e.cle));
 
-/** The steps as the pilot and the screens read them. Old records keep steps that no longer exist (`voix`, then the
+/** The steps as the pilot and the screens read them. Old records keep steps that no longer exist (`voix`, the review and the inventory, then the
  * sheets of the two-phase creation: `fiches`, `prompts-fiches`, `compilation`, at status `a_demander` or other): they are IGNORED. A
  * finished creation stays so (its stored status does not move); an ongoing creation whose current step was one of those has nothing
  * left to do and ends on the pilot's next turn (the sheets proposal that was running stays in the history, unapplied). Order kept;
@@ -69,10 +66,10 @@ export function etapeCourante(etapes: EtapeCreation[]): EtapeCreation | null {
   return etapes.find((x) => !estFinale(x)) ?? null;
 }
 
-/** The screenplay is written and reviewed: every step up to the review is finished (a creation without a review step: all of them). Pure. */
+/** The screenplay is written: every step up to the screenplays is finished (a creation without that step: all of them). Pure. */
 export function scenarioPret(etapes: EtapeCreation[]): boolean {
-  const relecture = etapes.findIndex((e) => e.cle === "relecture");
-  const jusqueLa = relecture < 0 ? etapes : etapes.slice(0, relecture + 1);
+  const scenarios = etapes.findIndex((e) => e.cle === "scenarios");
+  const jusqueLa = scenarios < 0 ? etapes : etapes.slice(0, scenarios + 1);
   return jusqueLa.length > 0 && jusqueLa.every(estFinale);
 }
 
@@ -165,6 +162,9 @@ export function statutEffectif(etapes: EtapeCreation[], stocke: StatutCreation):
 export function plansAEcrire(plans: { uuid: string; aUneFiche: boolean; demandeEnCours: boolean }[], tous = false): string[] {
   return plans.filter((p) => !p.demandeEnCours && (tous || !p.aUneFiche)).map((p) => p.uuid);
 }
+
+/** Whether a stored creation had the steps of today: an older, longer one does not tell how long a preparation lasts. Pure. */
+export const memesEtapes = (etapes: unknown): boolean => Array.isArray(etapes) && etapes.every((e) => CLES_CONNUES.has((e as { cle?: string } | null)?.cle ?? ""));
 
 /** The usual duration of a preparation, from the last finished ones (minutes). The film's length does not explain it (measured 2026-11-13: 3 to 16 min
  * for a one-minute film, as much for two minutes), so no formula: a range (quartiles, nearest rank) and the median. Null under 3 samples. Pure. */
