@@ -66,10 +66,6 @@ export function signatureAffiche(d: Omit<DonneesAffiche, "clauseStyle">): string
 
 const decrire = (p: DonneesAffiche["personnages"][number]): string => [net(p.age), net(p.apparence), net(p.gestuelle) || net(p.reconnaissable)].filter(Boolean).join(", ");
 
-/** The poster template, the same for every project (cartography of project 259: no fixed composition, the title missing). */
-export const GABARIT_AFFICHE =
-  "Composition: one single main subject in a medium shot, filling the middle of the vertical frame; the story's main place behind; a calm, dark, uncluttered band across the bottom quarter.";
-
 /** The `prompt-asset` skill input (`affiche` variant) for the project's poster. Two cases only: the hero's image exists (an edit from it, the
  * hero in their main look), or the story has no character (an abstract poster from text). With characters but no hero image yet, the poster
  * waits (`afficheAttendLeHeros`): it is not launched. */
@@ -78,8 +74,8 @@ export function entreeAfficheClap(d: DonneesAffiche): Record<string, unknown> {
   const [premier] = d.personnages;
   const heros = d.heros?.aImage ? d.heros : null;
   const consigne = heros
-    ? `The main character's image is image 2: paint the poster from it, with the character in exactly this look (this face, this outfit, these colours), never a later state of the story. Choose the moment of the story where they look like this. ${GABARIT_AFFICHE}`
-    : `This story has no character: make an abstract poster, without any person or silhouette: the main place, an element or a material of the story, in the tone. ${GABARIT_AFFICHE}`;
+    ? `The main character's image is image 1 (<Picture 1>): paint the poster from it, with the character in exactly this look (this face, this outfit, these colours), never a later state of the story. Choose the moment of the story where they look like this.`
+    : `This story has no character: make an abstract poster, without any person or silhouette: the main place, an element or a material of the story, in the tone.`;
   return {
     cible: "projet",
     titre: d.titre,

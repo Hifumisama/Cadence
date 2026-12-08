@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { construireCode, slugifyCode } from "../assets/assetCode";
-import { avecGabarit } from "../assets/sheet-templates";
-import { candidatsRegistre, detailsDuBrief, type CandidatRegistre } from "./registry";
+import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
+import { candidatsRegistre, couleursValidees, detailsDuBrief, type CandidatRegistre } from "./registry";
 import type { BriefContenu } from "./types";
 import type { SheetTarget } from "./visual-sheet";
 
@@ -43,7 +43,8 @@ const stable = (v: unknown): string => {
 
 /** Fingerprint of what feeds the prompt: the asset, its brief entry and the project's style. */
 export function signaturePromptFiche(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements">, cand: Pick<CandidatRegistre, "code" | "type" | "description">, clauseStyle: string): string {
-  const canon = stable({ code: cand.code, description: cand.description, details: detailsDuBrief(brief, cand), style: clauseStyle });
+  const couleurs = couleursValidees(brief, cand);
+  const canon = stable({ code: cand.code, description: cand.description, details: detailsDuBrief(brief, cand), style: clauseStyle, ...(couleurs ? { couleurs } : {}) });
   return createHash("sha1").update(canon).digest("hex").slice(0, 16);
 }
 
@@ -61,8 +62,8 @@ export function ecritParLaFiche(asset: AssetDeFiche, runs: RunPromptFiche[]): bo
   if (asset.valide || asset.fichier) return false;
   return runs.some((r) => {
     const o = options(r);
-    const prompt = (r.resultat as { promptGeneration?: unknown } | null)?.promptGeneration;
-    return o.code === asset.code && typeof prompt === "string" && asset.description === o.description && asset.promptGeneration === avecGabarit(prompt, asset.type, "generation");
+    const sortie = r.resultat as SujetImage | null;
+    return o.code === asset.code && typeof sortie?.promptGeneration === "string" && asset.description === o.description && asset.promptGeneration === avecGabarit(sortie, asset.type, "generation");
   });
 }
 

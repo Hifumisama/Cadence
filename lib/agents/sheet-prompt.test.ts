@@ -54,7 +54,7 @@ test("registre : un asset de l'entretien dont la description ou le personnage a 
     code: maya.code,
     type: "personnage",
     description: maya.description,
-    promptGeneration: avecGabarit("A dancer.", "personnage", "generation"),
+    promptGeneration: avecGabarit({ promptGeneration: "A dancer." }, "personnage", "generation"),
     valide: false,
     fichier: null,
   };

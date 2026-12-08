@@ -56,12 +56,30 @@ export function titreDansPrompt(prompt: string): boolean {
   return prompt.includes(DEBUT_LIGNE_TITRE);
 }
 
+/** What the title line says besides the title: the description of the logo (letter shapes, motif, colours) written by the model or by
+ * hand. The fixed words of the line (ours, and the old generic sentence) are not a description. */
+function descriptionDuLettrage(ligne: string): string {
+  const apres = /^Title lettering:\s*["“].*["”](.*)$/.exec(ligne)?.[1] ?? "";
+  return apres
+    .replace(/\bNo (?:logo, no )?watermark\.?/gi, "")
+    .replace(/^[\s,;:.—-]+/, "")
+    .replace(/^(?:written )?once\b/i, "")
+    .replace(/^\s*as the film['’]s title logo\b/i, "")
+    .replace(/^\s*in large elegant lettering integrated into the composition\b/i, "")
+    .replace(/^[\s,;:.—-]+|[\s,;:.]+$/g, "");
+}
+
 /** Adds or removes the title line of a prompt (edited by hand or written by the agent, included): active → the « sans
- * texte » (no text) line is replaced by the title line; inactive → the reverse. The rest of the prompt is not touched. */
+ * texte » (no text) line is replaced by the title line, which keeps the logo description it already had; inactive → the reverse.
+ * The title itself is always the code's, word for word. The rest of the prompt is not touched. */
 export function avecTitreDansImage(prompt: string, titre: string, actif: boolean): string {
   const nom = titre.trim() || "Untitled";
   // The title sentence is removed wherever it is: alone on its line, or attached to the end of a paragraph (the model sometimes writes it without a line break; the old
   // version then left it in place before adding its own, and the title was requested twice: AF-03).
+  const lettrage = prompt
+    .split("\n")
+    .map((l) => (l.includes(DEBUT_LIGNE_TITRE) ? descriptionDuLettrage(l.slice(l.indexOf(DEBUT_LIGNE_TITRE))) : ""))
+    .find((d) => d !== "");
   const lignes = prompt
     .split("\n")
     .map((l) => {
@@ -73,7 +91,7 @@ export function avecTitreDansImage(prompt: string, titre: string, actif: boolean
   while (lignes.length > 0 && lignes[lignes.length - 1] === "") lignes.pop();
   lignes.push(
     actif
-      ? `${DEBUT_LIGNE_TITRE} "${nom.replace(/"/g, "'")}", written once in large elegant lettering integrated into the composition. No logo, no watermark.`
+      ? `${DEBUT_LIGNE_TITRE} "${nom.replace(/"/g, "'")}", written once as the film's title logo, ${lettrage ?? "in large lettering integrated into the composition"}. No watermark.`
       : LIGNE_SANS_TEXTE,
   );
   return lignes.join("\n");
