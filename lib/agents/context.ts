@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { cheminAssetMedia, MEDIA_ROOT } from "../media";
 import { AIDE_TEMPS_FORT, CREATIVITE_PAR_DEFAUT, CREATIVITE_TEMPS_FORT, LIBELLE_TEMPS_FORT, creativiteDuPlan } from "../h3ir/settings";
 import { SKILL_H3IR } from "../h3ir/result";
-import { detailsDuBrief, libelleDetailsDuBrief, withoutScreenData } from "./registry";
+import { couleursValidees, detailsDuBrief, libelleDetailsDuBrief, withoutScreenData } from "./registry";
 import { editionImposee } from "../assets/asset-state";
 import { poigneePlan, type EntreeInventaire } from "./inventory";
 import { liaisonOuDefaut, type Liaison } from "../clips/clip-link";
@@ -105,6 +105,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
     .limit(8);
   // The brief entry the asset is derived from (costume, look, element, with their status: "incertain" and "déduit" are not certainties).
   const details = detailsDuBrief(brief?.contenu ?? null, asset);
+  const couleurs = couleursValidees(brief?.contenu ?? null, asset);
 
   const ctx: ContexteUtilise[] = [
     { type: "asset", libelle: `${asset.code} · description canonique`, ref: asset.code },
@@ -128,6 +129,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
       clauseStyleDuProjet: projet?.clauseStyle ?? "",
       memeFamille: famille.map((f) => ({ code: f.code, description: f.description ?? "" })),
       ...(details ? { detailsDuBrief: details } : {}),
+      ...(couleurs ? { couleursValidees: couleurs } : {}),
       briefExtrait: withoutScreenData(extrait),
       consigne,
       ...(retour ? { retourUtilisateur: retour } : {}),
@@ -159,6 +161,7 @@ export async function entreePromptAssetCandidat(
   const contenu = briefDonne ?? (await lireBriefDuProjet(db, projectId))?.contenu ?? null;
   const { extrait, contexte } = extraitsBrief(contenu);
   const details = detailsDuBrief(contenu, cand);
+  const couleurs = couleursValidees(contenu, cand);
   return {
     skill: "prompt-asset",
     variante: "generation",
@@ -175,6 +178,7 @@ export async function entreePromptAssetCandidat(
       clauseStyleDuProjet: projet?.clauseStyle ?? "",
       memeFamille: [],
       ...(details ? { detailsDuBrief: details } : {}),
+      ...(couleurs ? { couleursValidees: couleurs } : {}),
       briefExtrait: withoutScreenData(extrait),
       consigne,
       ...(retour ? { retourUtilisateur: retour } : {}),

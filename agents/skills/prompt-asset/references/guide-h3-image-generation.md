@@ -27,37 +27,25 @@
 
 ## Project templates
 
-- **Character sheet** (a single description block, then the layout instruction; **the layout sentence is appended by the code**, `lib/assets/sheet-templates.ts`: the skill writes only the description) `[project]`:
+- **Reference sheets (character, creature, set): the code assembles them** (`lib/assets/sheet-templates.ts`), in the official order: deliverable, layout, subject, colours, "no text". You write **the subject only**, plus `gabarit`, `couleurs` and `objets`. `[project]`
+
+  - **Human**: front, side and back views at full height; on the right a portrait, four measured expressions, the permanent objects drawn alone, a column of colour swatches.
+  - **Creature**: front and back views, in the posture of its species, and the colour swatches.
+  - **Set**: a wide view across the top half, a reverse view bottom left, a floor plan seen from above bottom right.
+
+  A character is described **alone**, **empty hands**, with no effect, set or action pose: the sheet is an identity reference, not a scene illustration. A place, a pose, an action or a line of dialogue found in the canonical description is **left out**. `[project]`
+
+  The character block is **one paragraph of 60 to 120 words**: identity (age, build, face), hair, outfit (each garment with cut, material, colour), footwear and worn accessories, one silhouette signature. `[project]`
 
   ```text
-  [character description], neutral standing pose, plain light background, character has 4 views : front full-body view, body side view, body back view, detailed single headshot portrait on the right side of the image, in the foreground.
+  Thirty-five-year-old woman, tall, powerfully muscular build with broad shoulders. Coppery tan skin, strong jaw, thin pale scar crossing her left cheekbone, narrowed eyes. Very short cropped ashen-white hair. Tight steel-grey ribbed tank top, sleeveless charcoal-black leather vest, grey tactical trousers split at both knees, heeled military boots, crossed chest straps, a heavy silver chain coiled around her left bicep.
   ```
 
-  The sheet shows the character **alone**, **empty hands**, with no effect, set or action pose: it serves as an identity reference, not as a scene illustration. A place, a pose, an action or a line of dialogue found in the canonical description is **left out** (the turnaround on a plain background wins over the description). `[project]`
+  A creature block describes **one single whole body**: torso, limbs and their ends, head, eyes, coat or scales, with their colours. `[project]`
 
-  The description block is **one paragraph of 150 to 220 words**, in this order: identity (age, build, face), hair, the outfit in three layers (under layer, main garment, outer layer: cut, material, dominant and secondary colour, patterns, ornaments, wear), footwear and worn accessories, one silhouette signature. A short character prompt gives a plain, interchangeable costume that the video model then simplifies further. `[project]`
+  A set block describes **the place alone** (no character, no action), with **no props or loose objects** even when the description lists them: an object in the set image is copied into every shot. Say where the entrances, the large shapes (columns, walls, water, trees) and the landmarks stand, since the floor plan draws them, and give the set's fixed light sentence, the same in every prompt of the set and its states. `[project]`
 
-  The outfit part follows this pattern, every bracket filled with a precise choice taken from the brief's `tenue` and the description (what they leave out, you decide):
-
-  ```text
-  ... [under layer: cut, material, colour], [main garment: cut, material, dominant colour and secondary colour, closed by an ornament, a pattern on an edge], [outer layer: cut, material, lining or trim, one sign of wear]. [footwear], [belt and worn accessories]. [Her / His] silhouette: [one trait seen from far away]. ...
-  ```
-
-  Three short examples from three unrelated worlds, only to show the density expected. **Never reuse their garments, materials or colours**: they belong to no project.
-
-  ```text
-  City courier: a ribbed charcoal knit undershirt, a hip-length mustard canvas work jacket with brass snaps and reflective grey piping, a cropped oxblood rain cape whose seams are peeling; scuffed high-top boots, a cross-body webbing strap with a flat pouch. His silhouette: the cape's stiff pointed hood.
-  Court elder: a high-necked under-robe of pale raw silk, an ankle-length ochre brocade robe with cinnabar cloud borders fastened by green stone toggles, a heavy black felt mantle with a frayed hem; soft felt slippers, a string of amber beads at the wrist. Her silhouette: the mantle's wide square shoulders.
-  Station mechanic: a fitted slate-blue thermal bodysuit, olive quilted coveralls with orange hazard stitching and a dented steel chest plate, a sleeveless padded vest with one mismatched patch; magnetic-soled boots, a worn leather tool belt, fingerless gloves. Her silhouette: the oversized ribbed collar ring.
-  ```
-
-- **Set sheet** (one image, three views of the SAME deserted place; **the views sentence is appended by the code with a fixed layout** (wide view across the top half, reverse view bottom left, detail bottom right), `lib/assets/sheet-templates.ts`: the skill writes the description and ends with `Close-up detail of <landmark>.`) `[project]`:
-
-  ```text
-  [set description], deserted and still, even daylight [the set's fixed light sentence], the place has 3 views : wide establishing view at eye level, reverse view from the opposite side, close-up detail of [one landmark of the place].
-  ```
-
-  Why: a reference-to-video model can only reproduce a place's layout if it has seen it; one view says nothing about what is behind the camera. The sheet shows **the place alone** (no character, no action, no top-down map or floor plan: the video model would copy the bird's-eye view). **No props or loose objects** either, even when the description lists them: only the architecture or terrain and what is the place's centrepiece (a flying whale above a village: yes; an ice board on a wave: no); an object in the set image is copied into every shot. The **landmark of the close-up view** is architectural or natural (a carved lintel, a cracked ice wall, a gnarled root, a stone stair), never a prop. `[project]` The light sentence is the same in every prompt of the set and its states (the reference image governs the light of the video). The three views share one inventory: the same walls, openings and materials in each, nothing in one view that the others contradict. `[official, multi-view rule]`
+  The example above shows the density expected. **Never reuse its garments, materials or colours.**
 
 - **Prop**: by default descriptive prose alone, one image: a clear 3/4 view, plain background, **nothing held in a hand**, one object. A **prop mini-sheet** is for an object that carries the story AND whose shape changes with the angle, or that has an inscription or a distinctive side: `[prop description], plain light background, the object has 3 views : three-quarter view, side view, close-up detail of [the distinctive part].` Never put a prop in a character's sheet or a set's sheet: crowded references drop details. `[project]`
 

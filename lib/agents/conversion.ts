@@ -1,5 +1,5 @@
 import { avecTitreDansImage, titreDansPrompt } from "../posters/posters";
-import { avecGabarit } from "../assets/sheet-templates";
+import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import { editionImposee } from "../assets/asset-state";
 import { PREFIXE_PAR_TYPE, TYPES_ASSET, slugifyCode } from "../assets/assetCode";
 import type { ChangementBrut } from "./changes";
@@ -15,11 +15,10 @@ import type { Avertissement, PlaceScene, Position } from "./types";
 
 // --- prompt-asset -----------------------------------------------------------
 
-export type SortiePromptAsset = {
+export type SortiePromptAsset = SujetImage & {
   methode: "generation" | "edition";
   raisonMethode: string;
   sources?: string[];
-  promptGeneration: string;
   remarques: { type: string; message: string }[];
 };
 
@@ -44,8 +43,8 @@ export function depuisPromptAsset(sortie: SortiePromptAsset, asset: AssetCourant
   // A character or set state starts from its parent's image, whatever the skill recommends.
   const imposee = editionImposee(asset);
   const methode = imposee ? "edition" : sortie.methode;
-  // The sheet template (4 views, 3 views in a fixed layout) is added by the code, never left to the model.
-  const apres: Record<string, unknown> = { promptGeneration: avecGabarit(sortie.promptGeneration, asset.type, methode) };
+  // The sheet (layout, colours) is assembled by the code, never left to the model.
+  const apres: Record<string, unknown> = { promptGeneration: avecGabarit(sortie, asset.type, methode) };
   if (methode !== (asset.methodeGeneration ?? "generation")) apres.methodeGeneration = methode;
   const avertissements = avertissementsRemarques(sortie.remarques ?? []);
   if (apres.methodeGeneration) {
@@ -97,7 +96,7 @@ export function depuisRegistreAsset(sortie: SortiePromptAsset, a: AssetDuRegistr
         suffixe: a.suffixe,
         description: a.description.trim(),
         // A new asset is always generated from text: it gets its sheet template like an existing one (project 261: a hero without 4 views).
-        promptGeneration: avecGabarit(sortie.promptGeneration, a.type, "generation"),
+        promptGeneration: avecGabarit(sortie, a.type, "generation"),
         methodeGeneration: "generation",
       },
       avertissements: avertissementsRemarques(sortie.remarques ?? []),

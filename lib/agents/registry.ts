@@ -103,6 +103,16 @@ export function withoutScreenData<T>(value: T): T {
   return Object.fromEntries(kept.map(([k, v]) => [k, withoutScreenData(v)])) as T;
 }
 
+/** The colour chart the author validated on screen for this character or set, WITH its hex values (`withoutScreenData` removes them
+ * from everything else): `prompt-asset` returns them in `couleurs`. Null without a validated mini sheet. Pure. */
+export function couleursValidees(brief: Pick<BriefContenu, "personnages" | "lieux"> | null | undefined, asset: { code: string; type: string }): { role?: string; nom: string; hex: string }[] | null {
+  if (!brief || (asset.type !== "personnage" && asset.type !== "decor")) return null;
+  const entrees = ((asset.type === "personnage" ? brief.personnages : brief.lieux) ?? []) as { nom?: string; visuel?: { palette?: unknown } }[];
+  const entree = entrees.find((x) => !!slugifyCode(x.nom ?? "") && construireCode(asset.type, x.nom ?? "") === asset.code);
+  const palette = normaliserNuancier(entree?.visuel?.palette);
+  return palette.length ? palette : null;
+}
+
 /** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `prompt-asset`:
  * the canonical description copies the costume and the look, but loses their status ("incertain", "déduit"); the skill reads it here. A character
  * or a place: same code as the one the registry builds from its name (a state, `CHAR_x_agee`, is not its subject: nothing). A prop or

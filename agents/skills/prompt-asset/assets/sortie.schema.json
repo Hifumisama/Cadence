@@ -14,7 +14,7 @@
     "reflexion": {
       "type": "string",
       "minLength": 1,
-      "description": "(French) Your draft, NEVER shown to the user, in two to four short lines, BEFORE writing the prompt: (1) what the canonical description and the brief say, to be kept word for word (for a poster: the one image you choose and the character's traits); (2) what is missing or hesitant (an \"or\", an absent trait) and the precise choice you make; (3) what you leave out (a character's place, pose, action or dialogue; a set's props; an effect's hands or body) and the details you add to reach the length the guide asks (40 to 100 words; 150 to 220 for a character)."
+      "description": "(French) Your draft, NEVER shown to the user, in two to four short lines, BEFORE writing the prompt: (1) what the canonical description and the brief say, to be kept word for word (for a poster: the one image you choose and the character's traits); (2) what is missing or hesitant (an \"or\", an absent trait) and the precise choice you make; (3) what you leave out (a character's place, pose, action or dialogue; a set's props; an effect's hands or body) and the details you add to reach the length the guide asks (40 to 90 words; 60 to 120 for a character)."
     },
     "methode": {
       "type": "string",
@@ -39,7 +39,47 @@
     "promptGeneration": {
       "type": "string",
       "minLength": 1,
-      "description": "(English) MiniMax H3 Image prompt: continuous prose (generation), or one paragraph citing the images as <Picture N> (edit). No style, no label. A poster ends with its exact final line (title rule)."
+      "description": "(English) For a generation: the subject alone, continuous prose (the code writes the sheet around it). For an edit: one paragraph citing the images as <Picture N>. No style, no label. A poster ends with its exact final line (title rule)."
+    },
+    "gabarit": {
+      "type": "string",
+      "enum": [
+        "humain",
+        "creature"
+      ],
+      "description": "A character only: `humain` for a humanoid person, `creature` for an animal, monster, demon or any non-human body. Omit otherwise."
+    },
+    "couleurs": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 5,
+      "description": "A character or a set in generation: 3 to 5 colours, the largest parts first (taken from `couleursValidees` when present). Omit for a prop, an effect, a map, an edit or a poster.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "partie",
+          "hex"
+        ],
+        "properties": {
+          "partie": {
+            "type": "string",
+            "description": "(English) The part that takes the colour: skin, hair, vest, scales, stone walls."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        }
+      }
+    },
+    "objets": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string"
+      },
+      "description": "(English) A character only, optional: the objects that never leave them (their pistols, their staff), each in a few words with material and colour. Omit if none."
     },
     "remarques": {
       "type": "array",
