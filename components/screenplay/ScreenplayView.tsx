@@ -13,7 +13,7 @@ import { Icone } from "@/components/ui/Icon";
 import { posterBackgroundImage } from "@/lib/posters/poster";
 import { cleDemande } from "@/lib/tasks/tasks";
 import { intentAffichee } from "@/lib/clips/intent";
-import { lireReplique } from "@/lib/h3ir/brief";
+import { lireReplique } from "@/lib/clips/dialogue-line";
 import { AIDE_TEMPS_FORT, LIBELLE_TEMPS_FORT } from "@/lib/h3ir/settings";
 import { LIBELLE_ETAT, LIBELLE_INTENTION_CHANGEE, cleScene, minutage, romain, type AjoutEnCours, type AjoutSceneEnCours, type PlanVue, type SceneVue } from "@/lib/clips/screenplay-view";
 import { MIME_PLAN, MIME_SCENE, PlanDeplacable, demarrerApercu, lire, marquerDepose, useEnGlissement, type ChargePlan } from "./DragDrop";

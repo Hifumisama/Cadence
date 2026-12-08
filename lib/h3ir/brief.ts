@@ -1,3 +1,4 @@
+import { LIGNE_REPLIQUE, lireReplique } from "../clips/dialogue-line";
 import { libelleAsset, slugifyCode } from "../assets/assetCode";
 import { LANGUE_AUTO } from "./engine-language";
 import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
@@ -89,9 +90,6 @@ export type LienFichier = { path: string; code: string; type: "picture" | "video
 
 export type ResultatBrief = { brief: BriefH3ir | null; refus: string | null; avertissements: string[]; liens: LienFichier[] };
 
-/** A dialogue line of the description: « NOM : « texte » ». A full stop after the closing quote is tolerated (« Katara : « l'Air ». » : without this the line stayed
- * in the narration and was never spoken, clip 03 of project 236). */
-const LIGNE_REPLIQUE = /^[\s  ]*([^:«»\n]{1,60}?)[\s  ]*:[\s  ]*«[\s  ]*([\s\S]*?)[\s  ]*»[\s  .]*$/;
 const ETAT_DE_FIN = /^[\s  ]*État en fin de plan/i;
 
 /** French typography puts a space (often non-breaking) before `! ? ; :`: the package turns it into a break in its draft (h3ir/render.py:407). */
@@ -100,12 +98,6 @@ export const normaliserReplique = (texte: string): string =>
     .replace(/[\s  ]+([!?;:])/g, "$1")
     .replace(/\.{3,}/g, "…")
     .trim();
-
-/** A line of speech of a description, or null. */
-export function lireReplique(ligne: string): { nom: string; texte: string } | null {
-  const m = LIGNE_REPLIQUE.exec(ligne);
-  return m ? { nom: m[1]!.trim(), texte: m[2]! } : null;
-}
 
 /** The narration told to Open H3 IR. The words travel apart (`dialogue`), which says nothing of WHEN they are said: a line followed by more
  * action leaves a short mention at its place. Lines grouped at the end of a description leave nothing. */
