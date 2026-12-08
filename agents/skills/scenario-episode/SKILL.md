@@ -76,8 +76,8 @@ The plans are written one after the other, each from the previous one's text alo
 
 A description never refers to another plan, so **`liaison` is the plan's only link to the previous one**. Give it to every plan:
 
-- **`suite`**: the same action carries on, in the same place, at the same instant. It is the usual case inside a fight, a chase or any continuous gesture. Its render continues the previous one without a cut.
-- **`coupe`**: another time or place, or a view that must change from the first image: a shot/reverse shot, a cutaway, a reaction elsewhere. Nothing of the previous plan's end has to be reproduced.
+- **`suite`**: only when the gesture and the position of the bodies carry straight on from the previous plan's last image, in the same place, at the same instant. It is the usual case inside a fight, a chase or any continuous gesture. Its render continues the previous one without a cut.
+- **`coupe`**: everything else, even in the same place: a new gesture, another position, another time, a shot/reverse shot, a cutaway, a reaction elsewhere. Nothing of the previous plan's end has to be reproduced.
 
 Decide it from the story, not from the scene: a new scene is usually a `coupe`, but a scene can also cut inside itself, and a plan can follow another across two scenes of one action. The **first plan of the episode is a `coupe`**.
 

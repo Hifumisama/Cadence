@@ -1,6 +1,7 @@
 import { SECTIONS_CADRE, type Fiche } from "../agents/sheet";
 import { RYTHMES_BRIEF, type RythmeBrief } from "../agents/types";
 import type { StyleBibliotheque } from "../styles/library";
+import { phraseSignature, signatureDuProjet } from "../styles/signature";
 
 /** A project's design: what the user chooses BEFORE the interview with the screenwriter: the FRAME of the film (duration, language,
  * style, staging, music intention). Since 2026-11-18 the genre is no longer chosen here: the story is decided in the interview, and the
@@ -267,17 +268,20 @@ export function intentionMusiqueTexte(m: MusiqueConception): string {
 }
 
 /** The style that IMAGE generations of a project receive: the long prompt of the style when the project has one (it comes from the
- * design), otherwise the short clause (projects created before the design, or whose style was retouched by hand). The video,
- * for its part, always receives the short clause. */
+ * design), otherwise the short clause (projects created before the design, or whose style was retouched by hand). The signature's
+ * drawing traits are added; its name only without a long prompt, which already names its influences. The video, for its part,
+ * receives the signature when the prompt is compiled (lib/h3ir/conversion.ts). */
 export function styleDesImages(projet: { clauseStyle: string; stylePromptImage: string } | null | undefined): string {
-  return projet?.stylePromptImage?.trim() || projet?.clauseStyle || "";
+  const long = projet?.stylePromptImage?.trim();
+  const signature = signatureDuProjet(projet);
+  return [long || projet?.clauseStyle?.trim(), long ? signature?.traits : phraseSignature(signature)].filter(Boolean).join(" ");
 }
 
-/** The style reminded to IMAGE EDITS: the SHORT clause, never the long prompt. The worker adds it as the last line of the
- * instructions (worker/comfyui/imageMapping.ts): one more instruction line, not a description that would drown out the
- * requested changes. Without it, a retouch (or an image attached from another style) came out of the project's style. */
-export function styleDesEditions(projet: { clauseStyle: string } | null | undefined): string {
-  return projet?.clauseStyle?.trim() || "";
+/** The style reminded to IMAGE EDITS: the SHORT clause and the signature (name and drawing traits), never the long prompt. The worker
+ * adds it as the last line of the instructions (worker/comfyui/imageMapping.ts): one more instruction line, not a description that would
+ * drown out the requested changes. Without it, a retouch (or an image attached from another style) came out of the project's style. */
+export function styleDesEditions(projet: { clauseStyle: string; stylePromptImage?: string } | null | undefined): string {
+  return [projet?.clauseStyle?.trim(), phraseSignature(signatureDuProjet(projet))].filter(Boolean).join(" ");
 }
 
 /** Names of authors, studios or works that a free style should not contain (deliberately short list, to be extended): a

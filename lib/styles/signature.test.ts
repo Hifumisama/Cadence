@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { avecSignature } from "../h3ir/conversion";
+import { styleDesEditions, styleDesImages } from "../projects/design";
+import { bibliothequeStyles } from "./library";
+import { nomDepuisPrompt, phraseSignature, signatureDuProjet } from "./signature";
+
+const styles = bibliothequeStyles();
+const ghibli = styles.find((s) => s.id === "ghibli-style")!;
+const projet = { clauseStyle: ghibli.clause!, stylePromptImage: ghibli.descriptor };
+
+test("chaque style de la bibliothèque a une signature : un nom et des traits", () => {
+  for (const s of styles) {
+    const signature = signatureDuProjet({ clauseStyle: s.clause ?? "", stylePromptImage: s.descriptor });
+    assert.ok(signature?.nom && signature.traits, s.nom);
+    assert.doesNotMatch(phraseSignature(signature), /["<>]/, s.nom);
+  }
+});
+
+test("sans prompt long, la clause courte suffit à reconnaître le style", () => {
+  assert.equal(signatureDuProjet({ clauseStyle: ghibli.clause!, stylePromptImage: "" })?.nom, "Studio Ghibli, Hayao Miyazaki");
+});
+
+test("style libre ou ancien : le nom vient de « Influenced by: », sans traits", () => {
+  assert.equal(nomDepuisPrompt("Soft look. Influenced by: Hayao Miyazaki, Studio Ghibli production technique, poster-color technique."), "Hayao Miyazaki, Studio Ghibli");
+  assert.equal(nomDepuisPrompt("x. Influenced by: Square Enix cinematic-rendering direction, JRPG pre-rendered cinematic tradition."), "Square Enix");
+  assert.equal(nomDepuisPrompt("x. Influenced by: real-time 3D-rendering technique, CGI modeling practice."), "");
+  assert.equal(nomDepuisPrompt("A plain look."), "");
+  assert.deepEqual(signatureDuProjet({ clauseStyle: "c", stylePromptImage: "x. Influenced by: Moebius." }), { nom: "Moebius", traits: "" });
+  assert.equal(signatureDuProjet({ clauseStyle: "A plain look.", stylePromptImage: "" }), null);
+});
+
+test("génération à partir de texte : les traits suivent le prompt long, sans redire le nom", () => {
+  const style = styleDesImages(projet);
+  assert.ok(style.startsWith(ghibli.descriptor));
+  assert.ok(style.endsWith(signatureDuProjet(projet)!.traits));
+  assert.doesNotMatch(style, /In the style of/);
+});
+
+test("retouche d'image : la clause courte puis la signature complète", () => {
+  assert.equal(styleDesEditions(projet), `${ghibli.clause} ${phraseSignature(signatureDuProjet(projet))}`);
+});
+
+test("vidéo : la signature ouvre la description détaillée, une seule fois", () => {
+  const une = avecSignature("[Shot 1] A wide shot.", "In the style of Pixar.");
+  assert.equal(une, "In the style of Pixar.\n[Shot 1] A wide shot.");
+  assert.equal(avecSignature(une, "In the style of Pixar."), une);
+  assert.equal(avecSignature("[Shot 1] x", ""), "[Shot 1] x");
+  assert.equal(avecSignature("", "In the style of Pixar."), "");
+});

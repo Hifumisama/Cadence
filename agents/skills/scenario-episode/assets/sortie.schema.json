@@ -124,7 +124,7 @@
                     "suite",
                     "coupe"
                   ],
-                  "description": "How this plan links to the PREVIOUS one. suite: the same action carries on, same place, same instant. coupe: another time, place or point of view. The first plan of the episode is a coupe."
+                  "description": "How this plan links to the PREVIOUS one. suite: only when the gesture and the position of the bodies carry straight on, same place, same instant. coupe: everything else. The first plan of the episode is a coupe."
                 },
                 "dureeSecondes": {
                   "type": "integer",
