@@ -3,7 +3,7 @@
 import "../scenario/scenario.css";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
-import { deplacerPlan, deplacerScene } from "@/app/scenario/actions";
+import { deplacerPlan, deplacerScene, rattacherPlanAuMoment } from "@/app/scenario/actions";
 import { retirerPlan } from "@/app/plans/actions";
 import { frappeEnCours } from "@/components/clip/ClipsFilmstrip";
 import { Vignette } from "@/components/clip/Thumbnail";
@@ -14,6 +14,7 @@ import { posterBackgroundImage } from "@/lib/posters/poster";
 import { cleDemande } from "@/lib/tasks/tasks";
 import { intentAffichee } from "@/lib/clips/intent";
 import { blocsDeLecture } from "@/lib/clips/intent-reading";
+import { groupByMoment, momentNumber, newSceneReason, sceneHeading, sceneMoments, type MomentGroup } from "@/lib/clips/moments";
 import { AIDE_TEMPS_FORT, LIBELLE_TEMPS_FORT } from "@/lib/h3ir/settings";
 import { LIBELLE_ETAT, LIBELLE_INTENTION_CHANGEE, cleScene, minutage, romain, type AjoutEnCours, type AjoutSceneEnCours, type PlanVue, type SceneVue } from "@/lib/clips/screenplay-view";
 import { MIME_PLAN, MIME_SCENE, PlanDeplacable, demarrerApercu, lire, marquerDepose, useEnGlissement, type ChargePlan } from "./DragDrop";
@@ -25,6 +26,7 @@ import { ModifierSceneButton } from "./EditSceneButton";
 import { AjouterScene, type CibleAjoutScene } from "./AddScene";
 import { SupprimerSceneButton } from "./DeleteSceneButton";
 import { VueLecture } from "./ReadingView";
+import { EnteteMoment } from "./MomentHeader";
 
 type Vue = "vignettes" | "liste";
 /** What the page shows under the band of scenes: the clips of the open scene, or the screenplay of the whole film. */
@@ -60,6 +62,7 @@ export function VueScenario({
   projectId,
   episodeId,
   titreFilm,
+  momentsBrief,
   groupes,
   sceneInitiale,
   modeInitial,
@@ -70,6 +73,8 @@ export function VueScenario({
   projectId: number;
   episodeId: number;
   titreFilm: string;
+  /** The brief's sequence: a clip's moment takes its number from its position here. */
+  momentsBrief: string[];
   groupes: SceneVue[];
   sceneInitiale: string | null;
   modeInitial: Mode;
@@ -262,6 +267,11 @@ export function VueScenario({
   const nbPlans = groupes.reduce((acc, g) => acc + g.plans.length, 0);
   const dureeTotale = groupes.reduce((acc, g) => acc + g.duree, 0);
   const estSans = courant.id == null;
+  // A film written before the moments (no clip carries one) is shown flat, with no mention of them.
+  const aDesMoments = groupes.some((g) => g.plans.some((p) => p.moment));
+  const sections = groupByMoment(courant.plans, momentsBrief, aDesMoments);
+  const entete = sceneHeading(courant);
+  const raison = newSceneReason(groupes[indexCourant - 1], courant);
   // Starting timing of each scene in the film (sum of the durations of the scenes before it).
   const debuts = groupes.map((_, i) => groupes.slice(0, i).reduce((acc, g) => acc + g.duree, 0));
   const precedente = groupes[indexCourant - 1];
@@ -364,6 +374,18 @@ export function VueScenario({
     choisirScene(cleScene(cible.id));
   };
 
+  /** The scene's clips under their moment (a single block without header on an older film). `debut` = rank of the block's first clip in the scene. */
+  const enSections = (liste: MomentGroup<PlanVue>[], contenu: (section: MomentGroup<PlanVue>, debut: number, derniere: boolean) => React.ReactNode) =>
+    liste.map((section, n) => {
+      const debut = liste.slice(0, n).reduce((acc, s) => acc + s.plans.length, 0);
+      return (
+        <section key={section.plans[0]?.id ?? "vide"} className={`sc-moment is-${section.kind}`}>
+          <EnteteMoment groupe={section} />
+          <div className="sc-moment-plans">{contenu(section, debut, n === liste.length - 1)}</div>
+        </section>
+      );
+    });
+
   // Go to the adjacent scene from the bottom of the page: we scroll back up to the band.
   // Dropping a clip in an empty area of the open scene: it goes last.
   const deposerEnFin = (e: React.DragEvent) => {
@@ -380,7 +402,8 @@ export function VueScenario({
         <EtatFiches nbPlans={fiches.nbPlans} nbDeveloppes={fiches.nbDeveloppes} onEcrire={() => setFichesOuvert(true)} />
         {fiches.nbDeveloppes > 0 ? <ToutesPrevisualisationsButton episodeId={episodeId} /> : null}
         <span className="sc-total num">
-          {pluriel(scenesReelles.length, "scène")} · {pluriel(nbPlans, "plan")} · {minutage(dureeTotale)}
+          {pluriel(scenesReelles.length, "scène")} · {aDesMoments && momentsBrief.length > 0 ? `${pluriel(momentsBrief.length, "moment")} · ` : ""}
+          {pluriel(nbPlans, "plan")} · {minutage(dureeTotale)}
         </span>
       </div>
 
@@ -438,6 +461,7 @@ export function VueScenario({
       {mode === "scenario" ? (
         <VueLecture
           titreFilm={titreFilm}
+          momentsBrief={momentsBrief}
           groupes={groupes}
           ajout={ajout}
           occupe={occupe}
@@ -454,6 +478,7 @@ export function VueScenario({
             {!estSans ? <span className="sc-roman">{romain(indexCourant + 1)}</span> : null}
             <h2>{courant.titre}</h2>
             <span className="sc-entete-meta num">
+              {entete ? `${entete} · ` : ""}
               {pluriel(courant.plans.length, "plan")} · {minutage(courant.duree)}
             </span>
             {courant.id != null ? (
@@ -469,6 +494,11 @@ export function VueScenario({
               </span>
             ) : null}
           </div>
+          {raison ? (
+            <p className="sc-raison">
+              <b>Nouvelle scène :</b> {raison}
+            </p>
+          ) : null}
           {estSans ? (
             <p className="sc-fonction">Les plans qui ne sont dans aucune scène. Dépose un plan ici pour le détacher de sa scène.</p>
           ) : courant.fonction ? (
@@ -530,8 +560,12 @@ export function VueScenario({
               ) : null}
             </div>
           ) : vue === "vignettes" ? (
+            <>
+              {enSections(sections.length ? sections : [{ kind: "flat", plans: [] }], (section, debutSection, derniere) => (
             <div className={`sc-grille${modeAjout ? " is-ajout" : ""}`} role="group" aria-label="Plans de la scène">
-              {courant.plans.map((p, i) => (
+              {section.plans.map((p, rang) => {
+                const i = debutSection + rang;
+                return (
                 <Fragment key={p.id}>
                   {fantome === i ? <div className="sc-case">{carteFantome}</div> : null}
                   <div className="sc-case">
@@ -567,12 +601,19 @@ export function VueScenario({
                 </PlanDeplacable>
                   </div>
                 </Fragment>
-              ))}
-              {fantome === courant.plans.length ? <div className="sc-case">{carteFantome}</div> : null}
+                );
+              })}
+              {derniere && fantome === courant.plans.length ? <div className="sc-case">{carteFantome}</div> : null}
             </div>
+              ))}
+            </>
           ) : (
+            <>
+              {enSections(sections.length ? sections : [{ kind: "flat", plans: [] }], (section, debutSection, derniere) => (
             <div className="frise sc-liste" role="group" aria-label="Plans de la scène">
-              {courant.plans.map((p, i) => (
+              {section.plans.map((p, rang) => {
+                const i = debutSection + rang;
+                return (
                 <div key={p.id} className="sc-ligne">
                   {modeAjout ? fenteLigne(i) : null}
                   {fantome === i ? ligneFantome : null}
@@ -608,10 +649,13 @@ export function VueScenario({
                     </span>
                   </PlanDeplacable>
                 </div>
-              ))}
-              {modeAjout ? fenteLigne(courant.plans.length) : null}
-              {fantome === courant.plans.length ? ligneFantome : null}
+                );
+              })}
+              {derniere && modeAjout ? fenteLigne(courant.plans.length) : null}
+              {derniere && fantome === courant.plans.length ? ligneFantome : null}
             </div>
+              ))}
+            </>
           )}
         </div>
       </div>
@@ -620,7 +664,13 @@ export function VueScenario({
       <AjouterScene projectId={projectId} episodeId={episodeId} cible={cibleScene} onFermer={() => setCibleScene(null)} onLance={() => setSignal({ texte: "Scène en cours d'écriture : suivi dans la file des tâches." })} />
 
       {plan && (mode === "plans" || details) ? (
-        <TiroirPlan key={plan.id} projectId={projectId} plan={plan} onFermer={() => (mode === "plans" ? setPlanSel(null) : setDetails(false))} onOuvrir={() => ouvrir(plan)} />
+        <TiroirPlan
+          key={plan.id}
+          moment={
+            !aDesMoments ? null : plan.moment ? { texte: plan.moment, numero: momentNumber(plan.moment, momentsBrief) } : { rattacher: sceneMoments(courant.plans, momentsBrief) }
+          }
+          projectId={projectId}
+          plan={plan} onFermer={() => (mode === "plans" ? setPlanSel(null) : setDetails(false))} onOuvrir={() => ouvrir(plan)} />
       ) : null}
 
       <EcrireFiches
@@ -666,11 +716,14 @@ export function VueScenario({
 /** The drawer of the selected clip, on the right: its full description, writing or opening its sheet, its deletion. It blocks nothing: the grid stays clickable, another clip takes its place, Escape closes it. Moving to another scene
  * is done by dragging the clip onto the scene's card. */
 function TiroirPlan({
+  moment,
   projectId,
   plan,
   onFermer,
   onOuvrir,
 }: {
+  /** Where the clip comes from in the story: its moment, or (added by hand) the moments it can be attached to. Null: the film has none. */
+  moment: { texte: string; numero: number | null } | { rattacher: { number: number; text: string }[] } | null;
   projectId: number;
   plan: PlanVue;
   onFermer: () => void;
@@ -707,6 +760,23 @@ function TiroirPlan({
       </span>
       <RepereTempsFort p={plan} />
       <RepereIntention p={plan} />
+      {moment && "texte" in moment ? (
+        <div className="sc-tiroir-moment">
+          <b>{moment.numero ? `Moment ${moment.numero} de ton histoire` : "Moment de ton histoire"}</b>
+          <p>« {moment.texte} »</p>
+        </div>
+      ) : moment ? (
+        <div className="sc-tiroir-moment is-added">
+          <p>Ce plan a été ajouté à la main : il n&rsquo;est rattaché à aucun moment.</p>
+          <div className="sc-actions">
+            {moment.rattacher.map((m) => (
+              <button key={m.number} type="button" className="btn btn-ghost btn-sm" title={m.text} disabled={pending} onClick={() => startTransition(() => rattacherPlanAuMoment(plan.uuid, m.text))}>
+                Rattacher au moment {m.number}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {plan.src ? <video className="sc-tiroir-video" src={`${plan.src}#t=0.1`} controls loop muted playsInline preload="metadata" aria-label={`Aperçu du plan ${pad(plan.position)}`} /> : null}
       <Deroulement texte={intentAffichee(plan.description)} />
       <div className="sc-actions">
@@ -829,6 +899,7 @@ function CarteScene({
       <span className="sc-carte-fond" style={{ backgroundImage: posterBackgroundImage(`scene:${cleScene(g.id)}`) }} aria-hidden="true" />
       <span className="sc-carte-voile" aria-hidden="true" />
       {numero ? <span className="sc-carte-n">{numero}</span> : null}
+      {g.momentJournee ? <span className="sc-carte-temps">{g.momentJournee}</span> : null}
       <span className="sc-carte-bas">
         <span className="sc-carte-titre">{g.titre}</span>
         <span className="sc-carte-meta num">

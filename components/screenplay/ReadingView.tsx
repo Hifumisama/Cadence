@@ -9,16 +9,20 @@ import { Vignette } from "@/components/clip/Thumbnail";
 import { Icone } from "@/components/ui/Icon";
 import { intentAffichee } from "@/lib/clips/intent";
 import { blocsDeLecture } from "@/lib/clips/intent-reading";
+import { groupByMoment, sceneHeading } from "@/lib/clips/moments";
+import { EnteteMoment } from "./MomentHeader";
 import { LIBELLE_INTENTION_CHANGEE, cleScene, minutage, romain, type AjoutEnCours, type PlanVue, type SceneVue } from "@/lib/clips/screenplay-view";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const CLE_REPERES = "cadence:scenario-reperes";
+const CLE_MOMENTS = "cadence:scenario-moments";
 
 /** The whole film as a screenplay, every scene in order: « Lire le scénario du film » on the Tournage page. The clip's number and duration sit in the margin
  * (hideable). A click selects a passage and shows its gestures (rewrite, open the clip, details, delete); a « + » between two clips opens the same popup as
  * the Plans view, and the clip being written keeps its place as a ghost block. */
 export function VueLecture({
   titreFilm,
+  momentsBrief,
   groupes,
   ajout,
   occupe,
@@ -29,6 +33,7 @@ export function VueLecture({
   onInserer,
 }: {
   titreFilm: string;
+  momentsBrief: string[];
   groupes: SceneVue[];
   /** The clip being written (« Ajouter un plan »), or null. */
   ajout: AjoutEnCours | null;
@@ -43,19 +48,21 @@ export function VueLecture({
   onInserer: (scene: SceneVue, i: number) => void;
 }) {
   const [reperes, setReperes] = useState(true);
+  const [moments, setMoments] = useState(true);
   const racine = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
       setReperes(window.localStorage.getItem(CLE_REPERES) !== "0");
+      setMoments(window.localStorage.getItem(CLE_MOMENTS) !== "0");
     } catch {
       // storage unavailable: default setting
     }
   }, []);
-  const basculerReperes = () => {
-    setReperes((r) => {
+  const basculer = (cle: string, poser: typeof setReperes) => () => {
+    poser((r) => {
       try {
-        window.localStorage.setItem(CLE_REPERES, r ? "0" : "1");
+        window.localStorage.setItem(cle, r ? "0" : "1");
       } catch {
         // ignored
       }
@@ -78,6 +85,7 @@ export function VueLecture({
 
   const nbScenes = groupes.filter((g) => g.id != null).length;
   const total = groupes.reduce((n, g) => n + g.duree, 0);
+  const aDesMoments = groupes.some((g) => g.plans.some((p) => p.moment));
 
   const fantome = (
     <div className="sl-ligne">
@@ -110,7 +118,12 @@ export function VueLecture({
     <section id="sc-panneau" className={`sl${reperes ? "" : " sans-reperes"}`} aria-label="Scénario du film" ref={racine}>
       <div className="sl-barre">
         <h2>Scénario du film</h2>
-        <button type="button" className="sl-coche" aria-pressed={reperes} onClick={basculerReperes}>
+        {aDesMoments ? (
+          <button type="button" className="sl-coche" aria-pressed={moments} onClick={basculer(CLE_MOMENTS, setMoments)}>
+            <span aria-hidden="true" /> Moments
+          </button>
+        ) : null}
+        <button type="button" className="sl-coche" aria-pressed={reperes} onClick={basculer(CLE_REPERES, setReperes)}>
           <span aria-hidden="true" /> Numéros et durées
         </button>
       </div>
@@ -123,7 +136,10 @@ export function VueLecture({
             </small>
           </div>
         </div>
-        {groupes.map((g, si) => (
+        {groupes.map((g, si) => {
+          // The first clip of each block of the same moment carries its header.
+          const entetes = new Map(groupByMoment(g.plans, momentsBrief, aDesMoments).map((b) => [b.plans[0]!.uuid, b]));
+          return (
           <section key={cleScene(g.id)} id={`lecture-${cleScene(g.id)}`} className="sl-scene">
             <div className="sl-ligne sl-entete">
               <span className="sl-numero" aria-hidden="true">
@@ -131,7 +147,7 @@ export function VueLecture({
               </span>
               <h3>
                 <button type="button" onClick={() => onChoisirScene(cleScene(g.id))}>
-                  {g.titre}
+                  {sceneHeading(g) ?? g.titre}
                 </button>
               </h3>
             </div>
@@ -144,13 +160,19 @@ export function VueLecture({
               <Fragment key={p.uuid}>
                 {placeFantome(g) === i ? fantome : null}
                 {inserer(g, i, i === 0 ? "Ajouter un plan au début de la scène" : `Ajouter un plan avant le plan ${pad(p.position)}`)}
+                {moments && entetes.has(p.uuid) && entetes.get(p.uuid)!.kind !== "flat" ? (
+                  <div className="sl-ligne">
+                    <EnteteMoment groupe={entetes.get(p.uuid)!} script />
+                  </div>
+                ) : null}
                 <PlanALire plan={p} selectionne={p.id === planSel} onSelection={() => onSelection(g, p)} onDetails={() => onDetails(g, p)} />
               </Fragment>
             ))}
             {placeFantome(g) === g.plans.length ? fantome : null}
             {inserer(g, g.plans.length, "Ajouter un plan à la fin de la scène")}
           </section>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

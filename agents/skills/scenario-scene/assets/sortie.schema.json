@@ -4,11 +4,21 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "lieu",
+    "momentJournee",
     "plans",
     "inventions",
     "notes"
   ],
   "properties": {
+    "lieu": {
+      "type": "string",
+      "description": "(French) INT. or EXT. and the place: « EXT. POTAGER »."
+    },
+    "momentJournee": {
+      "type": "string",
+      "description": "(French) Time of day: « Nuit », « Aube »."
+    },
     "plans": {
       "type": "array",
       "minItems": 1,
@@ -22,6 +32,11 @@
           "dureeSecondes"
         ],
         "properties": {
+          "moment": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Rank in `scene.moments` of the moment this plan shows."
+          },
           "titre": {
             "type": "string",
             "maxLength": 200

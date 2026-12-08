@@ -121,7 +121,12 @@ export type SortieScenarioEpisode = {
     /** Visual frame held across the whole scene. (The scene genre was removed on 2026-11-09: an old output that still
      * carries one is read, its genre ignored.) */
     ambiance?: string;
+    /** The scene's heading (« EXT. POTAGER », « Nuit »). */
+    lieu?: string;
+    momentJournee?: string;
     plans: {
+      /** Number (from 1) of the sequence moment the clip shows, among the moments the task was given (lib/clips/moments.ts). */
+      moment?: number;
       titre: string;
       description: string;
       /** Link with the previous clip (lib/clips/clip-link.ts): absent from an older screenplay, in which case the clip's link does not change. */
@@ -168,7 +173,15 @@ export function avertissementDuree(totalSecondes: number, cibleSecondes: number 
   };
 }
 
+/** `{ lieu, momentJournee }` to write with a scene, only what the output gives. */
+const headingOf = (sc: { lieu?: string; momentJournee?: string }): { lieu?: string; momentJournee?: string } => ({
+  ...(sc.lieu?.trim() ? { lieu: sc.lieu.trim() } : {}),
+  ...(sc.momentJournee?.trim() ? { momentJournee: sc.momentJournee.trim() } : {}),
+});
+
 export type OptionsScenario = {
+  /** The moments the plans' numbers refer to (lib/clips/moments.ts, `writingMoments`): a number becomes the moment's text. */
+  moments?: string[];
   /** Target duration of an episode (brief): a WHOLE episode's screenplay is compared against it (deviation warning). */
   dureeCibleSecondes?: number | null;
   /** Prefix for the symbolic keys: a batch puts several episodes into ONE proposal, and their keys
@@ -205,6 +218,11 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
     });
   }
 
+  const momentOf = (p: { moment?: number }): { moment?: string } => {
+    const text = options.moments?.[(p.moment ?? 0) - 1];
+    return text ? { moment: text } : {};
+  };
+
   let planCree = false;
   for (const [i, sc] of sortie.scenes.entries()) {
     const existante = ep.scenes.find((s) => norme(s.titre) === norme(sc.titre));
@@ -223,7 +241,19 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
           fonction: sc.fonction,
           episodeId: ep.id,
           ...(sc.ambiance?.trim() ? { ambiance: sc.ambiance.trim() } : {}),
+          ...headingOf(sc),
         },
+      });
+    } else if (Object.keys(headingOf(sc)).length > 0) {
+      // The scene already exists (created by the treatment): it receives its heading, nothing else changes.
+      changements.push({
+        groupe: g("scenes"),
+        cibleType: "scene",
+        cibleRef: String(existante.id),
+        libelle: `Scène · ${existante.titre}`,
+        operation: "modifier",
+        sousGroupe: sc.titre,
+        apres: { titre: existante.titre, ...headingOf(sc) },
       });
     }
     for (const [j, p] of sc.plans.entries()) {
@@ -240,7 +270,7 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
           libelle: `Plan · ${p.titre}`,
           operation: "modifier",
           sousGroupe: sc.titre,
-          apres: { description: p.description, dureeGenerationSecondes: p.dureeSecondes, ...liaisonDe(p), ...tempsFortDe(p) },
+          apres: { description: p.description, dureeGenerationSecondes: p.dureeSecondes, ...liaisonDe(p), ...tempsFortDe(p), ...momentOf(p) },
           avertissements: avert,
           ...ecrase(`La description et la durée actuelles de « ${p.titre} » seront remplacées.`),
         });
@@ -262,6 +292,7 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
             dureeGenerationSecondes: p.dureeSecondes,
             ...liaisonDe(p),
             ...tempsFortDe(p),
+            ...momentOf(p),
             episodeId: ep.id,
             ...(existante ? { sceneId: existante.id } : { sceneCle: cleScene }),
           },
@@ -348,7 +379,9 @@ export function depuisTraitement(
 }
 
 export type SortieScenarioScene = {
-  plans: { titre: string; description?: string; deroulement?: { type: string; locuteur?: string; texte: string }[]; liaison?: string; dureeSecondes: number; tempsFort?: boolean }[];
+  lieu?: string;
+  momentJournee?: string;
+  plans: { moment?: number; titre: string; description?: string; deroulement?: { type: string; locuteur?: string; texte: string }[]; liaison?: string; dureeSecondes: number; tempsFort?: boolean }[];
   inventions: string[];
   notes: string;
 };
@@ -360,7 +393,7 @@ export function depuisScenarioScene(
   sortie: SortieScenarioScene,
   ep: EpisodeCourant,
   scene: { id: number; titre: string; fonction: string; dureeCibleSecondes: number },
-  options: { prefixeCle?: string; groupe?: string } = {},
+  options: { prefixeCle?: string; groupe?: string; moments?: string[] } = {},
 ): ChangementBrut[] {
   const durees = ajusterDureesScene(
     sortie.plans.map((p) => Number(p.dureeSecondes) || 0),
@@ -369,7 +402,7 @@ export function depuisScenarioScene(
   return depuisScenarioEpisode(
     {
       episode: { titre: ep.titre, resume: ep.resume },
-      scenes: [{ titre: scene.titre, fonction: scene.fonction, plans: mergeSceneLines(sortie).plans.map((p, i) => ({ ...p, description: p.description ?? "", dureeSecondes: durees[i]! })) }],
+      scenes: [{ titre: scene.titre, fonction: scene.fonction, ...headingOf(sortie), plans: mergeSceneLines(sortie).plans.map((p, i) => ({ ...p, description: p.description ?? "", dureeSecondes: durees[i]! })) }],
       inventions: sortie.inventions,
       notes: sortie.notes,
     },
@@ -444,6 +477,7 @@ export function depuisSceneAInserer(
         episodeId: cible.episodeId,
         ...cible.place,
         ...(sc.ambiance?.trim() ? { ambiance: sc.ambiance.trim() } : {}),
+        ...headingOf(sc),
       },
       avertissements: info,
     },

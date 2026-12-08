@@ -31,7 +31,7 @@
     "scenes": {
       "type": "array",
       "minItems": 1,
-      "description": "In episode order. Two to four for a whole episode.",
+      "description": "In episode order. One per change of place or of time of day; a single scene is normal.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -39,6 +39,8 @@
           "titre",
           "fonction",
           "ambiance",
+          "lieu",
+          "momentJournee",
           "plans"
         ],
         "properties": {
@@ -54,6 +56,14 @@
             "type": "string",
             "description": "(French) The visual frame HELD over the whole scene, in one sentence: time of day, weather, general light. Sole exception to « no light » in this screenplay: it is continuity, not staging."
           },
+          "lieu": {
+            "type": "string",
+            "description": "(French) INT. or EXT. and the place: « EXT. POTAGER »."
+          },
+          "momentJournee": {
+            "type": "string",
+            "description": "(French) Time of day: « Nuit », « Aube »."
+          },
           "plans": {
             "type": "array",
             "minItems": 1,
@@ -68,6 +78,11 @@
                 "dureeSecondes"
               ],
               "properties": {
+                "moment": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Whole episode only, when `briefExtrait.moments` is given: number of the moment this plan shows."
+                },
                 "titre": {
                   "type": "string",
                   "maxLength": 200,

@@ -1143,3 +1143,89 @@
   font-size: 15px;
   color: var(--ink-2);
 }
+
+/* ---- Les moments de l'histoire : en-tête en or, les plans dessous le long d'un filet ---- */
+.sc-moment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sc-moment + .sc-moment {
+  margin-top: var(--sp-4);
+}
+.sc-moment.is-moment > .sc-moment-plans,
+.sc-moment.is-added > .sc-moment-plans {
+  margin-left: 16px;
+  padding-left: 24px;
+  border-left: 2px solid var(--or-soft);
+}
+.sc-moment.is-added > .sc-moment-plans {
+  border-left-style: dashed;
+}
+.sc-moment-tete {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sc-moment-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--or);
+  border-radius: 50%;
+  font-family: var(--font-brand), serif;
+  font-size: 18px;
+  color: var(--or-glow);
+}
+.sc-moment-badge.is-added {
+  border-style: dashed;
+}
+.sc-moment-tete b {
+  display: block;
+  font-size: 15px;
+  color: var(--or-glow);
+}
+.sc-moment-tete p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.sc-raison {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+.sc-raison b {
+  color: var(--or-glow);
+}
+.sc-carte-temps {
+  position: absolute;
+  top: 9px;
+  left: 14px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.sc-tiroir-moment {
+  padding: 8px 12px;
+  border-left: 2px solid var(--or);
+  background: color-mix(in srgb, var(--or) 6%, transparent);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.sc-tiroir-moment.is-added {
+  border-left-style: dashed;
+}
+.sc-tiroir-moment b {
+  font-size: 15px;
+  color: var(--or-glow);
+}
+.sc-tiroir-moment p {
+  margin: 2px 0 8px;
+}

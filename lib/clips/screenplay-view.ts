@@ -16,6 +16,8 @@ export type PlanVue = {
   position: number;
   titre: string;
   description: string | null;
+  /** The sequence moment the clip shows (lib/clips/moments.ts). */
+  moment: string | null;
   statut: string;
   duree: number;
   debut: number;
@@ -43,6 +45,8 @@ export type SceneVue = {
   titre: string;
   fonction: string | null;
   ambiance: string | null;
+  lieu: string | null;
+  momentJournee: string | null;
   duree: number;
   plans: PlanVue[];
 };

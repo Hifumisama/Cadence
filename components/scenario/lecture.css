@@ -324,3 +324,21 @@
     margin-left: 0;
   }
 }
+
+/* Le moment de l'histoire, au-dessus de ses plans. */
+.sl-moment {
+  margin: 14px 0 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-strong);
+  font-family: var(--font-data), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.sl-moment.is-added {
+  border-top-style: dashed;
+}
+.sl-moment b {
+  font-weight: 500;
+  color: var(--or-glow);
+}

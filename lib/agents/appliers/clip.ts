@@ -122,6 +122,8 @@ export const applicateurPlan: Applicateur = {
     if (a.dureeGenerationSecondes !== undefined) { avant.dureeGenerationSecondes = plan.duree; garde.dureeGenerationSecondes = a.dureeGenerationSecondes; }
     if (estLiaison(a.liaison) && a.liaison !== plan.liaison) { avant.liaison = plan.liaison; garde.liaison = a.liaison; }
     const modifieDesChamps = Object.keys(garde).length > 0;
+    // The moment only files the clip under the sequence: it changes nothing of what is rendered.
+    if (texte(a.moment) !== undefined) garde.moment = a.moment;
     if (ch.position) {
       const dep = planifierDeplacement(await plansDeEpisode(db, plan.episodeId), ch.cibleRef!, ch.position);
       if (!dep) return { ...sortie, avertissements, refuseRaison: "Le plan de repère n'est pas dans cet épisode, ou c'est ce plan lui-même." };
@@ -183,6 +185,7 @@ export const applicateurPlan: Applicateur = {
       if (texte(a.titre) !== undefined) valeurs.titre = texte(a.titre)!.trim();
       if (texte(a.description) !== undefined) valeurs.description = texte(a.description)!.trim() || null;
       if (estLiaison(a.liaison)) valeurs.liaison = a.liaison;
+      if (texte(a.moment)?.trim()) valeurs.moment = texte(a.moment)!.trim();
       // A screenplay only ever SETS a temps fort (lib/agents/conversion.ts, `tempsFortDe`): it never clears the one the user set by hand.
       if (a.creativite === CREATIVITE_TEMPS_FORT) valeurs.creativite = CREATIVITE_TEMPS_FORT;
       // The duration in the edit follows the generation duration (same rule as the interface actions, app/plans/actions.ts).
@@ -218,6 +221,7 @@ export const applicateurPlan: Applicateur = {
         titre: texte(a.titre)!.trim(),
         sceneId,
         description: texte(a.description)?.trim() || null,
+        moment: texte(a.moment)?.trim() || null,
         liaison: liaisonOuDefaut(a.liaison),
         creativite: a.creativite === CREATIVITE_TEMPS_FORT ? CREATIVITE_TEMPS_FORT : null,
         dureeMontageSecondes: duree,

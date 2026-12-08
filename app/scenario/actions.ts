@@ -153,3 +153,10 @@ export async function modifierTextePlan(planUuid: string, texte: string): Promis
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** Files a clip added by hand under a moment of the sequence. The clip's text, sheet and renders are untouched. */
+export async function rattacherPlanAuMoment(planUuid: string, moment: string) {
+  exiger(z.tuple([uuidSchema, texteSchema()]), [planUuid, moment]);
+  await db.update(plans).set({ moment: moment.trim() || null }).where(eq(plans.uuid, planUuid));
+  revalidatePath("/", "layout");
+}
