@@ -13,17 +13,17 @@ import type { PlanVue, SceneVue } from "@/lib/clips/screenplay-view";
 
 export const dynamic = "force-dynamic";
 
-/** The shoot: the work strip (scenes, clips as thumbnails, sheet and render states, additions and moves). It was the « Scénario » page before
- * that one became the text to read (`../scenario`, 2026-11-10). */
+/** The shoot: the work strip (scenes, clips as thumbnails, sheet and render states, additions and moves) and, in the same page, the screenplay of the
+ * whole film (`?vue=scenario`, where the former « Scénario » tab now leads). */
 export default async function TournagePage({
   params,
   searchParams,
 }: {
   params: Promise<{ projectId: string; episodeId: string }>;
-  searchParams: Promise<{ scene?: string }>;
+  searchParams: Promise<{ scene?: string; vue?: string }>;
 }) {
   const { projectId, episodeId } = await params;
-  const { scene } = await searchParams;
+  const { scene, vue } = await searchParams;
   const pid = Number(projectId);
   const eid = Number(episodeId);
   const base = `/p/${pid}/e/${eid}`;
@@ -91,5 +91,5 @@ export default async function TournagePage({
     nbDeveloppes: etat.nbDeveloppes,
   };
 
-  return <VueScenario projectId={pid} episodeId={eid} groupes={groupes} sceneInitiale={scene ?? null} ajout={ajout} ajoutScene={ajoutScene} fiches={fiches} />;
+  return <VueScenario projectId={pid} episodeId={eid} titreFilm={projet.nom} groupes={groupes} sceneInitiale={scene ?? null} modeInitial={vue === "scenario" ? "scenario" : "plans"} ajout={ajout} ajoutScene={ajoutScene} fiches={fiches} />;
 }

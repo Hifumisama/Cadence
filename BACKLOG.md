@@ -26,6 +26,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 3. **Fiche du film** (faible) : proposer des maquettes, la présentation actuelle ne convainc pas.
 
 ## À valider par toi (codé, pas encore vu en vrai)
+- **Tournage avec scénario intégré, 2026-12-08** (branche `tournage-scenario`) : l'onglet Scénario disparaît, « Lire le scénario du film » est dans Tournage (film entier, une action par ligne, numéros et durées en marge), textes agrandis. À voir : le défilement vers une scène, la sélection d'un passage, le tiroir « Détails », la lisibilité.
 - **Format scénario, 2026-12-08** (branche `scenario-filmable`) : `scenario-scene` (court) et `scenario-episode` écrivent actions et répliques dans l'ordre. Vu : duel rendu avec enchaînements, essai texte du port. À voir : un vrai projet de bout en bout, l'affichage des répliques dans le tiroir. Restes : ouvertures sans action, distances et contacts non tenus à l'image. Notes : `.scratch/skills/reprise.md`.
   - Ensuite, un étage à la fois : comparer Open H3 IR, un prompt écrit directement et le guide officiel MiniMax ; puis, si le placement reste mauvais, une image-clé (`.scratch/skills/codex-spatial.md`).
   - Démêler `scenario-episode` (moyen) : sortir insertion et correction dans un skill à part, avec sa propre sortie (le surplus est aujourd'hui jeté en silence).

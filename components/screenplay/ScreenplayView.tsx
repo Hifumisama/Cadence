@@ -13,7 +13,7 @@ import { Icone } from "@/components/ui/Icon";
 import { posterBackgroundImage } from "@/lib/posters/poster";
 import { cleDemande } from "@/lib/tasks/tasks";
 import { intentAffichee } from "@/lib/clips/intent";
-import { lireReplique } from "@/lib/clips/dialogue-line";
+import { blocsDeLecture } from "@/lib/clips/intent-reading";
 import { AIDE_TEMPS_FORT, LIBELLE_TEMPS_FORT } from "@/lib/h3ir/settings";
 import { LIBELLE_ETAT, LIBELLE_INTENTION_CHANGEE, cleScene, minutage, romain, type AjoutEnCours, type AjoutSceneEnCours, type PlanVue, type SceneVue } from "@/lib/clips/screenplay-view";
 import { MIME_PLAN, MIME_SCENE, PlanDeplacable, demarrerApercu, lire, marquerDepose, useEnGlissement, type ChargePlan } from "./DragDrop";
@@ -24,8 +24,11 @@ import { EcrireFiches } from "./WriteSheets";
 import { ModifierSceneButton } from "./EditSceneButton";
 import { AjouterScene, type CibleAjoutScene } from "./AddScene";
 import { SupprimerSceneButton } from "./DeleteSceneButton";
+import { VueLecture } from "./ReadingView";
 
 type Vue = "vignettes" | "liste";
+/** What the page shows under the band of scenes: the clips of the open scene, or the screenplay of the whole film. */
+type Mode = "plans" | "scenario";
 const CLE_VUE = "cadence:scenario-vue";
 const CLE_DESCRIPTIONS = "cadence:scenario-descriptions";
 
@@ -50,23 +53,26 @@ const ficheRedigee = (p: PlanVue) => p.etat === "brouillon" && p.statut !== "bro
 /** The message at the bottom of the screen. With `cle` and `planId`, a « Voir » link leads to this clip (move to another scene). */
 type Signal = { texte: string; cle?: string; planId?: number };
 
-/** The Scénario page: a band of scenes (only one open at a time), the header of the open scene, then its clips as thumbnails or as a list.
- * A click selects a clip and shows its description; a double-click or Enter opens its sheet. Everything is client-side: switching scene is
- * instant, and the choice stays in the URL (`?scene=`). */
+/** The Tournage page: a band of scenes, then either « Plans » (the open scene's header and its clips as thumbnails or as a list) or the screenplay
+ * of the whole film (VueLecture). In « Plans », a click selects a clip and shows its description; a double-click or Enter opens its sheet. Everything is
+ * client-side: switching scene is instant, and the choices stay in the URL (`?scene=`, `?vue=scenario`). */
 export function VueScenario({
   projectId,
   episodeId,
+  titreFilm,
   groupes,
   sceneInitiale,
+  modeInitial,
   ajout,
   ajoutScene,
   fiches,
 }: {
   projectId: number;
   episodeId: number;
-  /** Creativity and staging style of the project (Open H3 IR): what a scene inherits when it sets nothing. */
+  titreFilm: string;
   groupes: SceneVue[];
   sceneInitiale: string | null;
+  modeInitial: Mode;
   /** A clip being written (« Ajouter un plan »), or null. */
   ajout: AjoutEnCours | null;
   /** A scene being written (« Nouvelle scène »), or null. Only one addition at a time per film: clip or scene. */
@@ -78,6 +84,9 @@ export function VueScenario({
   const { taches, pret: tachesPretes } = useTaches();
   const [cle, setCle] = useState<string>(() => (sceneInitiale && groupes.some((g) => cleScene(g.id) === sceneInitiale) ? sceneInitiale : cleScene(groupes[0]?.id ?? null)));
   const [planSel, setPlanSel] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>(modeInitial);
+  /** In the screenplay, selecting a passage does not open the drawer: « Détails » does. */
+  const [details, setDetails] = useState(false);
   const aDesImages = groupes.some((g) => g.plans.some((p) => p.src));
   const [vue, setVue] = useState<Vue>(aDesImages ? "vignettes" : "liste");
   const [descriptions, setDescriptions] = useState(false);
@@ -128,15 +137,40 @@ export function VueScenario({
   const plan = courant?.plans.find((p) => p.id === planSel) ?? null;
   const idTabulation = plan?.id ?? courant?.plans[0]?.id ?? null;
 
-  const choisirScene = (k: string) => {
-    setCle(k);
-    setPlanSel(null);
+  const memoriserUrl = (k: string, m: Mode) => {
     try {
-      window.history.replaceState(null, "", `${window.location.pathname}?scene=${k}`);
+      window.history.replaceState(null, "", `${window.location.pathname}?scene=${k}${m === "scenario" ? "&vue=scenario" : ""}`);
     } catch {
       // the URL is only a convenience
     }
   };
+  const defilerVers = (k: string) => document.getElementById(`lecture-${k}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const choisirScene = (k: string) => {
+    setCle(k);
+    setPlanSel(null);
+    setDetails(false);
+    memoriserUrl(k, mode);
+    if (mode === "scenario") defilerVers(k);
+  };
+  const choisirMode = (m: Mode) => {
+    setMode(m);
+    setDetails(false);
+    setModeAjout(false);
+    if (m === "scenario") setPlanSel(null);
+    memoriserUrl(cle, m);
+  };
+  /** A passage of the screenplay: its scene becomes the open one, without scrolling. */
+  const choisirPassage = (g: SceneVue, p: PlanVue, avecDetails = false) => {
+    setCle(cleScene(g.id));
+    setPlanSel(p.id);
+    setDetails(avecDetails);
+    memoriserUrl(cleScene(g.id), mode);
+  };
+  // Arriving on the screenplay with a scene in the address: we land on it.
+  useEffect(() => {
+    if (modeInitial === "scenario" && sceneInitiale) defilerVers(sceneInitiale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** « III · La Fuite », ou « Sans scène ». */
   const libelleScene = (g: SceneVue) => (g.id != null ? `${romain(groupes.indexOf(g) + 1)} · ${g.titre}` : g.titre);
@@ -161,11 +195,16 @@ export function VueScenario({
 
   // The open scene re-centers in the band; focus follows it when navigating the band by keyboard.
   useEffect(() => {
-    const onglet = rail.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    onglet?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    const bande = rail.current;
+    const onglet = bande?.querySelector<HTMLElement>('[aria-selected="true"]');
+    // Only the band scrolls: selecting a passage far down the screenplay must not bring the page back up.
+    if (bande && onglet) {
+      const ecart = onglet.getBoundingClientRect().left - bande.getBoundingClientRect().left;
+      bande.scrollTo({ left: bande.scrollLeft + ecart - (bande.clientWidth - onglet.offsetWidth) / 2, behavior: "smooth" });
+    }
     if (focusRail.current) {
       focusRail.current = false;
-      onglet?.focus();
+      onglet?.focus({ preventScroll: true });
     }
   }, [cleCourante]);
 
@@ -186,10 +225,11 @@ export function VueScenario({
       if ((e.target as HTMLElement | null)?.closest?.('[role="tab"]')) return;
       if (e.key === "Escape") {
         if (modeAjout) setModeAjout(false);
+        else if (details) setDetails(false);
         else if (planSel != null) setPlanSel(null);
         return;
       }
-      if (courant.plans.length === 0) return;
+      if (mode === "scenario" || courant.plans.length === 0) return;
       const i = courant.plans.findIndex((p) => p.id === planSel);
       const suivant = e.key === "ArrowRight" || (vue === "liste" && i !== -1 && e.key === "ArrowDown");
       const precedent = e.key === "ArrowLeft" || (vue === "liste" && i !== -1 && e.key === "ArrowUp");
@@ -200,7 +240,7 @@ export function VueScenario({
     };
     document.addEventListener("keydown", touche);
     return () => document.removeEventListener("keydown", touche);
-  }, [courant, planSel, vue, modeAjout]);
+  }, [courant, planSel, vue, modeAjout, mode, details]);
 
   if (!courant) {
     return (
@@ -258,12 +298,12 @@ export function VueScenario({
   // « Ajouter un plan » is a TOOL: the button makes « + » buttons appear between the clips, we click the one where the clip should be born, and the popup opens
   // on that place. An empty scene has only one possible place: the button opens the popup directly. `i` = the clip BEFORE which we insert (i = number of
   // clips: at the end). At the start of a scene, the place is « after the last clip of the scenes before it » (or at the start of the film).
-  const choisirPlace = (i: number) => {
-    const avant = i > 0 ? courant.plans[i - 1] : groupes.slice(0, indexCourant).reverse().flatMap((g) => g.plans.slice(-1))[0];
+  const choisirPlace = (i: number, scene: SceneVue = courant) => {
+    const avant = i > 0 ? scene.plans[i - 1] : groupes.slice(0, groupes.indexOf(scene)).reverse().flatMap((g) => g.plans.slice(-1))[0];
     setCibleAjout({
       insertion: avant ? { apresPlanUuid: avant.uuid } : { debut: true },
-      sceneId: courant.id,
-      scene: libelleScene(courant),
+      sceneId: scene.id,
+      scene: libelleScene(scene),
       apres: avant ? `Après le plan ${pad(avant.position)} · ${avant.titre}` : "Au début du film",
     });
     setModeAjout(false);
@@ -386,6 +426,28 @@ export function VueScenario({
         </button>
       </nav>
 
+      <div className="sc-choix" role="group" aria-label="Que veux-tu voir ?">
+        <button type="button" aria-pressed={mode === "plans"} onClick={() => choisirMode("plans")}>
+          Plans
+        </button>
+        <button type="button" aria-pressed={mode === "scenario"} onClick={() => choisirMode("scenario")}>
+          Lire le scénario du film
+        </button>
+      </div>
+
+      {mode === "scenario" ? (
+        <VueLecture
+          titreFilm={titreFilm}
+          groupes={groupes}
+          ajout={ajout}
+          occupe={occupe}
+          planSel={planSel}
+          onSelection={(g, p) => choisirPassage(g, p)}
+          onDetails={(g, p) => choisirPassage(g, p, true)}
+          onChoisirScene={choisirScene}
+          onInserer={(g, i) => choisirPlace(i, g)}
+        />
+      ) : (
       <div id="sc-panneau" role="tabpanel" aria-label={`Scène : ${courant.titre}`} className="sc-panneau">
         <section className="sc-entete">
           <div className="sc-entete-titre">
@@ -553,10 +615,13 @@ export function VueScenario({
           )}
         </div>
       </div>
+      )}
 
       <AjouterScene projectId={projectId} episodeId={episodeId} cible={cibleScene} onFermer={() => setCibleScene(null)} onLance={() => setSignal({ texte: "Scène en cours d'écriture : suivi dans la file des tâches." })} />
 
-      {plan ? <TiroirPlan key={plan.id} projectId={projectId} plan={plan} onFermer={() => setPlanSel(null)} onOuvrir={() => ouvrir(plan)} /> : null}
+      {plan && (mode === "plans" || details) ? (
+        <TiroirPlan key={plan.id} projectId={projectId} plan={plan} onFermer={() => (mode === "plans" ? setPlanSel(null) : setDetails(false))} onOuvrir={() => ouvrir(plan)} />
+      ) : null}
 
       <EcrireFiches
         projectId={projectId}
@@ -694,6 +759,7 @@ function CarteScene({
   const [recu, setRecu] = useState(false);
   const [, startTransition] = useTransition();
   const { enDrag, debut: debutDrag, fin } = useEnGlissement();
+  const modifies = g.plans.filter((p) => p.intentionChangee).length;
   const reinit = () => {
     setRepere(null);
     setRecoitPlan(false);
@@ -768,6 +834,11 @@ function CarteScene({
         <span className="sc-carte-meta num">
           {minutage(debut)} · {pluriel(g.plans.length, "plan")}
         </span>
+        {modifies > 0 ? (
+          <span className="sc-carte-modifies">
+            {pluriel(modifies, "texte")} modifié{modifies > 1 ? "s" : ""}
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -778,17 +849,16 @@ function Deroulement({ texte }: { texte: string }) {
   if (!texte) return <p className="sc-description is-vide">Pas encore de description.</p>;
   return (
     <div className="sc-description">
-      {texte.split("\n").filter((l) => l.trim()).map((ligne, i) => {
-        const r = lireReplique(ligne);
-        return r ? (
+      {blocsDeLecture(texte).map((b, i) =>
+        b.type === "replique" ? (
           <p key={i} className="sc-replique">
-            <span className="sc-locuteur">{r.nom}</span>
-            {r.texte}
+            <span className="sc-locuteur">{b.perso}</span>
+            {b.texte}
           </p>
         ) : (
-          <p key={i}>{ligne}</p>
-        );
-      })}
+          <p key={i}>{b.texte}</p>
+        ),
+      )}
     </div>
   );
 }
