@@ -21,6 +21,8 @@ import { normaliserQuestions } from "../../lib/agents/chat-questions";
 import { lireConception } from "../../lib/projects/design-db";
 import { creerRun } from "../../lib/agents/runs";
 import { ecrireAfficheEtGenerer } from "../../lib/agents/poster-clap";
+import { BUT_PROMPT_FICHE } from "../../lib/agents/sheet-prompt";
+import { ecrirePromptFiche } from "../../lib/agents/sheet-prompt-db";
 import { BUT_ESSAI, ecrireEssaiTraduit, terminerEssaiSansPrompt } from "../../lib/agents/asset-attempt";
 import { VARIANTE_AFFICHE } from "../../lib/llm/variants";
 import type { ChangementBrut } from "../../lib/agents/changes";
@@ -73,7 +75,8 @@ import { ecrireReferencesPlan } from "../../lib/h3ir/references-write";
  * - `tour`        : either the coverage grid of a message (skill `couverture-entretien`, which then posts the agent's turn), or the agent's message, which joins the conversation (`briefPret` is decided in code);
  * - `brief`       : a DRAFT brief is written (never over a validated brief);
  * - `proposition` : the changes are built IN CODE from the skill's JSON;
- * - `affiche`     : the clap poster (lib/agents/poster-clap.ts): the written prompt launches the image generation. */
+ * - `affiche`     : the clap poster (lib/agents/poster-clap.ts): the written prompt launches the image generation;
+ * - `prompt-fiche`: the registry asset of a validated mini sheet is written (lib/agents/sheet-prompt.ts). */
 
 type RunAgent = typeof agentRuns.$inferSelect;
 type OptionsRunAgent = { modele?: string; variante?: string; position?: Position; sceneVoisineId?: number | null; place?: PlaceScene };
@@ -90,6 +93,11 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
   if (run.but === "affiche") {
     if (run.projectId == null) throw new Error("Affiche sans projet.");
     return ecrireAfficheEtGenerer(tx, run.projectId, json as { promptGeneration?: unknown });
+  }
+  // The prompt of a character or a set, started when its mini sheet was validated (lib/agents/sheet-prompt.ts).
+  if (run.but === BUT_PROMPT_FICHE) {
+    if (run.projectId == null) throw new Error("Prompt de fiche sans projet.");
+    return ecrirePromptFiche(tx, run.projectId, run.options, json as { promptGeneration?: unknown });
   }
   // An attempt at an asset's sheet: the translated prompt launches the attempt in the image queue.
   if (run.but === BUT_ESSAI) return ecrireEssaiTraduit(tx, run.options, json as { promptGeneration?: unknown });

@@ -12,6 +12,7 @@ import { accrocheEntretien } from "./hook";
 import { type Fiche, entreeNotes, ficheVersBrief } from "./sheet";
 import { ecrireConception, ouvertureConcue, lireConception } from "../projects/design-db";
 import { creerRun } from "./runs";
+import { lancerPromptFiche } from "./sheet-prompt-db";
 import { choixActif, selectionValide, formulerReponse } from "./choice";
 import { enregistrerFiche, ficheCourante } from "./sheet-db";
 import { conceptionApresDecision, ficheApresDecision, messageDecision, normaliserCarteChangement } from "./chat-change";
@@ -241,12 +242,18 @@ async function sheetAction(conversationUuid: string, decide: Decide): Promise<Re
 /** « Valider » on a mini sheet card: the code checks the values and writes them into the film sheet, then the validation joins the
  * history (lib/agents/sheet-actions.ts). */
 export async function validerFiche(conversationUuid: string, validation: SheetValidation): Promise<Resultat<{ runUuid: string }>> {
-  return sheetAction(conversationUuid, async (tx, conv, history) => {
+  const resultat = await sheetAction(conversationUuid, async (tx, conv, history) => {
     const decided = decideValidation(history, await ficheCourante(tx, conv), validation, new Date().toISOString());
     if (!decided.ok) return ERR(decided.error);
     await enregistrerFiche(tx, conv, decided.fiche, [...history, decided.message].filter((m) => m.role === "user"));
     return { ok: true, message: decided.message };
   });
+  if (!resultat.ok) return resultat;
+  // Once the validation is written: its image prompt starts now (sheet-prompt.ts). A failure here never undoes the validation, the
+  // preparation's registry step writes what is missing.
+  const conv = await conversationParUuid(conversationUuid);
+  if (conv) await lancerPromptFiche(db, conv.projectId, validation.cible, validation.valeurs.nom).catch((err) => console.error("Prompt de fiche non lancé :", err));
+  return resultat;
 }
 
 /** « Plus tard » on a mini sheet card: nothing is written, the point falls back to the ordinary details. Also « Garder l'ancienne » on

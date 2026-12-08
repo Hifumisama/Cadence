@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { agentRuns } from "../db/schema";
+import { ordreFileLlm } from "../lib/agents/runs";
 import { annulationDemandeeLlm, finirAnnulationLlm } from "../lib/tasks/cancellation-db";
 import { CORPS_SANS_REFLEXION } from "../lib/llm/config";
 import { modeleEffectifPourSkill } from "../lib/llm/model-chosen";
@@ -27,19 +28,16 @@ const INTERVALLE_PROGRESSION_MS = 1_000;
 
 export type AgentRun = typeof agentRuns.$inferSelect;
 
-/** The oldest pending call (FIFO), or null. The worker compares it with the
+/** The next pending call (`ordreFileLlm`), or null. The worker compares it with the
  * images and videos (worker/scheduler.ts) before choosing. A call whose options carry
  * `suspendu: true` is never taken on its own: the end-to-end tests
  * handle it themselves with a fake model, without racing against the dev worker. */
 export async function prochaineTacheLlmEnAttente(): Promise<AgentRun | null> {
-  const [run] = await db
+  const enAttente = await db
     .select()
     .from(agentRuns)
-    .where(and(eq(agentRuns.statut, "en_attente"), sql`coalesce(${agentRuns.options}->>'suspendu', 'false') <> 'true'`))
-    // The steps of a request (iteration) first: see worker/scheduler.ts.
-    .orderBy(sql`(${agentRuns.demandeId} is null)`, agentRuns.createdAt, agentRuns.id)
-    .limit(1);
-  return run ?? null;
+    .where(and(eq(agentRuns.statut, "en_attente"), sql`coalesce(${agentRuns.options}->>'suspendu', 'false') <> 'true'`));
+  return enAttente.sort(ordreFileLlm)[0] ?? null;
 }
 
 /** The LLM server has been unreachable for too long: the pending calls fail (instead of waiting

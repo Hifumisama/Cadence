@@ -1,13 +1,14 @@
-import { and, asc, count, eq, lt } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { agentRuns, assetGenerations } from "../../db/schema";
 import type { Tx } from "../clips/clip-order";
+import { BUT_PROMPT_FICHE } from "./sheet-prompt";
 import type { EtatTache } from "./types";
 
 /** LLM tasks of the agent system (agent_runs): queuing and reading the state. */
 
 type DbOuTx = typeof db | Tx;
-export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai";
+export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "prompt-fiche";
 
 export async function creerRun(
   d: DbOuTx,
@@ -44,6 +45,14 @@ export async function creerRun(
   return run!;
 }
 
+/** The order the worker takes the pending calls in: the steps of a request first (see worker/scheduler.ts), the prompts of the validated
+ * sheets (sheet-prompt.ts) after everything else, so that an interview turn never waits behind them; then FIFO. Pure. */
+export function ordreFileLlm(a: RangFileLlm, b: RangFileLlm): number {
+  const palier = (r: RangFileLlm) => (r.demandeId != null ? 0 : r.but === BUT_PROMPT_FICHE ? 2 : 1);
+  return palier(a) - palier(b) || a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id;
+}
+type RangFileLlm = { id: number; createdAt: Date; demandeId: number | null; but: string | null };
+
 /** A task's state for the interface; `positionFile` = rank among the pending GPU tasks
  * that go before it (images first, then older LLM calls; the video goes after). */
 export async function etatTache(runId: number | null): Promise<EtatTache | null> {
@@ -53,11 +62,8 @@ export async function etatTache(runId: number | null): Promise<EtatTache | null>
   let positionFile: number | null = null;
   if (r.statut === "en_attente") {
     const [{ n: images } = { n: 0 }] = await db.select({ n: count() }).from(assetGenerations).where(eq(assetGenerations.statut, "en_attente"));
-    const [{ n: avant } = { n: 0 }] = await db
-      .select({ n: count() })
-      .from(agentRuns)
-      .where(and(eq(agentRuns.statut, "en_attente"), lt(agentRuns.id, r.id)));
-    positionFile = images + avant + 1;
+    const attente = await lireFileLlm();
+    positionFile = images + attente.filter((x) => ordreFileLlm(x, r) < 0).length + 1;
   }
   return {
     runUuid: r.uuid,
@@ -71,16 +77,14 @@ export async function etatTache(runId: number | null): Promise<EtatTache | null>
   };
 }
 
+const lireFileLlm = () => db.select({ id: agentRuns.id, createdAt: agentRuns.createdAt, demandeId: agentRuns.demandeId, but: agentRuns.but }).from(agentRuns).where(eq(agentRuns.statut, "en_attente"));
+
 /** The rank of EACH pending agent task in the GPU queue (1 = next), in the order
  * the worker takes them: pending images go first, then the LLM calls from oldest to
  * newest. A single read for a whole batch. */
 export async function positionsFile(): Promise<Map<number, number>> {
   const [{ n: images } = { n: 0 }] = await db.select({ n: count() }).from(assetGenerations).where(eq(assetGenerations.statut, "en_attente"));
-  const attente = await db
-    .select({ id: agentRuns.id })
-    .from(agentRuns)
-    .where(eq(agentRuns.statut, "en_attente"))
-    .orderBy(asc(agentRuns.createdAt), asc(agentRuns.id));
+  const attente = (await lireFileLlm()).sort(ordreFileLlm);
   return new Map(attente.map((r, i) => [r.id, Number(images) + i + 1]));
 }
 

@@ -43,6 +43,7 @@ const LIBELLE_BUT: Record<EtatTache["but"], string> = {
   proposition: "L'agent prépare la proposition…",
   affiche: "L'agent écrit le prompt de l'affiche…",
   essai: "L'agent traduit ta consigne en prompt…",
+  "prompt-fiche": "L'agent écrit le prompt d'une fiche…",
 };
 
 /** What we say about an agent task: queue, work in progress (with the token counter,
