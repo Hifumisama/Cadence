@@ -114,89 +114,6 @@
 .cn-fiche-tete h2 { margin: 0; }
 .cn-clap-synopsis { margin-top: 14px; }
 
-/* Séquence des moments du film (FilmSequence) : cartes numérotées, repère de temps approximatif, vue « Par actes » / « Plans directs ». */
-.fs { display: grid; gap: 10px; min-width: 0; }
-.fs-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
-.fs-resume { margin: 0; font-size: calc(12.5px * var(--cn-echelle, 1)); color: var(--ink-3); }
-.fs-statut.is-fourni, .fs-statut.is-delegue { color: var(--or); }
-.fs-statut.is-deduit { font-style: italic; }
-.fs-bascule { display: inline-flex; border: 1px solid var(--line-strong); }
-.fs-bascule button { appearance: none; font: inherit; font-size: calc(12.5px * var(--cn-echelle, 1)); padding: 5px 12px; background: transparent; color: var(--ink-3); border: 0; cursor: pointer; }
-.fs-bascule button + button { border-left: 1px solid var(--line-strong); }
-.fs-bascule button[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
-.fs-bascule button:focus-visible { outline: 2px solid var(--or-glow); outline-offset: 1px; }
-.fs-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.fs-liste li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); }
-.fs-num { font-family: var(--font-mono), monospace; font-size: calc(12px * var(--cn-echelle, 1)); color: var(--ink-4); }
-.fs-corps { display: grid; gap: 2px; min-width: 0; }
-.fs-temps { font-family: var(--font-mono), monospace; font-size: calc(11.5px * var(--cn-echelle, 1)); color: var(--ink-4); }
-.fs-texte { font-size: calc(14px * var(--cn-echelle, 1)); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
-.fs-acte { display: grid; gap: 6px; }
-.fs-acte h4 { margin: 4px 0 0; font-size: calc(12px * var(--cn-echelle, 1)); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-4); font-weight: 500; }
-.fs-note, .fs-vide { margin: 0; font-size: calc(12.5px * var(--cn-echelle, 1)); color: var(--ink-4); }
-.fs.is-compact { gap: 6px; margin-top: 4px; }
-/* Inside the notes sheet, the `.cn-notes li` / `li span` rules must not reach the sequence: three classes outweigh them. */
-.fs.is-compact .fs-liste li { padding: 6px 8px; gap: 8px; border: 1px solid var(--line); background: var(--surface-2); transition: none; }
-.fs.is-compact .fs-resume span { font-size: inherit; white-space: normal; }
-.fs.is-compact .fs-statut.is-fourni, .fs.is-compact .fs-statut.is-delegue { color: var(--or); }
-.fs.is-compact .fs-statut.is-deduit { color: var(--ink-3); }
-.fs.is-compact .fs-num { font-size: calc(12px * var(--cn-echelle, 1)); color: var(--ink-4); white-space: normal; }
-.fs.is-compact .fs-corps { white-space: normal; }
-.fs.is-compact .fs-temps { font-size: calc(11.5px * var(--cn-echelle, 1)); color: var(--ink-4); }
-.fs.is-compact .fs-texte { font-size: calc(13px * var(--cn-echelle, 1)); color: var(--ink-2); white-space: normal; }
-
-/* Synopsis du film (FilmSynopsis) : une fiche de film en grande fenêtre (maquette 2026-11-18), lisible jusqu'à la largeur d'un téléphone. */
-.fsy-ouvrir { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-color: var(--or-soft); color: var(--or-glow); font-weight: 600; }
-dialog.fsy { width: min(1080px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line-strong); border-radius: 16px; background: #16161c; color: var(--ink-2); overflow: hidden; }
-dialog.fsy[open] { display: flex; flex-direction: column; }
-dialog.fsy::backdrop { background: rgba(8, 8, 11, 0.82); }
-.fsy-tete { display: flex; align-items: flex-start; gap: 24px; padding: 26px 30px 20px; border-bottom: 1px solid var(--line); }
-.fsy-entete { flex: 1 1 auto; min-width: 0; display: grid; gap: 10px; }
-.fsy-sur { margin: 0; font-family: var(--font-mono), monospace; font-size: calc(12px * var(--cn-echelle, 1)); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-4); }
-.fsy-rubrique { margin: 10px 0 0; font-family: var(--font-mono), monospace; font-size: calc(11px * var(--cn-echelle, 1)); letter-spacing: 0.18em; text-transform: uppercase; color: var(--or); }
-dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-size: 34px; line-height: 1.15; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink); }
-.fsy-pitch { margin: 0; max-width: 68ch; font-size: calc(17px * var(--cn-echelle, 1)); line-height: 1.55; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.fsy-etiquettes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.fsy-etiquettes li { font-size: calc(13px * var(--cn-echelle, 1)); padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
-.fsy-etiquettes li.is-manque { background: transparent; border: 1px dashed var(--or-soft); color: var(--or-glow); }
-.fsy-fermer { flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink-2); cursor: pointer; }
-.fsy-fermer:hover { color: var(--ink); border-color: var(--ink-4); }
-.fsy-fermer:focus-visible { outline: 2px solid var(--or-glow); outline-offset: 2px; }
-.fsy-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-.fsy-colonne { padding: 20px 28px 26px; display: grid; gap: 4px; align-content: start; min-width: 0; }
-.fsy-sequence { border-right: 1px solid var(--line); gap: 12px; }
-.fsy-sequence h3, .fsy-bloc h3 { margin: 0 0 10px; font-size: calc(15px * var(--cn-echelle, 1)); font-weight: 600; color: var(--ink); letter-spacing: 0; text-transform: none; }
-.fsy-sequence h3 { margin: 0; }
-.fsy-bloc { padding: 12px 0; border-bottom: 1px solid var(--line); }
-.fsy-bloc:first-child { padding-top: 0; }
-.fsy-bloc:last-child { border-bottom: 0; }
-.fsy-texte { margin: 0; font-size: calc(14px * var(--cn-echelle, 1)); line-height: 1.55; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.fsy-discret { margin: 0; font-size: calc(13px * var(--cn-echelle, 1)); color: var(--ink-3); }
-.fsy-entrees { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.fsy-entrees li { display: grid; gap: 2px; font-size: calc(14px * var(--cn-echelle, 1)); line-height: 1.45; }
-.fsy-entrees b { font-weight: 600; color: var(--ink); }
-.fsy-entrees span { color: var(--ink-3); overflow-wrap: anywhere; }
-.fsy-extra { font-size: calc(13px * var(--cn-echelle, 1)); color: var(--ink-4); }
-/* La séquence dans le Synopsis : une liste légère, par actes (libellé et plage de temps à gauche, moments à droite). */
-.fsy .fs-liste { gap: 8px; }
-.fsy .fs-liste li { padding: 0; border: 0; background: none; gap: 10px; }
-.fsy .fs-acte { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 4px 0; }
-.fsy .fs-acte h4 { margin: 2px 0 0; display: grid; gap: 2px; color: var(--ink-2); font-size: calc(12px * var(--cn-echelle, 1)); }
-.fsy .fs-acte h4 small { font-size: calc(12px * var(--cn-echelle, 1)); letter-spacing: 0; text-transform: none; color: var(--ink-4); font-variant-numeric: tabular-nums; }
-.fsy .fs-acte .fs-liste { border-left: 2px solid var(--line-strong); padding-left: 14px; }
-.fsy .fs-acte .fs-temps { display: none; }
-.fsy .fs-texte { color: var(--ink); }
-
-@media (max-width: 760px) {
-  dialog.fsy { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
-  .fsy-tete { padding: 16px 16px 14px; gap: 12px; }
-  dialog.fsy h2 { font-size: 24px; }
-  .fsy-pitch { font-size: calc(15px * var(--cn-echelle, 1)); }
-  .fsy-corps { grid-template-columns: 1fr; }
-  .fsy-sequence { border-right: 0; border-bottom: 1px solid var(--line); }
-  .fsy-colonne { padding: 16px; }
-}
-
 /* Rail de l'entretien (maquette 2026-11-18) : la Fiche du film, puis « Où on en est » (les étapes du déroulé). Le détail est dans la Fiche du film. */
 .cn-entretien { grid-template-columns: minmax(0, 1fr) 300px; }
 .cn-rail { position: sticky; top: calc(var(--cn-haut, 64px) + 132px); display: grid; gap: 22px; padding: 20px 18px; border-left: 1px solid var(--line); background: rgba(22, 22, 28, 0.92); }
@@ -309,10 +226,6 @@ dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-
   .cs-note { margin-left: 0; }
 }
 
-/* The strong moment in the synopsis sequence. */
-.fs-texte.is-fort { color: var(--or-glow); }
-.fs-fort { font-size: calc(12px * var(--cn-echelle, 1)); color: var(--or); }
-
 /* Material gauge on the sequence card (mock-up C7). */
 .cs-matiere { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .cs-matiere-tete { display: flex; align-items: baseline; gap: 10px; }
@@ -331,8 +244,6 @@ dialog.fsy h2 { margin: 0; font-family: var(--font-brand), Georgia, serif; font-
 .cn-nuancier span { width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.12); }
 .cn-nuancier-noms { color: var(--ink-4); }
 .cn-choix-autres { margin-top: 10px; }
-.fsy-nuancier { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 6px; }
-.fsy-nuancier span { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.12); }
 
 /* A message sent by a card: a discreet line instead of a bubble. */
 .cn-trace { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; margin: 0; max-width: 80%; font-size: calc(12.5px * var(--cn-echelle, 1)); color: var(--or); }

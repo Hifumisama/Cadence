@@ -19,7 +19,7 @@ import { MESSAGE_ARRET } from "@/lib/agents/sheet";
 import { MESSAGE_VALIDER_SYNOPSIS, etatSynopsis } from "@/lib/agents/chat-synopsis";
 import { ChatSheet, SheetTrace } from "./ChatSheet";
 import { ChatSynopsis } from "./ChatSynopsis";
-import { FilmSynopsis } from "./FilmSynopsis";
+import { FilmSheet } from "./FilmSheet";
 
 /** « Scénario » scene: the interview with the screenwriter. The engine is that of the existing intake interview (notes sheet kept by the
  * code, one turn of the agent = one task in the queue); only the presentation changes: a thread of messages, and beside it the notes sheet, which
@@ -164,6 +164,12 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
     saisie.current?.focus();
   };
 
+  /** « En parler au scénariste » (film sheet): starts the answer, without overwriting what is being typed. */
+  const parler = (debut: string) => {
+    setTexte((t) => t || debut);
+    saisie.current?.focus();
+  };
+
   return (
     <>
       <EnteteScene acte="Acte 06" titre={<>Raconte-moi l’<em>histoire</em>.</>} sous="Le cadre est posé. Reste l’essentiel : ce que tu veux raconter. Réponds comme tu le sens, même en vrac : le scénariste s’occupe du reste." />
@@ -272,7 +278,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
         </div>
 
         <aside className="cn-rail" aria-label="Où on en est">
-          {conv.synopsis ? <FilmSynopsis synopsis={conv.synopsis} /> : null}
+          {conv.synopsis ? <FilmSheet synopsis={conv.synopsis} onDiscuss={parler} /> : null}
           <OuOnEnEst avancee={conv.avancee} />
           {conv.briefPret && !actif ? (
             <div className="cn-pret" role="status">

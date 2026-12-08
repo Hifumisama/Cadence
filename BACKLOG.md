@@ -23,12 +23,12 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
       - Avec les retours T20-T23 : questions « X ou Y » en réponses rapides ; carte palette dès qu'une tenue ou un décor n'a pas ses couleurs.
 2. **Fiches de référence d'assets** (moyen) : prompts des personnages et des décors. Cadrer ce qu'il faut à l'auteur (se représenter) et au modèle (informations visuelles et techniques précises).
    - Décidé : écrire le prompt de chaque asset dès la validation de sa fiche, un appel par asset, sans attendre la fin de l'entretien.
-3. **Fiche du film** (faible) : proposer des maquettes, la présentation actuelle ne convainc pas.
 
 ## À valider par toi (codé, pas encore vu en vrai)
 - **Format scénario, 2026-12-08** (branche `scenario-filmable`) : `scenario-scene` (court) et `scenario-episode` écrivent actions et répliques dans l'ordre. Vu : duel rendu avec enchaînements, essai texte du port. À voir : un vrai projet de bout en bout, l'affichage des répliques dans le tiroir. Restes : ouvertures sans action, distances et contacts non tenus à l'image. Notes : `.scratch/skills/reprise.md`.
   - Ensuite, un étage à la fois : comparer Open H3 IR, un prompt écrit directement et le guide officiel MiniMax ; puis, si le placement reste mauvais, une image-clé (`.scratch/skills/codex-spatial.md`).
   - Démêler `scenario-episode` (moyen) : sortir insertion et correction dans un skill à part, avec sa propre sortie (le surplus est aujourd'hui jeté en silence).
+- **Fiche du film plein écran, à onglets** (maquette « Opus 3 », branche `Hifumisama/fiche-du-film`). À voir dans l'entretien du Chevalier Pixel : les onglets (flèches comprises), Échap, le message à moitié tapé conservé, « En parler au scénariste », et « Par scènes » sur un projet déjà découpé. La carte « La fin » dit seulement qui l'a tranchée : son texte n'est pas noté à part.
 - **Entretien fiable, 2026-12-04** (branche `entretien-fiable`, pas sur `main`). Parti d'un entretien observé tour par tour (fixture `lib/agents/fixtures/entretien-lion.json`). À vérifier dans un vrai entretien :
   - valider le synopsis n'ouvre pas de carte « changement de direction » et la fin déjà dite reste ; cliquer sur une carte n'en rouvre pas ;
   - les moments ne sont validés que par le bouton, un « ça me va » juste sous la carte, ou des moments écrits par toi ; la séquence garde ta fin ;

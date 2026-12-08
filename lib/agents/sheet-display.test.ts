@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ORDRE_NOTES, notesPourAffichage, resumerSection, synopsisPourAffichage } from "./sheet-display";
+import { ORDRE_NOTES, entreeDeFiche, notesPourAffichage, resumerSection, synopsisPourAffichage } from "./sheet-display";
 import { FICHE_VIDE, type Fiche } from "./sheet";
 
 test("fiche vide : tous les essentiels, absents, rien d'autre", () => {
@@ -125,11 +125,42 @@ test("synopsis : toute la fiche, choix de la conception compris ; titre provisoi
   assert.equal(s.arc, "Une cartographe retrouve une carte.");
   assert.equal(s.fin, "Laissée au scénariste.");
   assert.deepEqual([s.genreTon, s.dureeSecondes, s.style, s.langue], ["Drame", 30, "Gravure", "Français"]);
-  assert.deepEqual(s.personnages, [{ nom: "Maya", detail: "héroïne.", extra: "Tenue : bleu." }]);
-  assert.deepEqual(s.lieux, [{ nom: "Le port", detail: "", extra: "aube." }]);
+  assert.deepEqual(s.personnages, [{ nom: "Maya", detail: "héroïne.", role: "héroïne", champs: [{ libelle: "Tenue", texte: "Bleu" }] }]);
+  assert.deepEqual(s.lieux, [{ nom: "Le port", detail: "", role: "", champs: [{ libelle: "Lumière", texte: "Aube" }] }]);
+  assert.deepEqual(s.scenes, []);
   assert.deepEqual([s.elements, s.episodes], [[], []]);
   assert.equal(s.sequence.moments.length, 3);
   assert.equal(s.sequence.status, "fourni");
   assert.equal(synopsisPourAffichage({ contenu: { titre: "La carte" }, statuts: {} }).titre, "La carte");
   assert.equal(synopsisPourAffichage({ contenu: { dureeEpisodeSecondes: "60" }, statuts: {} }).dureeSecondes, null);
+});
+
+test("personnage et décor avec mini fiche validée : les champs de la fiche, les vides tus", () => {
+  const maya = entreeDeFiche("personnages", {
+    nom: "Maya",
+    role: "héroïne",
+    apparence: "Mince, cheveux courts",
+    tenue: { evolution: "perd sa cape" },
+    visuel: { nature: "humanoide", age: "26–45 ans", genre: "Femme", silhouette: "mince", visage: "", cheveux: "courts", tenue: { pieces: [{ piece: "cape", role: "principale" }], matieres: "" }, accessoires: [], signe: "", pouvoirs: [], palette: [{ role: "principale", nom: "Bleu nuit", hex: "#102040" }] },
+  });
+  assert.deepEqual([maya.detail, maya.role], ["héroïne, 26–45 ans.", "héroïne · 26–45 ans"]);
+  assert.deepEqual(maya.champs!.map((c) => c.libelle), ["Âge", "Genre", "Silhouette", "Cheveux", "Tenue", "Évolution"]);
+
+  const port = entreeDeFiche("lieux", {
+    nom: "Le port",
+    description: "Un quai brumeux",
+    statut: "fourni",
+    aspect: { ambiance: "calme" },
+    visuel: { nature: "lieu", description: "Un quai brumeux", lumiere: "lanternes", matieres: "pierre", moment: "nuit", palette: [{ role: "ciel", nom: "Encre", hex: "#101020" }] },
+  });
+  assert.deepEqual([port.detail, port.role], ["Un quai brumeux.", "nuit · donné par toi"]);
+  assert.deepEqual(port.champs, [{ libelle: "Lumière", texte: "Nuit · lanternes" }, { libelle: "Matières", texte: "Pierre" }, { libelle: "Ambiance", texte: "Calme" }]);
+});
+
+test("sans mini fiche (ou illisible) : les champs des notes ; un effet dit sa nature", () => {
+  const kaori = entreeDeFiche("personnages", { nom: "Kaori", role: "rivale", apparence: "grande", visuel: { nature: "inconnue" }, tenue: { accessoires: "un éventail" }, reconnaissable: "une cicatrice" });
+  assert.equal(kaori.detail, "rivale, grande.");
+  assert.deepEqual(kaori.champs, [{ libelle: "Accessoires", texte: "Un éventail" }, { libelle: "Signe distinctif", texte: "Une cicatrice" }]);
+  const souffle = entreeDeFiche("elements", { nom: "Le souffle", nature: "vfx", description: "une rafale", comportement: "tourbillonne" });
+  assert.deepEqual([souffle.detail, souffle.role, souffle.champs], ["une rafale.", "effet", [{ libelle: "Comportement", texte: "Tourbillonne" }]]);
 });

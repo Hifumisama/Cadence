@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSequence, formatTime, timeLabel } from "./sequence-display";
+import { buildScenes, buildSequence, formatTime, timeLabel } from "./sequence-display";
 
 const moments = (n: number) => Array.from({ length: n }, (_, i) => `Moment ${i + 1}.`);
 
@@ -24,19 +24,10 @@ test("moins de moments que la durée n'en demande : le manque est compté", () =
   assert.deepEqual([s.expected, s.missing, s.statusLabel], [12, 7, "laissés au scénariste"]);
 });
 
-test("par actes : trois tiers égaux dès trois moments, rien en dessous", () => {
-  assert.deepEqual(buildSequence({ moments: moments(2) }, "fourni").thirds, []);
-  const sept = buildSequence({ moments: moments(7) }, "fourni").thirds;
-  assert.deepEqual(sept.map((g) => [g.label, g.moments.map((m) => m.number)]), [["Début", [1, 2, 3]], ["Milieu", [4, 5]], ["Fin", [6, 7]]]);
-  const douze = buildSequence({ moments: moments(12) }, "fourni").thirds;
-  assert.deepEqual(douze.map((g) => g.moments.length), [4, 4, 4]);
-  assert.equal(douze.flatMap((g) => g.moments).length, 12, "aucun moment perdu ni doublé");
-});
-
 test("vide ou malformé : aucun moment, statut absent", () => {
   for (const v of [undefined, "texte", ["", "  ", 3]]) {
     const s = buildSequence({ moments: v }, "fourni");
-    assert.deepEqual([s.moments, s.status, s.statusLabel, s.thirds], [[], "absent", "", []]);
+    assert.deepEqual([s.moments, s.status, s.statusLabel], [[], "absent", ""]);
   }
 });
 
@@ -44,4 +35,23 @@ test("formatTime : minutes et secondes", () => {
   assert.equal(formatTime(0), "0:00");
   assert.equal(formatTime(65), "1:05");
   assert.equal(formatTime(599.6), "10:00");
+});
+
+test("par scènes : les moments d'une scène portent le numéro de la séquence, un inconnu reste sans numéro", () => {
+  const { moments: seq } = buildSequence({ moments: ["Bit saute dans le vide.", "Le dragon apparaît. (temps fort)", "La cage s'ouvre."] }, "fourni");
+  const traitement = (moments: string[]) => ({ intention: "i", dureeCibleSecondes: 40, moments });
+  const scenes = buildScenes(
+    [
+      { titre: "L'ascension", traitement: traitement(["bit saute dans le vide", "Le dragon apparait."]) },
+      { titre: "Sans traitement", traitement: null },
+      { titre: "La sortie", traitement: traitement(["La cage s'ouvre.", "Un moment ajouté. (temps fort)"]) },
+    ],
+    seq,
+  );
+  assert.deepEqual(scenes.map((s) => [s.titre, s.intention, s.dureeSecondes]), [["L'ascension", "i", 40], ["La sortie", "i", 40]]);
+  assert.deepEqual(scenes.map((s) => s.moments.map((m) => [m.number, m.text, m.strong])), [
+    [[1, "Bit saute dans le vide.", false], [2, "Le dragon apparaît.", true]],
+    [[3, "La cage s'ouvre.", false], [null, "Un moment ajouté.", true]],
+  ]);
+  assert.deepEqual(buildScenes([{ titre: "t", traitement: null }], seq), []);
 });

@@ -298,7 +298,7 @@ export type VueConversation = {
   avancee: InterviewProgress;
   /** The interview's notes sheet, formatted for the screen (interview subjects first); empty outside the intake interview. */
   notes: NoteAffichee[];
-  /** The whole notes sheet as a film synopsis (« Synopsis du film » popup); null outside the intake interview. */
+  /** The whole notes sheet as a film synopsis (« Fiche du film » screen); null outside the intake interview. */
   synopsis: SynopsisFilm | null;
   /** The project's brief is validated: the interview no longer writes it, and the mini sheet buttons are refused. */
   briefValide: boolean;
