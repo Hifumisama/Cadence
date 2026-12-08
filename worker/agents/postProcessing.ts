@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, agentRuns, assets, briefs, plans, propositions } from "../../db/schema";
+import { agentConversations, agentRuns, assets, briefs, plans, projects, propositions } from "../../db/schema";
 import { horsAffiches } from "../../lib/assets/assets-visible";
 import { sortieVersBrief } from "../../lib/agents/brief";
 import { ecrireBrouillon } from "../../lib/agents/brief-db";
@@ -64,6 +64,7 @@ import type { InfosExecution } from "./preparation";
 import { depuisCompilationH3ir, depuisRetouche } from "../../lib/h3ir/conversion";
 import { estResultatRetouche } from "../../lib/h3ir/retouch";
 import { SKILL_H3IR, type ResultatH3ir } from "../../lib/h3ir/result";
+import { phraseSignature, signatureDuProjet } from "../../lib/styles/signature";
 import type { MessageConversation } from "../../lib/agents/types";
 import { normaliserChoix } from "../../lib/agents/choice";
 import { SKILL_REFERENCES_PLAN, type SortieReferencesPlan } from "../../lib/agents/references-clip";
@@ -335,7 +336,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
     const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre }).from(plans).where(eq(plans.id, prop.cibleId));
     if (!plan) throw new Error("Le plan visé n'existe plus.");
     // « Partir de cet essai »: the attempt's prompt was retouched (worker/h3ir.ts) instead of being recompiled; the rest is the same (description, duration written with the sheet).
-    bruts = estResultatRetouche(json) ? depuisRetouche(json, plan) : depuisCompilationH3ir(json as ResultatH3ir, plan);
+    bruts = estResultatRetouche(json) ? depuisRetouche(json, plan) : depuisCompilationH3ir(json as ResultatH3ir, plan, { signature: await signatureVideo(tx, prop.projectId) });
     // Recompilation from « Itérer » (lib/agents/service-clips.ts, genererReecriturePlan): the compiled decisions (description, duration, clip settings) are written
     // with the sheet, in the same application; the references follow the compilation's manifest.
     const o = (run.options ?? {}) as { descriptionNouvelle?: unknown; dureeNouvelle?: unknown; reglagesNouveaux?: { creativite?: unknown; styleCamera?: unknown } | null };
@@ -581,6 +582,12 @@ async function postSousTacheRegistre(
   await finaliserLot(tx, prop.id, { runTermineId: run.id });
 }
 
+/** The sentence that opens a compiled video prompt: the project's style signature, "" without one. */
+async function signatureVideo(tx: Tx, projectId: number): Promise<string> {
+  const [projet] = await tx.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  return phraseSignature(signatureDuProjet(projet));
+}
+
 /** An Open H3 IR sub-task of a sheets batch (a compilable clip, lib/h3ir/engine.ts): its compiled sheet, filed under its episode and its scene,
  * with no asset to create. Same rule as the other batches: its changes REPLACE those it had posted (re-run), then the batch decides its status. */
 async function postSousTacheFicheH3ir(
@@ -596,7 +603,7 @@ async function postSousTacheFicheH3ir(
   const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre, episodeId: plans.episodeId, sceneId: plans.sceneId }).from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, prop.projectId)));
   if (!plan) throw new Error("Le plan visé n'existe plus.");
   const [scene] = plan.sceneId != null ? await tx.select({ titre: scenes.titre }).from(scenes).where(eq(scenes.id, plan.sceneId)) : [];
-  const bruts = depuisCompilationH3ir(res, plan, { groupe: groupeEpisode(plan.episodeId), sousGroupe: scene?.titre ?? null });
+  const bruts = depuisCompilationH3ir(res, plan, { groupe: groupeEpisode(plan.episodeId), sousGroupe: scene?.titre ?? null, signature: await signatureVideo(tx, prop.projectId) });
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
   await finaliserLot(tx, prop.id, { runTermineId: run.id });

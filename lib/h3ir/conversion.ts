@@ -17,10 +17,16 @@ import type { ResultatRetouche } from "./retouch";
 const SECTIONS_OBLIGATOIRES = ["summary", "detailed_description"] as const;
 const LABEL = /(Picture|Audio|Video)\s*(\d+)/i;
 
+/** Opens the detailed description with the style signature (lib/styles/signature.ts): Open H3 IR receives no style clause. Never twice. */
+export function avecSignature(description: string, phrase: string | undefined): string {
+  if (!phrase || !description || description.includes(phrase)) return description;
+  return `${phrase}\n${description}`;
+}
+
 export function depuisCompilationH3ir(
   res: ResultatH3ir,
   plan: { uuid: string; titre: string },
-  options: { groupe?: string; sousGroupe?: string | null } = {},
+  options: { groupe?: string; sousGroupe?: string | null; signature?: string } = {},
 ): ChangementBrut[] {
   const avertissements: Avertissement[] = [];
   const ajouter = (type: Avertissement["type"], texte: string) => avertissements.push({ type, texte });
@@ -41,6 +47,8 @@ export function depuisCompilationH3ir(
   }
   const manquantes = ORDRE_SECTIONS.filter((nom) => !(nom in c.sections));
   if (manquantes.length > 0) ajouter("alerte_controle", `Sections absentes de la compilation (laissées vides) : ${manquantes.join(", ")}.`);
+
+  sections.detailed_description = avecSignature(sections.detailed_description ?? "", options.signature);
 
   // --- references ---
   const refs: RefFiche[] = [];
