@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  // Dev uniquement : ouvrir l'app depuis un autre appareil via Tailscale (sinon Next bloque le rechargement à chaud).
+  allowedDevOrigins: ["100.93.12.44"],
   // Par défaut Next plafonne le corps d'une Server Action à 1 Mo — bien en
   // deçà de TAILLE_MAX_UPLOAD_ASSET (10 Mo, lib/media.ts) que les uploads
   // (posters, assets) visent réellement. Aligné ici pour que la limite
