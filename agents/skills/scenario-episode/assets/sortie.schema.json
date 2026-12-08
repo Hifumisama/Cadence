@@ -31,7 +31,7 @@
     "scenes": {
       "type": "array",
       "minItems": 1,
-      "description": "In episode order. One per change of place or of time of day; a single scene is normal.",
+      "description": "In episode order. One per change of place (the brief's places, not viewpoints) or of time of day; a scene usually holds several plans.",
       "items": {
         "type": "object",
         "additionalProperties": false,

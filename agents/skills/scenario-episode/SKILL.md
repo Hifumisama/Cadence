@@ -36,7 +36,7 @@ When `portee.type` is `scene-a-inserer`, return **ONE new scene** in `scenes` (t
 
 ## Method
 
-Do not ask questions: write a **complete** cut with its durations, since a wrong proposal is a starting point and a blank page is not. List separately your **inventions** (everything the brief did not say) so they can be validated or thrown out in a word. Structure first: the **scenes**, **one per change of place or of time of day** (a single scene is normal), each with a title, a function (what the block accomplishes), `lieu` (« EXT. POTAGER », « INT. CUISINE ») and `momentJournee` (« Nuit »); then the plans, scene by scene.
+Do not ask questions: write a **complete** cut with its durations, since a wrong proposal is a starting point and a blank page is not. List separately your **inventions** (everything the brief did not say) so they can be validated or thrown out in a word. Structure first: the **scenes**, **one per change of place or of time of day** (a single scene is normal, several plans per scene are the rule). The places are those of `briefExtrait.lieux`: a viewpoint, a corner or a facing direction of a place (« face à la mer », « les escaliers ») is **not** another place, and all the consecutive plans there stay in the same scene, with the same `lieu` written the same way. Each scene has a title, a function (what the block accomplishes), `lieu` (« EXT. POTAGER », « INT. CUISINE ») and `momentJournee` (« Nuit »); then the plans, scene by scene.
 
 ## What a plan is
 

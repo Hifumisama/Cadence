@@ -178,6 +178,21 @@ const headingOf = (sc: { lieu?: string; momentJournee?: string }): { lieu?: stri
   ...(sc.momentJournee?.trim() ? { momentJournee: sc.momentJournee.trim() } : {}),
 });
 
+/** Consecutive scenes with the same place and time are ONE scene (a local model cut one per clip, project 80, 2026-12-09): the first
+ * keeps its title, function and mood, and takes the clips of the next ones. A scene that already exists in the episode is never absorbed,
+ * nor one without a place. Pure. */
+function mergeSameSetting(scenes: SortieScenarioEpisode["scenes"], existingTitles: ReadonlySet<string>): SortieScenarioEpisode["scenes"] {
+  const setting = (sc: { lieu?: string; momentJournee?: string }) => (sc.lieu?.trim() ? `${norme(sc.lieu)}|${norme(sc.momentJournee ?? "")}` : null);
+  const merged: SortieScenarioEpisode["scenes"] = [];
+  for (const sc of scenes) {
+    const last = merged.at(-1);
+    if (last && setting(sc) !== null && setting(sc) === setting(last) && !existingTitles.has(norme(sc.titre))) {
+      merged[merged.length - 1] = { ...last, plans: [...last.plans, ...sc.plans] };
+    } else merged.push(sc);
+  }
+  return merged;
+}
+
 export type OptionsScenario = {
   /** The moments the plans' numbers refer to (lib/clips/moments.ts, `writingMoments`): a number becomes the moment's text. */
   moments?: string[];
@@ -223,7 +238,8 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
   };
 
   let planCree = false;
-  for (const [i, sc] of sortie.scenes.entries()) {
+  const scenes = mergeSameSetting(sortie.scenes, new Set(ep.scenes.map((s) => norme(s.titre))));
+  for (const [i, sc] of scenes.entries()) {
     const existante = ep.scenes.find((s) => norme(s.titre) === norme(sc.titre));
     const cleScene = existante ? null : `${pref}scene-${i + 1}`;
     if (!existante) {

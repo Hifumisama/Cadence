@@ -302,3 +302,12 @@ test("dernierShotLisible : la coupe d'ouverture d'Open H3 IR (« the shot cuts t
   assert.equal(dernierShotLisible("[Shot 1] A. [Shot 2] At 00:03.500, The camera transitions to a low angle of <Subject 1>.", { 1: "CHAR_mai" }), "a low angle of CHAR_mai.");
   assert.equal(dernierShotLisible("[Shot 1] A. [Shot 2] At 00:03.500, <Subject 1> strides forward.", { 1: "CHAR_mai" }), "CHAR_mai strides forward.", "un shot sans phrase de coupe reste intact");
 });
+
+test("scénario d'épisode : des scènes qui se suivent au même lieu et au même moment n'en font qu'une", () => {
+  const scene = (titre: string, lieu: string) => ({ titre, fonction: "f", lieu, momentJournee: "Crépuscule", plans: [{ titre: `Plan ${titre}`, description: "d", dureeSecondes: 8 }] });
+  const sortie: SortieScenarioEpisode = { episode: { titre: "T", resume: "R" }, scenes: [scene("a", "EXT. SANCTUAIRE"), scene("b", "ext. sanctuaire "), scene("c", "EXT. QUAI"), scene("d", "EXT. SANCTUAIRE")], inventions: [], notes: "" };
+  const changements = depuisScenarioEpisode(sortie, { id: 1, titre: "T", resume: "R", scenes: [], plans: [] });
+  assert.deepEqual(changements.filter((c) => c.cibleType === "scene").map((c) => c.libelle), ["Scène · a", "Scène · c", "Scène · d"]);
+  const sceneDe = changements.filter((c) => c.cibleType === "plan").map((c) => (c.apres as { sceneCle?: string }).sceneCle);
+  assert.deepEqual(sceneDe, ["scene-1", "scene-1", "scene-2", "scene-3"]);
+});
