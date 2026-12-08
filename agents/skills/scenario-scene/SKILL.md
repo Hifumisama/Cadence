@@ -36,8 +36,8 @@ What the author asked about how something is seen or heard is the last action of
 
 `liaison`, how the plan follows the previous one:
 
-- `suite`: the same action carries on, in the same place, at the same instant. It is the usual case inside a fight, a chase or any continuous gesture. The previous plan may stop on a wind-up (the fist drawn back, the knees bent to leap), never on a blow already thrown: this one finishes it at once, without replaying it;
-- `coupe`: another time or place, or a view that must change from the first image; always for the first plan of the episode. Open on one sentence saying who is where.
+- `suite`: only when the gesture and the position of the bodies carry straight on from the previous plan's last image, in the same place, at the same instant. It is the usual case inside a fight, a chase or any continuous gesture. The previous plan may stop on a wind-up (the fist drawn back, the knees bent to leap), never on a blow already thrown: this one finishes it at once, without replaying it;
+- `coupe`: everything else, even in the same place (a new gesture, another position, another time or view); always for the first plan of the episode. Open on one sentence saying who is where.
 
 `tempsFort: true` on the single plan carrying the moment marked « (temps fort) », if any; `false` everywhere else. Never write the mark itself.
 
