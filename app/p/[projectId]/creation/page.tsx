@@ -34,7 +34,7 @@ export default async function CreationPage({ params }: { params: Promise<{ proje
   // The first draft as the end screen states it: the scenes written (a clip without a scene is counted in the total, not listed).
   const premierJet = scenario
     ? {
-        scenarioHref: `${episodeBase}/scenario`,
+        scenarioHref: `${episodeBase}/tournage?vue=scenario`,
         nbPlans: scenario.scenes.reduce((n, s) => n + s.plans.length, 0) + scenario.sansScene.length,
         dureeSecondes: [...scenario.scenes.flatMap((s) => s.plans), ...scenario.sansScene].reduce((n, p) => n + p.dureeMontageSecondes, 0),
         scenes: scenario.scenes.map((s) => ({ titre: s.titre, nbPlans: s.plans.length })),

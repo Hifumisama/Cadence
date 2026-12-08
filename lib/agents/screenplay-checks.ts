@@ -56,6 +56,27 @@ export function controlerStructureScenario(sortie: { scenes?: { titre?: string; 
   return erreurs;
 }
 
+/** Each plan names the moment it shows (its number among the `count` moments given), every moment is shown, in order. Pure. */
+export function controlerMoments(plans: { titre?: string; moment?: unknown }[], count: number): string[] {
+  if (count === 0 || plans.length === 0) return [];
+  const erreurs: string[] = [];
+  const montres = new Set<number>();
+  let dernier = 0;
+  for (const plan of plans) {
+    const n = plan.moment;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > count) {
+      erreurs.push(`Le plan « ${plan.titre ?? "?"} » : donne \`moment\`, le numéro (de 1 à ${count}) du moment qu'il montre.`);
+      continue;
+    }
+    if (n < dernier) erreurs.push(`Le plan « ${plan.titre ?? "?"} » montre le moment ${n} après le moment ${dernier} : les plans suivent l'ordre des moments.`);
+    dernier = Math.max(dernier, n);
+    montres.add(n);
+  }
+  const absents = Array.from({ length: count }, (_, i) => i + 1).filter((n) => !montres.has(n));
+  if (absents.length) erreurs.push(`Aucun plan ne porte le${absents.length > 1 ? "s moments" : " moment"} ${absents.join(", ")} : chaque moment a au moins un plan à lui, dans l'ordre.`);
+  return erreurs;
+}
+
 /** Comparable form of a treatment state: case, spaces and final punctuation ignored. */
 const formeEtat = (s: string | null | undefined) =>
   (s ?? "")

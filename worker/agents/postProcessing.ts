@@ -42,6 +42,7 @@ import {
   type SortieTraitement,
 } from "../../lib/agents/conversion";
 import { mergeEpisodeLines } from "../../lib/agents/screenplay-checks";
+import { writingMoments } from "../../lib/clips/moments";
 import { finaliserLot, runsDuLot } from "../../lib/agents/batches";
 import { PAS_ORDRE_SOUS_TACHE, episodeIdDeCle, groupeEpisode, rangSousTache, sceneIdDeCle } from "../../lib/agents/batches-pure";
 import { traitementDeScene } from "../../lib/agents/treatment";
@@ -315,7 +316,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
       } else if (options.position) {
         bruts = depuisPlanAInserer(sortie, { episodeId: prop.cibleId, position: options.position, sceneId: options.sceneVoisineId ?? null });
       } else {
-        bruts = depuisScenarioEpisode(sortie, await episodeCourant(tx, prop.projectId, prop.cibleId), { dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId) });
+        bruts = depuisScenarioEpisode(sortie, await episodeCourant(tx, prop.projectId, prop.cibleId), { dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId), moments: writingMoments(run.entree) });
       }
     } else {
       throw new Error(`Portée « ${prop.portee} » non prise en charge pour le skill scenario-episode.`);
@@ -458,6 +459,7 @@ async function postSousTacheLot(
     groupe: groupeEpisode(episodeId),
     signalerEcrasement: true,
     dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId),
+    moments: writingMoments(run.entree),
   });
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
@@ -506,6 +508,7 @@ async function postSousTacheScene(
   const bruts = depuisScenarioScene(sortie, await episodeCourant(tx, prop.projectId, sc.episodeId), { id: sc.id, titre: sc.titre, fonction: sc.fonction ?? "", dureeCibleSecondes: t.dureeCibleSecondes }, {
     prefixeCle: `sc${sc.id}-`,
     groupe: groupeEpisode(sc.episodeId),
+    moments: writingMoments(run.entree),
   });
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });

@@ -120,7 +120,7 @@ export const applicateurScene: Applicateur = {
     const id = entierRef(ch.cibleRef);
     const [s] = id == null ? [] : await db.select().from(scenes).where(eq(scenes.id, id));
     if (!s) return { ...ch, refuseRaison: "Scène introuvable." };
-    return { ...ch, avant: { titre: s.titre, fonction: s.fonction, ambiance: s.ambiance } };
+    return { ...ch, avant: { titre: s.titre, fonction: s.fonction, ambiance: s.ambiance, lieu: s.lieu, momentJournee: s.momentJournee } };
   },
 
   async verifier(tx, _ctx, ch) {
@@ -142,8 +142,13 @@ export const applicateurScene: Applicateur = {
     // Mood: set only when the proposal carries it (a modification that does not cite it leaves it). The scene
     // genre is removed (2026-11-09): that of an old proposal is ignored.
     const ambiance = "ambiance" in a ? texte(a.ambiance)?.trim() || null : undefined;
+    // Heading: set only when the proposal carries it, like the mood.
+    const heading = {
+      ...(texte(a.lieu)?.trim() ? { lieu: texte(a.lieu)!.trim() } : {}),
+      ...(texte(a.momentJournee)?.trim() ? { momentJournee: texte(a.momentJournee)!.trim() } : {}),
+    };
     if (ch.operation === "modifier") {
-      await tx.update(scenes).set({ titre, fonction, ...(ambiance !== undefined ? { ambiance } : {}) }).where(eq(scenes.id, entierRef(ch.cibleRef)!));
+      await tx.update(scenes).set({ titre, ...("fonction" in a ? { fonction } : {}), ...(ambiance !== undefined ? { ambiance } : {}), ...heading }).where(eq(scenes.id, entierRef(ch.cibleRef)!));
       return;
     }
     const episodeId = parentDe(a, "episodeCle", "episodeId", _ctx.cles).id!;
@@ -152,7 +157,7 @@ export const applicateurScene: Applicateur = {
     // A scene without a place goes to the end; with a place (`apresSceneId`, or `debut`), it is inserted and the scene order is rewritten densely.
     const place = placeDeScene(a, existantes);
     const ordre = place === null ? existantes.reduce((m, s) => Math.max(m, s.ordre), -1) + 1 : place;
-    const [cree] = await tx.insert(scenes).values({ episodeId, ordre, titre, fonction, ambiance: ambiance ?? null, ...(traitement ? { traitement } : {}) }).returning({ id: scenes.id });
+    const [cree] = await tx.insert(scenes).values({ episodeId, ordre, titre, fonction, ambiance: ambiance ?? null, ...heading, ...(traitement ? { traitement } : {}) }).returning({ id: scenes.id });
     if (place !== null) {
       const sequence = [...existantes.map((s) => s.id)];
       sequence.splice(place, 0, cree!.id);

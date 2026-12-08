@@ -55,7 +55,7 @@ export default async function AffichePage({
     if (!ligne) notFound();
     titre = ligne.titre;
     posterFichier = ligne.poster;
-    retour = `/p/${pid}/e/${cible.id}/scenario`;
+    retour = `/p/${pid}/e/${cible.id}/tournage?vue=scenario`;
   }
 
   const [generations, registre, principal] = await Promise.all([

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Tabs Brief/Scénario/Tournage/Assets/Montage. Scénario, Tournage and Montage live under the current episode
+/** Tabs Brief/Assets/Tournage/Montage. Tournage and Montage live under the current episode
  * (`episodeBase`, e.g. `/p/3/e/9`); Assets lives at the PROJECT level
  * (`/p/3/assets`), never under a specific episode — the registry is shared
  * by the whole series (user feedback 2026-09-28: "super important that
@@ -22,10 +22,9 @@ export function TopbarTabs({ projectId, episodeBase }: { projectId: number; epis
 
   const onglets = [
     { seg: "brief", label: "Brief", href: briefHref },
-    { seg: "scenario", label: "Scénario", href: `${episodeBase}/scenario` },
     // Since 2026-11-13: Assets comes before Tournage (assets are prepared before shooting).
     { seg: "assets", label: "Assets", href: assetsHref },
-    // Since 2026-11-10: Scénario = the text to read (script format), Tournage = the working filmstrip (sheets, renders) which was the former Scénario page.
+    // The screenplay to read is inside Tournage (no separate « Scénario » tab).
     { seg: "tournage", label: "Tournage", href: `${episodeBase}/tournage` },
     { seg: "montage", label: "Montage", href: `${episodeBase}/montage` },
   ];

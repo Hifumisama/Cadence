@@ -112,6 +112,9 @@ export const scenes = pgTable("scenes", {
   genre: varchar("genre", { length: 20 }),
   // Visual frame held across the whole scene (time of day, weather, general light): continuity between clips.
   ambiance: text("ambiance"),
+  // The scene's heading: « EXT. POTAGER » and « Nuit ». Null on scenes written before 2026-12-08.
+  lieu: text("lieu"),
+  momentJournee: text("moment_journee"),
   // The treatment of the scene (lib/agents/treatment.ts): what it tells, where it starts, where it ends, its target duration.
   traitement: jsonb("traitement").$type<{ intention: string; etatEntree: string; etatSortie: string; dureeCibleSecondes: number; momentsDeLAuteur: string; moments?: string[] }>(),
 });
@@ -160,6 +163,8 @@ export const plans = pgTable("plans", {
   titre: varchar("titre", { length: 255 }).notNull(),
   sceneId: integer("scene_id").references(() => scenes.id),
   description: text("description"),
+  // The TEXT of the sequence moment the clip shows (lib/clips/moments.ts), never its number. Null: added by hand, or an older film.
+  moment: text("moment"),
   // The clip text (`description`) as it was when the sheet was written (agent or Open H3 IR): if the description is no longer the same, the sheet must be
   // regenerated (lib/clips/intent.ts, `intentionChangee`). Compared by value, never rewritten on its own; null = sheet written before this tracking, unknown.
   ficheDescription: text("fiche_description"),

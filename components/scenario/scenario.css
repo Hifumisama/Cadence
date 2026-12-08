@@ -4,6 +4,20 @@
    Or = sélection, écarlate = en itération (accents seulement, jamais d'aplat).
    --------------------------------------------------------------- */
 
+/* Lisibilité : aucun texte plus pâle que #c4c0cc, texte courant à 17 px, cibles de 44 px. */
+.sc,
+.sc-popup-fond {
+  --ink-2: #c4c0cc;
+  --ink-3: #c4c0cc;
+}
+.sc .btn-sm {
+  min-height: 44px;
+  font-size: 15px;
+}
+.sc .btn-icone {
+  min-width: 44px;
+  min-height: 44px;
+}
 .sc {
   display: flex;
   flex-direction: column;
@@ -21,7 +35,7 @@
 
 .sc-total {
   margin-left: auto;
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.06em;
   color: var(--ink-3);
 }
@@ -76,9 +90,8 @@
   border-radius: 1px;
   cursor: pointer;
   scroll-snap-align: center;
-  opacity: 0.62;
-  filter: saturate(0.7);
-  transition: opacity 0.25s, filter 0.25s, transform 0.25s var(--ease), box-shadow 0.25s, border-color 0.2s;
+  opacity: 0.8;
+  transition: opacity 0.25s, transform 0.25s var(--ease), box-shadow 0.25s, border-color 0.2s;
 }
 /* Les enfants ne captent pas la souris : le glisser-déposer ne clignote pas en passant d'un texte à l'autre. */
 .sc-carte > * {
@@ -86,7 +99,6 @@
 }
 .sc-carte:hover {
   opacity: 0.92;
-  filter: none;
 }
 .sc-carte:focus-visible {
   outline: 2px solid var(--or-soft);
@@ -153,10 +165,12 @@
   color: var(--ink);
 }
 .sc-carte-meta {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
+  font-size: 13px;
+  color: var(--ink);
+}
+.sc-carte-modifies {
+  font-size: 13px;
+  color: var(--or-glow);
 }
 .sc-carte.is-drag {
   opacity: 0.35;
@@ -189,11 +203,9 @@
   border: 1px dashed var(--line-strong);
   border-radius: 1px;
   background: none;
-  color: var(--ink-3);
+  color: var(--ink);
   font: inherit;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 15px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
@@ -212,26 +224,33 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin: 0 -4px;
+  width: 44px;
+  height: 44px;
+  margin: 0 -8px;
   padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sc-fente-scene svg {
+  box-sizing: content-box;
+  padding: 4px;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--film);
-  color: var(--ink-3);
-  cursor: pointer;
-  opacity: 0.45;
-  transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s, transform 0.15s;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.15s;
 }
 .sc-fente-scene:hover:not(:disabled),
 .sc-fente-scene:focus-visible {
-  opacity: 1;
+  outline: 0;
+}
+.sc-fente-scene:hover:not(:disabled) svg,
+.sc-fente-scene:focus-visible svg {
   transform: scale(1.18);
   color: #0d0d11;
   border-color: var(--or);
   background: var(--or);
-  outline: 0;
 }
 .sc-fente-scene:disabled,
 .sc-carte-plus:disabled {
@@ -258,7 +277,7 @@
 }
 
 .sc-tiroir-etiquette {
-  font-size: 11.5px;
+  font-size: 14px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--or);
@@ -268,8 +287,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 2px;
@@ -314,7 +333,7 @@
   color: var(--ink);
 }
 .sc-entete-meta {
-  font-size: 13px;
+  font-size: 15px;
   letter-spacing: 0.05em;
   color: var(--ink-3);
 }
@@ -327,7 +346,7 @@
 .sc-fonction {
   margin: 0;
   max-width: 78ch;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.6;
   color: var(--ink-2);
 }
@@ -348,12 +367,12 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 2px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
 }
 .sc-chip > span {
   flex: none;
-  font-size: 11px;
+  font-size: 14px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -384,13 +403,13 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 36px;
+  height: 44px;
   padding: 0 14px;
   border: 0;
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }
@@ -425,7 +444,7 @@
   border: 1px dashed var(--line-strong);
   border-radius: 3px;
   text-align: center;
-  font-size: 14px;
+  font-size: 17px;
   color: var(--ink-3);
 }
 .sc-vide p {
@@ -493,7 +512,7 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--ink-2);
 }
@@ -512,11 +531,11 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
 }
 .sc-cadre-temps {
-  font-size: 12px;
+  font-size: 15px;
   color: var(--ink-3);
 }
 .sc-cadre.is-drag {
@@ -551,7 +570,7 @@
   -webkit-line-clamp: 1;
 }
 .sc-etat {
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -564,14 +583,14 @@
 }
 
 .sc-detail-meta {
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.05em;
   color: var(--ink-3);
 }
 .sc-description {
   margin: 0;
   max-width: 80ch;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.65;
   color: var(--ink-2);
   white-space: pre-line;
@@ -950,7 +969,7 @@
   gap: var(--sp-3);
 }
 .sc-fiches-etat {
-  font-size: 13.5px;
+  font-size: 16px;
   color: var(--ink-2);
 }
 .sc-fiches-etat b {
@@ -1072,7 +1091,7 @@
   gap: 4px;
   width: fit-content;
   padding: 0 7px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--or-glow);
   border: 1px solid var(--or-soft);
@@ -1082,9 +1101,131 @@
   display: inline-block;
   width: fit-content;
   padding: 0 7px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--or-glow);
   border: 1px solid var(--or-soft);
   border-radius: 999px;
+}
+
+/* Le choix d'affichage, en grand, sous le bandeau. */
+.sc-choix {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.sc-choix button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.sc-choix button + button {
+  border-left: 1px solid var(--line-strong);
+}
+.sc-choix button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--or) 14%, transparent);
+  color: var(--or-glow);
+}
+/* Dans la liste, les titres et les durées se lisent comme le reste. */
+.sc-liste .shot-title {
+  font-size: 17px;
+}
+.sc-liste .shot-desc,
+.sc-liste .shot-duree {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+/* ---- Les moments de l'histoire : en-tête en or, les plans dessous le long d'un filet ---- */
+.sc-moment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sc-moment + .sc-moment {
+  margin-top: var(--sp-4);
+}
+.sc-moment.is-moment > .sc-moment-plans,
+.sc-moment.is-added > .sc-moment-plans {
+  margin-left: 16px;
+  padding-left: 24px;
+  border-left: 2px solid var(--or-soft);
+}
+.sc-moment.is-added > .sc-moment-plans {
+  border-left-style: dashed;
+}
+.sc-moment-tete {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sc-moment-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--or);
+  border-radius: 50%;
+  font-family: var(--font-brand), serif;
+  font-size: 18px;
+  color: var(--or-glow);
+}
+.sc-moment-badge.is-added {
+  border-style: dashed;
+}
+.sc-moment-tete b {
+  display: block;
+  font-size: 15px;
+  color: var(--or-glow);
+}
+.sc-moment-tete p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.sc-raison {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+.sc-raison b {
+  color: var(--or-glow);
+}
+.sc-carte-temps {
+  position: absolute;
+  top: 9px;
+  left: 14px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.sc-tiroir-moment {
+  padding: 8px 12px;
+  border-left: 2px solid var(--or);
+  background: color-mix(in srgb, var(--or) 6%, transparent);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.sc-tiroir-moment.is-added {
+  border-left-style: dashed;
+}
+.sc-tiroir-moment b {
+  font-size: 15px;
+  color: var(--or-glow);
+}
+.sc-tiroir-moment p {
+  margin: 2px 0 8px;
 }

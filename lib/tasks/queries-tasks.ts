@@ -142,7 +142,7 @@ export async function listerTaches(maintenant: Date = new Date()): Promise<{ tac
       const x = planParId.get(l.cibleId);
       return x ? `/p/${projectId}/e/${x.episodeId}/montage/${x.uuid}` : null;
     }
-    if (l.portee === "episode") return `/p/${projectId}/e/${l.cibleId}/scenario`;
+    if (l.portee === "episode") return `/p/${projectId}/e/${l.cibleId}/tournage?vue=scenario`;
     if (l.portee === "asset") {
       const x = assetParId.get(l.cibleId);
       return x ? `/p/${projectId}/assets/${x.code}` : null;

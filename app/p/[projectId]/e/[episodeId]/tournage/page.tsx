@@ -9,26 +9,28 @@ import { VueScenario } from "@/components/screenplay/ScreenplayView";
 import { srcRendu } from "@/components/clip/Thumbnail";
 import { intentionsPerimees } from "@/lib/clips/stale-intention";
 import { ajoutsEnCours } from "@/lib/clips/additions-in-progress";
+import { lireBrief } from "@/lib/agents/queries-agents";
+import { cleanMoment } from "@/lib/clips/moments";
 import type { PlanVue, SceneVue } from "@/lib/clips/screenplay-view";
 
 export const dynamic = "force-dynamic";
 
-/** The shoot: the work strip (scenes, clips as thumbnails, sheet and render states, additions and moves). It was the « Scénario » page before
- * that one became the text to read (`../scenario`, 2026-11-10). */
+/** The shoot: the work strip (scenes, clips as thumbnails, sheet and render states, additions and moves) and, in the same page, the screenplay of the
+ * whole film (`?vue=scenario`, where the former « Scénario » tab now leads). */
 export default async function TournagePage({
   params,
   searchParams,
 }: {
   params: Promise<{ projectId: string; episodeId: string }>;
-  searchParams: Promise<{ scene?: string }>;
+  searchParams: Promise<{ scene?: string; vue?: string }>;
 }) {
   const { projectId, episodeId } = await params;
-  const { scene } = await searchParams;
+  const { scene, vue } = await searchParams;
   const pid = Number(projectId);
   const eid = Number(episodeId);
   const base = `/p/${pid}/e/${eid}`;
 
-  const [projet, episode, { scenes, sansScene }, pellicule, etat, intentions, { ajout, ajoutScene }, fichesEnCours] = await Promise.all([
+  const [projet, episode, { scenes, sansScene }, pellicule, etat, intentions, { ajout, ajoutScene }, fichesEnCours, brief] = await Promise.all([
     getProject(pid),
     getEpisode(eid),
     getScenarioData(eid),
@@ -44,6 +46,7 @@ export default async function TournagePage({
       .from(demandes)
       .innerJoin(plans, and(eq(demandes.cibleType, "plan"), eq(plans.id, demandes.cibleId)))
       .where(and(eq(demandes.type, "fiche-plan"), eq(demandes.statut, "en_cours"), eq(plans.episodeId, eid))),
+    lireBrief(pid),
   ]);
   const ficheParPlan = new Map(fichesEnCours.map((f) => [f.planUuid, f.id]));
   if (!projet || !episode || episode.projectId !== pid) notFound();
@@ -63,6 +66,7 @@ export default async function TournagePage({
       position: plan.position,
       titre: plan.titre,
       description: plan.description,
+      moment: plan.moment,
       statut: plan.statut,
       duree: plan.dureeMontageSecondes,
       debut,
@@ -77,12 +81,12 @@ export default async function TournagePage({
 
   const groupes: SceneVue[] = scenes.map((sc) => {
     const plans = sc.plans.map(versVue);
-    return { id: sc.id, titre: sc.titre, fonction: sc.fonction, ambiance: sc.ambiance, duree: plans.reduce((acc, p) => acc + p.duree, 0), plans };
+    return { id: sc.id, titre: sc.titre, fonction: sc.fonction, ambiance: sc.ambiance, lieu: sc.lieu, momentJournee: sc.momentJournee, duree: plans.reduce((acc, p) => acc + p.duree, 0), plans };
   });
   // A clip belongs to a scene: « Sans scène » only appears if orphan clips remain (old films), so as not to make them invisible.
   if (sansScene.length > 0) {
     const plans = sansScene.map(versVue);
-    groupes.push({ id: null, titre: "Sans scène", fonction: null, ambiance: null, duree: plans.reduce((acc, p) => acc + p.duree, 0), plans });
+    groupes.push({ id: null, titre: "Sans scène", fonction: null, ambiance: null, lieu: null, momentJournee: null, duree: plans.reduce((acc, p) => acc + p.duree, 0), plans });
   }
 
   // The state of the clip sheets: one line in the screenplay bar (its gesture, « Écrire les N fiches », opens a popup).
@@ -91,5 +95,5 @@ export default async function TournagePage({
     nbDeveloppes: etat.nbDeveloppes,
   };
 
-  return <VueScenario projectId={pid} episodeId={eid} groupes={groupes} sceneInitiale={scene ?? null} ajout={ajout} ajoutScene={ajoutScene} fiches={fiches} />;
+  return <VueScenario projectId={pid} episodeId={eid} titreFilm={projet.nom} momentsBrief={(brief?.contenu.moments ?? []).map(cleanMoment)} groupes={groupes} sceneInitiale={scene ?? null} modeInitial={vue === "scenario" ? "scenario" : "plans"} ajout={ajout} ajoutScene={ajoutScene} fiches={fiches} />;
 }

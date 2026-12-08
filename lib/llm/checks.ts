@@ -1,4 +1,5 @@
-import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerRepliquesDeLAuteur, controlerStructureScenario, mergeEpisodeLines, mergeSceneLines } from "../agents/screenplay-checks";
+import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerMoments, controlerRepliquesDeLAuteur, controlerStructureScenario, mergeEpisodeLines, mergeSceneLines } from "../agents/screenplay-checks";
+import { writingMoments } from "../clips/moments";
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
 import { delegatedLooksLeftBlank, immobiliteDansNotes } from "../agents/sheet";
@@ -100,6 +101,7 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
         ...(nbTempsFort > 1 ? [`Un seul plan de la scène porte le temps fort (tempsFort: true), pas ${nbTempsFort} : le temps fort tient dans un seul plan.`] : []),
         ...controlerStructureScenario({ scenes: [{ plans }] }),
         ...controlerLiaisonPremierPlan(e, sortie),
+        ...controlerMoments(plans ?? [], writingMoments(entree).length),
         ...controlerRepliquesDeLAuteur((entree ?? {}) as Parameters<typeof controlerRepliquesDeLAuteur>[0], sortie),
         ...constatsImmobilite((plans ?? []).map((p) => ({ plan: `Le plan « ${p.titre ?? "?"} »`, description: p.description ?? "" })), noms).map((c) => c.message),
       ];
@@ -115,6 +117,7 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
       return [
         ...controlerStructureScenario(sortie),
         ...controlerDureeScenario(sortie as Parameters<typeof controlerDureeScenario>[0], cible),
+        ...controlerMoments((sortie.scenes ?? []).flatMap((sc) => (sc.plans ?? []) as { titre?: string; moment?: unknown }[]), writingMoments(entree).length),
         // The whole film is this one call: every line the author quoted must be in it.
         ...controlerRepliquesDeLAuteur(
           { ...(entree as Parameters<typeof controlerRepliquesDeLAuteur>[0]), traitementEpisode: [null] },
