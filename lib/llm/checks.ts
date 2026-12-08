@@ -1,4 +1,4 @@
-import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerRepliquesDeLAuteur, controlerStructureScenario, mergeSceneLines } from "../agents/screenplay-checks";
+import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerRepliquesDeLAuteur, controlerStructureScenario, mergeEpisodeLines, mergeSceneLines } from "../agents/screenplay-checks";
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
 import { delegatedLooksLeftBlank, immobiliteDansNotes } from "../agents/sheet";
@@ -110,10 +110,18 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
     const e = (entree ?? {}) as { portee?: { type?: string }; briefExtrait?: { dureeEpisodeSecondes?: number } | null; plansExistants?: unknown[] };
     if (e.portee?.type !== "episode" || (e.plansExistants?.length ?? 0) > 0) return undefined;
     const cible = e.briefExtrait?.dureeEpisodeSecondes;
-    return (json) => [
-      ...controlerStructureScenario(json as Parameters<typeof controlerStructureScenario>[0]),
-      ...controlerDureeScenario(json as Parameters<typeof controlerDureeScenario>[0], cible),
-    ];
+    return (json) => {
+      const sortie = mergeEpisodeLines(json as NonNullable<Parameters<typeof controlerStructureScenario>[0]> & { scenes?: { plans?: { description?: string }[] }[] });
+      return [
+        ...controlerStructureScenario(sortie),
+        ...controlerDureeScenario(sortie as Parameters<typeof controlerDureeScenario>[0], cible),
+        // The whole film is this one call: every line the author quoted must be in it.
+        ...controlerRepliquesDeLAuteur(
+          { ...(entree as Parameters<typeof controlerRepliquesDeLAuteur>[0]), traitementEpisode: [null] },
+          { plans: (sortie.scenes ?? []).flatMap((sc) => sc.plans ?? []) },
+        ),
+      ];
+    };
   }
   return undefined;
 }

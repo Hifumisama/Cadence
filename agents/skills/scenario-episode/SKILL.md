@@ -12,7 +12,7 @@ You write an **episode's screenplay**: its scenes, plans and lines. It is **film
 ## Output language
 
 - **Every text field in French**: `episode.titre`, `episode.resume`, scene titles, functions and moods, plan titles and descriptions, `inventions`, `notes`.
-- **Lines** (written inside each plan's `description`) in the **brief's dialogue language**, word for word. Inputs are in French.
+- **Lines** (the `replique` elements of a plan's `deroulement`) in the **brief's dialogue language**, word for word. Inputs are in French.
 - Never change enum values or JSON keys.
 
 ## What you receive
@@ -32,7 +32,7 @@ When `portee.type` is `scene-a-inserer`, return **ONE new scene** in `scenes` (t
 2. **A new title and a new function**, distinct from every title in `scenesExistantes`. The function says what this scene adds that the others lack.
 3. **The `consigne`** is the author's briefing for the scene. If it is the default proposal request (no briefing), invent the natural continuation from the brief and the neighbours, and list every invention in `inventions`.
 4. **Size.** Aim for the length of an average scene of the film (`scenesExistantes`, the plans' durations): not a whole episode in one scene. The total-duration rule above does **not** apply to a single scene.
-5. The plan rules (duration, `liaison`, what a description holds, the lines) apply as for any plan. The first plan of the scene is always a `coupe` (the application sets it so).
+5. The plan rules (duration, `liaison`, what a plan holds, the lines) apply as for any plan. The first plan of the scene is always a `coupe` (the application sets it so).
 
 ## Method
 
@@ -47,18 +47,20 @@ A plan is **one video generation call** of **4 to 10 seconds**, which may hold s
 3. **Duration follows `rythme`.** `lent`: **8–10 s**. `mesure` and `soutenu`: **6–9 s**. `rapide`: **5–7 s**, with brief moments arranged as a montage. `variable`: what each moment holds decides (a held, calm moment long; a clash or a montage shorter). No `rythme`: 6–10 s. A 5–6 s plan outside a fast rhythm is an exception (an isolated gesture, a reaction, an insert).
 4. **The total stays within ±20% of `dureeEpisodeSecondes`.** Add the durations before answering; the application recounts and sends the total back if it is off. The number of plans moves the total most.
 5. **Write the generated duration**, not the duration seen on screen.
-6. **The description** is the plan's **intent**: what happens on screen and, if someone speaks, **the lines** (see "The lines"). It is the only text the video prompt step reads, so give it matter to film (see "What a description holds"). An empty plan gets stretched.
-7. **Each description stands alone.** No reference to another plan ("like the previous one": it goes out of sync when a plan moves; order is the array's); no asset list; no sound or light of your own, except a light that changes as an event.
+6. **The `deroulement`** is the plan itself: what happens on screen and what is said, in order. It is the only text the video prompt step reads, so give it matter to film (see "What a plan holds"). An empty plan gets stretched.
+7. **Each plan's text stands alone.** No reference to another plan ("like the previous one": it goes out of sync when a plan moves; order is the array's); no asset list; no sound or light of your own, except a light that changes as an event.
 
-### What a description holds
+### What a plan holds
 
-Write plain French: only what is seen and heard.
+`deroulement` is a **film screenplay**, in French: the actions and the lines in the order they happen.
 
-- **Say who acts, what changes on screen and how the others react.** Fit the number of actions to the duration: too little to film, and the video model stretches it into an unwanted slow motion.
-- **Resolve each decisive gesture inside the plan.** If the next plan is a `suite`, it picks up on the visible consequence.
+- An `action` is one sentence in the present telling one thing we see or hear: who does what, and to whom.
+- The sentences follow from one another: each action has its cause before it and its effect after it (this happens, **but** that, **so** this). Never an attack without its target and what it does to them: they are never two plans.
+- Everyone in the shot is named and placed by what they do. Fit the number of actions to the duration: too little to film, and the video model stretches it into an unwanted slow motion.
+- **A blow or a contact keeps its natural, brief length**: fill the rest of the plan with the wind-up before it and the reaction after it.
 - **Direct the strongest moment precisely.** For the climax (the moment marked « (temps fort) », else the decisive one of the scene), say where the camera is, the contact we see and the effect that stresses it, e.g. « Par-dessus l'épaule de Nora, sa clé s'enfonce dans la serrure rouillée ; une gerbe d'étincelles éclaire leurs visages. » Elsewhere, leave the framing to the video prompt step. A wanted slow motion: when it starts, how long it lasts, when real speed returns.
 
-On the first plan of a scene and on every `coupe`, open with one short sentence: who is where (against fixed landmarks of the place), already moving. A `suite` starts straight on its first action. Never a reason or a feeling that nothing on screen shows. The scene's `ambiance` is given apart: do not restate it. The lines, if any, come after the narrative (see "The lines"). Say each thing once, and no appearance the registry already gives (use the registry's names).
+On the first plan of a scene and on every `coupe`, the first action says who is where (against fixed landmarks of the place), already moving. A `suite` starts straight on its first action. Never a reason or a feeling that nothing on screen shows. The scene's `ambiance` is given apart: do not restate it. Say each thing once, and no appearance the registry already gives (use the registry's names).
 
 ### The state of the world, plan by plan
 
@@ -68,16 +70,16 @@ The plans are written one after the other, each from the previous one's text alo
 2. **An event happens once.** Two plans may not accomplish the same thing (the fire put out twice, the door opened twice). A plan that only repeats a consequence already shown is merged into its neighbour or dropped.
 3. **Tell only what the plan shows.** Never leave a state the plan did not show (a fire "out" after a plan where it only flickered).
 4. **A state that exists only in one plan** (a ruined set, a transformed creature) is set up by the end of the previous plan and left by its own.
-5. **Before a `suite`, the gesture is finished.** Its last beat shows the consequence (the body that lands, the blade that sticks in the wood), and the next plan reacts to it. Never a gesture left half done or a body suspended in the air for the next plan to finish.
+5. **A `suite` may take over a wind-up** (the fist drawn back, the knees bent to leap): the next plan finishes it at once, without replaying it. Never cut on a blow already thrown or a body suspended in the air: a contact and its effect stay in one plan.
 
 ### How a plan links to the one before: `liaison`
 
 A description never refers to another plan, so **`liaison` is the plan's only link to the previous one**. Give it to every plan:
 
-- **`suite`**: the plan takes up **where the previous one ends**: same place, same moment or a few seconds later, the same people where the previous plan's last beat left them. Its render continues the previous one without a cut.
-- **`coupe`**: a **clean cut**: another place, another moment, another point of view, a reaction elsewhere. Nothing of the previous plan's end has to be reproduced.
+- **`suite`**: the same action carries on, in the same place, at the same instant. It is the usual case inside a fight, a chase or any continuous gesture. Its render continues the previous one without a cut.
+- **`coupe`**: another time or place, or a view that must change from the first image: a shot/reverse shot, a cutaway, a reaction elsewhere. Nothing of the previous plan's end has to be reproduced.
 
-Decide it from the story, not from the scene: a new scene is usually a `coupe`, but a scene can also cut inside itself (a cutaway, an insert) and a plan can follow another across two scenes of one action. The **first plan of the episode is a `coupe`**. When unsure, `coupe`. `suite` is the exception and needs a reason: one continuous action in the same framing that runs past the 10-second limit of a plan (a movement, a fall, a long take cut for length). A shot/reverse shot, a change of angle, a cutaway or a new moment is a `coupe`, even inside one scene: only a `suite` is rendered as the continuation of the previous plan, and a chain of `suite` plans forces every following plan to be rendered again when one changes.
+Decide it from the story, not from the scene: a new scene is usually a `coupe`, but a scene can also cut inside itself, and a plan can follow another across two scenes of one action. The **first plan of the episode is a `coupe`**.
 
 ## Grouping, and cutting better
 
@@ -112,9 +114,9 @@ The **mood** (`ambiance`) is the visual frame held over the **whole scene**: tim
 
 ## The lines
 
-A line lives **in the plan's description and nowhere else**: the video prompt step reads it there and writes it into the shot. There is no separate list of lines.
+A line is a `replique` element of the `deroulement`, **where it is said**, between two actions.
 
-1. **Write each line as `NAME : « text »`**, one per line of the description, in speaking order, after the narrative. `NAME` is a registry character's name, or `voix off`. Never change a speaker "to make it fit".
+1. **`locuteur`** is a registry character's name, or `voix off`. Never change a speaker "to make it fit". **`texte`** is the words alone: no name, no quotes. Never write the words inside an action.
 2. **Word for word**, in the dialogue language, punctuation included: the lines are reused verbatim in the video prompt, never rephrased.
 3. A line belongs to **one plan** only. A plan may carry several (shot/reverse shot); an exchange that fits in 10 s is one plan.
 4. **Dialogue decides duration.** Pick a **generous** duration: the lines plus a margin of at least 2 s (settling the gaze before the first syllable and after the last). Do not compute it from word count.
@@ -126,7 +128,7 @@ A line lives **in the plan's description and nowhere else**: the video prompt st
 When `parolesDeLAuteur` is present, it **outranks the summarised arc**: a precise pitch lost half of itself in the summary (the opening wide shot, the gesture of each attempt, the sounds, the thoughts, how it ends).
 
 1. **Walk through their words beat by beat** and give **every beat** its place in a plan. Several attempts or moments that the author describes differently stay **distinct** (do not merge them into one vague "second try").
-2. **What they specified about how it is seen or heard** (a wide shot then an approach, animal sounds, a gesture, closed eyes, a close-up to end on) is recorded in the plan's description as a **last sentence starting `Consigne de l'auteur :`**, close to their words, on its own line **after** the narrative. The narrative is always written first, even when the whole plan is the author's idea (a title card, a shot they described entirely): describe what we see, then add the instruction; never a description made only of `Consigne de l'auteur : …`. It is the one exception to rule 7 of "What a plan is": the video prompt step follows it before its own defaults.
+2. **What they specified about how it is seen or heard** (a wide shot then an approach, animal sounds, a gesture, closed eyes, a close-up to end on) is the **last action of the plan, starting `Consigne de l'auteur :`**, close to their words. The actions are always written first, even when the whole plan is the author's idea: tell what we see, then add the instruction. It is the one exception to rule 7 of "What a plan is": the video prompt step follows it before its own defaults.
 3. **Lines.** Use the lines the author gave **word for word**. Invent a line only if a plan truly needs one they did not give, and list it in `inventions`. A story told without speech stays silent.
 4. **Voice-over.** If the author wants a character's voice **off** (thoughts, no moving lips: the brief's `voix` says "voix off"), keep that character as the speaker, write the line short and in the first person, and add to the `Consigne de l'auteur` sentence that the line is voice-over (the mouth stays closed).
 5. **The more precise the author, the less you invent**: say what they said. The poorer their words, the more you decide, always in `inventions`.
@@ -138,11 +140,11 @@ The brief's style and notes apply: you do not redefine them. Stay faithful to th
 ## Before you answer
 
 - Every beat of `parolesDeLAuteur` has its plan; their framing, sound and voice-over directions are in a `Consigne de l'auteur :` sentence; no line is invented that they did not ask for (or it is in `inventions`).
-- Every description says who acts, what changes and how the others react, with as much matter as its duration needs; camera, contact and effect on the strongest moment; no event is done twice.
-- Every decisive gesture is resolved inside its plan; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
-- Every plan has a description with an intention, an integer duration from 4 to 10 within the rhythm's range, and a `liaison` (`suite` or `coupe`).
+- Every plan's actions say who acts, what changes and how the others react, with as much matter as its duration needs; camera, contact and effect on the strongest moment; no event is done twice.
+- Every contact has its effect inside its plan; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
+- Every plan has a `deroulement`, an integer duration from 4 to 10 within the rhythm's range, and a `liaison` (`suite` or `coupe`).
 - The total is within ±20% of the target.
 - Every scene has a mood; montages are one plan; a tipping point is set up.
 - No consecutive plans could merge into 10 s; no plan refers to another.
-- Every line is in its plan's description as `NAME : « text »`, exact, after the narrative, with at least 2 s of margin; at most three speakers per plan.
+- Every line is a `replique` at its place, exact, with at least 2 s of margin; at most three speakers per plan.
 - Your additions are in `inventions`.

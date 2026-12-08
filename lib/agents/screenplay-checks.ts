@@ -108,6 +108,12 @@ export function mergeSceneLines<P extends { description?: string; deroulement?: 
   } as S;
 }
 
+/** `mergeSceneLines` over the scenes of a `scenario-episode` output. Pure. */
+export function mergeEpisodeLines<S>(sortie: S): S {
+  const s = sortie as { scenes?: { plans?: { description?: string }[] }[] };
+  return { ...s, scenes: s.scenes?.map((scene) => mergeSceneLines(scene)) } as S;
+}
+
 /** Comparable form of a spoken line: apostrophes and spaces unified (the model retypes both). */
 const lineForm = (s: string) => s.normalize("NFC").replace(/’/g, "'").replace(/\s+/g, " ").trim();
 

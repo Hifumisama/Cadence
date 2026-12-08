@@ -3,15 +3,29 @@
   "title": "Output of the scenario-episode agent: an episode's screenplay",
   "type": "object",
   "additionalProperties": false,
-  "required": ["episode", "scenes", "inventions", "notes"],
+  "required": [
+    "episode",
+    "scenes",
+    "inventions",
+    "notes"
+  ],
   "properties": {
     "episode": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["titre", "resume"],
+      "required": [
+        "titre",
+        "resume"
+      ],
       "properties": {
-        "titre": { "type": "string", "description": "(French)" },
-        "resume": { "type": "string", "description": "(French) What the episode tells." }
+        "titre": {
+          "type": "string",
+          "description": "(French)"
+        },
+        "resume": {
+          "type": "string",
+          "description": "(French) What the episode tells."
+        }
       }
     },
     "scenes": {
@@ -21,11 +35,25 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["titre", "fonction", "ambiance", "plans"],
+        "required": [
+          "titre",
+          "fonction",
+          "ambiance",
+          "plans"
+        ],
         "properties": {
-          "titre": { "type": "string", "description": "(French)" },
-          "fonction": { "type": "string", "description": "(French) What the scene accomplishes in the episode." },
-          "ambiance": { "type": "string", "description": "(French) The visual frame HELD over the whole scene, in one sentence: time of day, weather, general light. Sole exception to « no light » in this screenplay: it is continuity, not staging." },
+          "titre": {
+            "type": "string",
+            "description": "(French)"
+          },
+          "fonction": {
+            "type": "string",
+            "description": "(French) What the scene accomplishes in the episode."
+          },
+          "ambiance": {
+            "type": "string",
+            "description": "(French) The visual frame HELD over the whole scene, in one sentence: time of day, weather, general light. Sole exception to « no light » in this screenplay: it is continuity, not staging."
+          },
           "plans": {
             "type": "array",
             "minItems": 1,
@@ -33,19 +61,78 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["titre", "description", "liaison", "dureeSecondes"],
+              "required": [
+                "titre",
+                "deroulement",
+                "liaison",
+                "dureeSecondes"
+              ],
               "properties": {
-                "titre": { "type": "string", "maxLength": 200, "description": "(French)" },
-                "description": { "type": "string", "minLength": 1, "description": "(French) The plan's intent: who acts, what changes on screen and how the others react, in order, each decisive gesture resolved here; camera, contact and effect on the strongest moment; then the lines said (each `NAME : « exact text »` on its own line, in the dialogue language). On a first plan or after a cut, one opening sentence on who is where, already moving. No reference to another plan, no reasons, no « État en fin de plan » line." },
-                "liaison": { "type": "string", "enum": ["suite", "coupe"], "description": "How this plan links to the PREVIOUS one (its only link: the description refers to no other plan). suite: it takes up where the previous plan ends (same place, same moment or seconds later, same people where the previous plan's last beat left them; its render continues the previous one without a cut). coupe: a clean cut (another place, another moment, another point of view). The first plan of the episode is a coupe. When unsure: coupe." },
-                "dureeSecondes": { "type": "integer", "minimum": 4, "maximum": 10, "description": "Generation duration, whole seconds, from 4 to 10 (never less than 4). It follows the brief's rhythm and what the moment holds (see the rules); group close moments into a single plan. A dialogue plan: generous duration, breathing margin of at least 2 s, to adjust after the voice take." }
+                "titre": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "(French)"
+                },
+                "deroulement": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "The plan as a screenplay, in the order things happen: one element per action or per spoken line.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "texte"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "action",
+                          "replique"
+                        ]
+                      },
+                      "locuteur": {
+                        "type": "string",
+                        "description": "For a line only: registry name, or `voix off`."
+                      },
+                      "texte": {
+                        "type": "string",
+                        "description": "An action: one French sentence in the present. A line: the words alone."
+                      }
+                    }
+                  }
+                },
+                "liaison": {
+                  "type": "string",
+                  "enum": [
+                    "suite",
+                    "coupe"
+                  ],
+                  "description": "How this plan links to the PREVIOUS one. suite: the same action carries on, same place, same instant. coupe: another time, place or point of view. The first plan of the episode is a coupe."
+                },
+                "dureeSecondes": {
+                  "type": "integer",
+                  "minimum": 4,
+                  "maximum": 10,
+                  "description": "Generation duration, whole seconds, from 4 to 10 (never less than 4). It follows the brief's rhythm and what the moment holds (see the rules); group close moments into a single plan. A dialogue plan: generous duration, breathing margin of at least 2 s, to adjust after the voice take."
+                }
               }
             }
           }
         }
       }
     },
-    "inventions": { "type": "array", "items": { "type": "string" }, "description": "(French) Everything that was not in the brief. To validate or throw out." },
-    "notes": { "type": "string", "description": "(French) Risky plans, duration trade-offs, proposed cuts for a dialogue that is too long. Empty if nothing to report." }
+    "inventions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "(French) Everything that was not in the brief. To validate or throw out."
+    },
+    "notes": {
+      "type": "string",
+      "description": "(French) Risky plans, duration trade-offs, proposed cuts for a dialogue that is too long. Empty if nothing to report."
+    }
   }
 }

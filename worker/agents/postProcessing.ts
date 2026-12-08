@@ -41,6 +41,7 @@ import {
   type SortieScenarioScene,
   type SortieTraitement,
 } from "../../lib/agents/conversion";
+import { mergeEpisodeLines } from "../../lib/agents/screenplay-checks";
 import { finaliserLot, runsDuLot } from "../../lib/agents/batches";
 import { PAS_ORDRE_SOUS_TACHE, episodeIdDeCle, groupeEpisode, rangSousTache, sceneIdDeCle } from "../../lib/agents/batches-pure";
 import { traitementDeScene } from "../../lib/agents/treatment";
@@ -274,7 +275,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
     if (run.skill === "traitement-episode") return postSousTacheTraitement(tx, run, prop, scope, json as SortieTraitement);
     if (run.skill === "scenario-scene") return postSousTacheScene(tx, run, prop, scope, json as SortieScenarioScene);
     if (run.skill === "inventaire-assets") return postInventaire(tx, run, prop, scope, json as SortieInventaire); // a group of scenes of a long film
-    return postSousTacheLot(tx, run, prop, scope, json as SortieScenarioEpisode);
+    return postSousTacheLot(tx, run, prop, scope, mergeEpisodeLines(json as SortieScenarioEpisode));
   }
 
   let bruts: ChangementBrut[] = [];
@@ -301,7 +302,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
       imagePersonnageDisponible: entree.personnagePrincipal?.imageDisponible === true,
     });
   } else if (run.skill === "scenario-episode") {
-    const sortie = json as SortieScenarioEpisode;
+    const sortie = mergeEpisodeLines(json as SortieScenarioEpisode);
     if (prop.portee === "plan") {
       if (prop.cibleId == null) throw new Error("Proposition de plan sans cible.");
       const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre }).from(plans).where(eq(plans.id, prop.cibleId));

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerRepliquesDeLAuteur, dureeTotaleScenario, mergeSceneLines } from "./screenplay-checks";
+import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerRepliquesDeLAuteur, dureeTotaleScenario, mergeEpisodeLines, mergeSceneLines } from "./screenplay-checks";
 
 const scenes = (...durees: number[]) => ({ scenes: [{ plans: durees.map((d) => ({ dureeSecondes: d })) }] });
 
@@ -73,4 +73,9 @@ test("controlerRepliquesDeLAuteur : une réplique citée et absente est signalé
   assert.deepEqual(controlerRepliquesDeLAuteur(entree, { plans: [{ description: "NORA : « Tu comptais me le dire quand ? »" }] }), []);
   assert.match(controlerRepliquesDeLAuteur(entree, { plans: [] })[0]!, /« Tu comptais me le dire quand \? »/);
   assert.deepEqual(controlerRepliquesDeLAuteur({ ...entree, traitementEpisode: [{}, {}] }, { plans: [{ description: "Elle entre." }] }), []);
+});
+
+test("mergeEpisodeLines : chaque plan de chaque scène est mis en description, le reste est gardé", () => {
+  const out = mergeEpisodeLines({ notes: "n", scenes: [{ titre: "A", plans: [{ deroulement: [{ type: "action", texte: "Elle entre." }] }] }] });
+  assert.deepEqual(out, { notes: "n", scenes: [{ titre: "A", plans: [{ description: "Elle entre." }] }] });
 });
