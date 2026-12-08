@@ -100,7 +100,9 @@ export function mergeSceneLines<P extends { description?: string; deroulement?: 
         const text = (e.texte ?? "").replace(/\s*\n\s*/g, " ").trim();
         if (e.type !== "replique" || !text) return text;
         // Quotes the model may have added around the text, and colons or quotes in the name, would break the line's pattern.
-        const name = (e.locuteur ?? "").replace(/[:«»\n]/g, " ").trim() || "voix off";
+        const raw = (e.locuteur ?? "").replace(/[:«»\n]/g, " ").trim() || "voix off";
+        // The model sometimes gives a registry code (`le_maitre`): read as a name, it still matches its character.
+        const name = raw.includes("_") ? raw.replace(/^CHAR_/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : raw;
         return `${name} : « ${text.replace(/^[\s«"“]+|[\s»"”]+$/g, "")} »`;
       });
       return { ...plan, description: lines.filter(Boolean).join("\n") };

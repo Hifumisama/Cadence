@@ -79,3 +79,8 @@ test("mergeEpisodeLines : chaque plan de chaque scène est mis en description, l
   const out = mergeEpisodeLines({ notes: "n", scenes: [{ titre: "A", plans: [{ deroulement: [{ type: "action", texte: "Elle entre." }] }] }] });
   assert.deepEqual(out, { notes: "n", scenes: [{ titre: "A", plans: [{ description: "Elle entre." }] }] });
 });
+
+test("mergeSceneLines : un code du registre donné comme locuteur redevient un nom", () => {
+  const out = mergeSceneLines({ plans: [{ deroulement: [{ type: "replique", locuteur: "le_maitre", texte: "Calme." }] }] });
+  assert.deepEqual(out.plans, [{ description: "Le maitre : « Calme. »" }]);
+});
