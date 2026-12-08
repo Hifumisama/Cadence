@@ -4,6 +4,7 @@ import "../conception/conception.css";
 import "../conception/demarrage.css";
 import "../conception/avancee.css";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { arreterCreationProjet, reprendreCreationProjet } from "@/app/creation/actions";
 import { SYMBOLE_SOUS_TACHE } from "@/lib/agents/agents-display";
@@ -80,6 +81,14 @@ export function AvanceeScene({
       enVol.current = false;
     }
   }, [projectId]);
+
+  // `premierJet` is read by the server when the page loads: read it again once the screenplay is ready, then at the end.
+  const router = useRouter();
+  const pret = vue?.scenarioPret === true;
+  const fini = vue?.statut === "termine";
+  useEffect(() => {
+    if (pret || fini) router.refresh();
+  }, [pret, fini, router]);
 
   const enCours = vue?.statut === "en_cours";
   useEffect(() => {
@@ -183,6 +192,14 @@ export function AvanceeScene({
                 </span>
               </div>
             ) : (
+              <>
+              {pret && !termine && premierJet && premierJet.nbPlans > 0 ? (
+                <div className="cn-pret" role="status">
+                  <b>Le scénario est prêt</b>
+                  <span>Tu peux le lire pendant que les références se préparent.</span>
+                  <Link href={premierJet.scenarioHref} className="btn btn-gold">Lire le scénario</Link>
+                </div>
+              ) : null}
               <ol className="cn-etapes" aria-label="Avancement de la préparation">
                 {vue.etapes.map((e, i) => (
                   <li key={e.cle} className={`cn-etape s-${e.statut}`} aria-current={etapeCourante?.cle === e.cle ? "step" : undefined}>
@@ -219,6 +236,7 @@ export function AvanceeScene({
                   </li>
                 ))}
               </ol>
+              </>
             )}
 
             {erreur ? <p className="cn-erreur" role="alert">{erreur}</p> : null}

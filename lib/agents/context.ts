@@ -145,6 +145,8 @@ export async function entreePromptAssetCandidat(
   cand: { code: string; type: string; description: string; existantId: number | null },
   consigne: string,
   retour?: string,
+  /** The brief to read instead of the stored one: during the interview, the one built from the notes sheet (sheet-prompt-db.ts). */
+  briefDonne?: BriefContenu,
 ): Promise<EntreeSkill | null> {
   if (cand.existantId != null) {
     const base = await entreePromptAsset(db, projectId, cand.existantId, consigne, retour);
@@ -154,9 +156,9 @@ export async function entreePromptAssetCandidat(
     return { ...base, variante: e.parent ? base.variante : "generation" };
   }
   const [projet] = await db.select({ clauseStyle: projects.clauseStyle }).from(projects).where(eq(projects.id, projectId));
-  const brief = await lireBriefDuProjet(db, projectId);
-  const { extrait, contexte } = extraitsBrief(brief?.contenu ?? null);
-  const details = detailsDuBrief(brief?.contenu ?? null, cand);
+  const contenu = briefDonne ?? (await lireBriefDuProjet(db, projectId))?.contenu ?? null;
+  const { extrait, contexte } = extraitsBrief(contenu);
+  const details = detailsDuBrief(contenu, cand);
   return {
     skill: "prompt-asset",
     variante: "generation",

@@ -7,6 +7,8 @@ import { cleSousTacheScene, cleSousTacheEpisode } from "./batches-pure";
 import { creerRun } from "./runs";
 import { SEUIL_TRAITEMENT_SECONDES } from "./treatment";
 import { type CandidatRegistre, candidatsRegistre, cleSousTacheAsset } from "./registry";
+import { ATTENTE_PROMPTS_FICHE } from "./sheet-prompt";
+import { promptFicheEnCours, retirerAssetsDeFichePerimes } from "./sheet-prompt-db";
 import { horsAffiches } from "../assets/assets-visible";
 import { decouperInventaire, budgetInventaire, type OptionsRunInventaire, cleSousTacheInventaire } from "./inventory";
 import { contexteTotalDepuisEnv } from "../llm/budget-context";
@@ -227,6 +229,10 @@ export async function genererRegistre(
   { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur cette conversation."); if (refus) return refus; }
   const brief = await lireBriefDuProjet(db, conv.projectId);
   if (!brief || brief.statut === "partiel") return ERR("Écris d'abord le brief du projet : le registre en descend (personnages, lieux).");
+
+  // Prompts started at the sheets' validation (sheet-prompt.ts): wait for them, then drop those the brief has moved away from.
+  if (await promptFicheEnCours(db, conv.projectId)) return ERR(ATTENTE_PROMPTS_FICHE);
+  if (!options.codes) await retirerAssetsDeFichePerimes(db, conv.projectId, candidatsRegistre(brief.contenu, []));
 
   const candidats = await candidatsDuProjet(conv.projectId);
   if (candidats.length === 0) return ERR("Le brief ne décrit aucun personnage ni lieu : rien à créer.");
