@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { agentConversations, agentRuns, assets, planRefs, projects } from "../../db/schema";
 import { horsAffiches } from "../assets/assets-visible";
-import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import type { Db } from "./appliers/common";
 import { entreePromptAssetCandidat, lireBriefDuProjet } from "./context";
 import { creerRun } from "./runs";
@@ -72,7 +71,7 @@ export async function ecrirePromptFiche(db: Db, projectId: number, options: unkn
   const brief = await briefActuel(db, projectId);
   const cand = brief && cible && candidatDeFiche(brief, cible, nom ?? "");
   if (!brief || !cand || signaturePromptFiche(brief, cand, await clauseStyle(db, projectId)) !== signature) return;
-  const valeurs = { description: cand.description, promptGeneration: avecGabarit(sortie as SujetImage, cand.type, "generation"), methodeGeneration: "generation" };
+  const valeurs = { description: cand.description, promptGeneration: prompt, methodeGeneration: "generation" };
   const [existant] = await db.select().from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, cand.code)));
   if (!existant) {
     await db.insert(assets).values({ projectId, code: cand.code, type: cand.type, ...valeurs }).onConflictDoNothing();

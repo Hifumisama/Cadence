@@ -1,6 +1,5 @@
 import { titreDansPrompt } from "../posters/posters";
 import { assemblerAffiche, type CompositionAffiche } from "../posters/composition";
-import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import { editionImposee } from "../assets/asset-state";
 import { PREFIXE_PAR_TYPE, TYPES_ASSET, slugifyCode } from "../assets/assetCode";
 import type { ChangementBrut } from "./changes";
@@ -16,7 +15,8 @@ import type { Avertissement, PlaceScene, Position } from "./types";
 
 // --- prompt-asset -----------------------------------------------------------
 
-export type SortiePromptAsset = SujetImage & {
+export type SortiePromptAsset = {
+  promptGeneration: string;
   methode: "generation" | "edition";
   raisonMethode: string;
   sources?: string[];
@@ -44,8 +44,8 @@ export function depuisPromptAsset(sortie: SortiePromptAsset, asset: AssetCourant
   // A character or set state starts from its parent's image, whatever the skill recommends.
   const imposee = editionImposee(asset);
   const methode = imposee ? "edition" : sortie.methode;
-  // The sheet (layout, colours) is assembled by the code, never left to the model.
-  const apres: Record<string, unknown> = { promptGeneration: avecGabarit(sortie, asset.type, methode) };
+  // A character or a set is a reference sheet that the model designs entirely (agents/skills/prompt-asset): its prompt is kept as written.
+  const apres: Record<string, unknown> = { promptGeneration: sortie.promptGeneration };
   if (methode !== (asset.methodeGeneration ?? "generation")) apres.methodeGeneration = methode;
   const avertissements = avertissementsRemarques(sortie.remarques ?? []);
   if (apres.methodeGeneration) {
@@ -96,8 +96,7 @@ export function depuisRegistreAsset(sortie: SortiePromptAsset, a: AssetDuRegistr
         type: a.type,
         suffixe: a.suffixe,
         description: a.description.trim(),
-        // A new asset is always generated from text: it gets its sheet template like an existing one (project 261: a hero without 4 views).
-        promptGeneration: avecGabarit(sortie, a.type, "generation"),
+        promptGeneration: sortie.promptGeneration,
         methodeGeneration: "generation",
       },
       avertissements: avertissementsRemarques(sortie.remarques ?? []),

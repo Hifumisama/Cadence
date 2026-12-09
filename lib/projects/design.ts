@@ -1,7 +1,7 @@
 import { SECTIONS_CADRE, type Fiche } from "../agents/sheet";
 import { RYTHMES_BRIEF, type RythmeBrief } from "../agents/types";
 import type { StyleBibliotheque } from "../styles/library";
-import { phraseSignature, signatureDuProjet } from "../styles/signature";
+import { directionDuStyle, phraseSignature, signatureDuProjet } from "../styles/signature";
 
 /** A project's design: what the user chooses BEFORE the interview with the screenwriter: the FRAME of the film (duration, language,
  * style, staging, music intention). Since 2026-11-18 the genre is no longer chosen here: the story is decided in the interview, and the
@@ -271,10 +271,19 @@ export function intentionMusiqueTexte(m: MusiqueConception): string {
  * design), otherwise the short clause (projects created before the design, or whose style was retouched by hand). The signature's
  * drawing traits are added; its name only without a long prompt, which already names its influences. The video, for its part,
  * receives the signature when the prompt is compiled (lib/h3ir/conversion.ts). */
-export function styleDesImages(projet: { clauseStyle: string; stylePromptImage: string } | null | undefined): string {
+export function styleDesImages(projet: { clauseStyle: string; stylePromptImage: string } | null | undefined, typeAsset?: string): string {
   const long = projet?.stylePromptImage?.trim();
   const signature = signatureDuProjet(projet);
+  // A character or a set is a reference sheet that the model writes from the art direction (`directionArtistique`): the style line the image
+  // receives is then only the signature, identical on every sheet, which keeps the sheets of a film in one style.
+  if (signature?.traits && (typeAsset === "personnage" || typeAsset === "decor")) return phraseSignature(signature);
   return [long || projet?.clauseStyle?.trim(), long ? signature?.traits : phraseSignature(signature)].filter(Boolean).join(" ");
+}
+
+/** What the sheet writer is told about the project's style: the library direction (concrete sentences, written by hand), otherwise the long
+ * prompt of the style, otherwise the short clause. */
+export function directionArtistique(projet: { clauseStyle: string; stylePromptImage?: string } | null | undefined): string {
+  return directionDuStyle(projet) || projet?.stylePromptImage?.trim() || projet?.clauseStyle?.trim() || "";
 }
 
 /** The style reminded to IMAGE EDITS: the SHORT clause and the signature (name and drawing traits), never the long prompt. The worker
@@ -284,11 +293,3 @@ export function styleDesEditions(projet: { clauseStyle: string; stylePromptImage
   return [projet?.clauseStyle?.trim(), phraseSignature(signatureDuProjet(projet))].filter(Boolean).join(" ");
 }
 
-/** Names of authors, studios or works that a free style should not contain (deliberately short list, to be extended): a
- * warning, never a refusal. */
-export const REFERENCES_NOMMEES = ["pixar", "disney", "ghibli", "miyazaki", "marvel", "dreamworks", "wes anderson", "tim burton", "laika", "akira", "van gogh", "picasso", "tarantino", "kubrick"];
-
-export function referencesNommees(texte: string): string[] {
-  const t = texte.toLowerCase();
-  return REFERENCES_NOMMEES.filter((r) => t.includes(r));
-}

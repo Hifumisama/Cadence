@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { depuisRegistreAsset } from "./conversion";
-import { avecGabarit } from "../assets/sheet-templates";
 import { candidatsRegistre, cleSousTacheAsset, codeDeCleAsset, couleursValidees, descriptionPersonnage, detailsDuBrief, libelleDetailsDuBrief, type AssetExistant } from "./registry";
 
 const brief = {
@@ -64,8 +63,7 @@ test("depuisRegistreAsset : un asset absent donne UNE création portant descript
   assert.equal(c!.cibleType, "asset");
   assert.equal(c!.cibleRef, null);
   assert.equal(c!.groupe, "assets");
-  assert.deepEqual(c!.apres, { type: "personnage", suffixe: "maya", description: "danseuse", promptGeneration: avecGabarit(sortie, "personnage", "generation"), methodeGeneration: "generation" });
-  assert.match(String((c!.apres as { promptGeneration: string }).promptGeneration), /Layout :/);
+  assert.deepEqual(c!.apres, { type: "personnage", suffixe: "maya", description: "danseuse", promptGeneration: sortie.promptGeneration, methodeGeneration: "generation" });
   assert.equal(c!.avertissements?.length, 1);
 });
 
@@ -74,11 +72,10 @@ test("depuisRegistreAsset : un asset existant ne reçoit que son prompt ; la des
   const [a] = depuisRegistreAsset(sortie, { code: "CHAR_maya", type: "personnage", suffixe: "maya", description: "du brief", existant: courant });
   assert.equal(a!.operation, "modifier");
   assert.equal(a!.cibleRef, "1");
-  // A character in generation receives the sheet from the code (lib/assets/sheet-templates.ts).
-  const attendu = avecGabarit(sortie, "personnage", "generation");
-  assert.deepEqual(a!.apres, { promptGeneration: attendu });
+  // The prompt is the one the model wrote: the code adds nothing to a sheet.
+  assert.deepEqual(a!.apres, { promptGeneration: sortie.promptGeneration });
   const [b] = depuisRegistreAsset(sortie, { code: "CHAR_maya", type: "personnage", suffixe: "maya", description: "du brief", existant: courant, descriptionVide: true });
-  assert.deepEqual(b!.apres, { promptGeneration: attendu, description: "du brief" });
+  assert.deepEqual(b!.apres, { promptGeneration: sortie.promptGeneration, description: "du brief" });
 });
 
 test("descriptionPersonnage : ce qu'on voit (âge, apparence, trait), jamais le rôle ni la voix", () => {

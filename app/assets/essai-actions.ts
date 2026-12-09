@@ -157,7 +157,7 @@ export async function lancerEssai(
         prompt: "",
         consigne: consigne || null,
         // Editing: the short clause, recalled by the worker as the last line of the instructions (see lib/assets/generation-launch.ts).
-        clauseStyle: texte ? styleDesImages(projet) : styleDesEditions(projet),
+        clauseStyle: texte ? styleDesImages(projet, asset.type) : styleDesEditions(projet),
         ...(texte ? { aspect: format.aspect, megapixels: format.megapixels } : {}),
         seed: nouvelleSeed(),
       })

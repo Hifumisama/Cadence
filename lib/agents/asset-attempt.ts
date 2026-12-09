@@ -6,7 +6,6 @@ import { assemblerAffiche, type CompositionAffiche } from "../posters/compositio
 import { assets } from "../../db/schema";
 import { entreePromptAffiche, promptPasseAffiche } from "./poster";
 import { entreePromptAsset, type EntreeSkill } from "./context";
-import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import type { Db } from "./appliers/common";
 
 /** An attempt launched from an asset's sheet (2026-10-15): the user writes an INSTRUCTION in French; the `prompt-asset` skill translates it
@@ -77,7 +76,6 @@ export async function ecrireEssaiTraduit(db: Db, options: unknown, sortie: { pro
   if (typeof generationId !== "number") throw new Error("Essai sans identifiant de génération.");
   const prompt = typeof sortie.promptGeneration === "string" ? sortie.promptGeneration.trim() : "";
   if (!prompt && !sortie.affiche) throw new Error("Le prompt traduit est vide.");
-  // A try that starts from nothing draws the reference sheet, assembled by the code like any generation; an edit keeps the skill's words.
   const [essai] = await db
     .select({ methode: assetGenerations.methode, type: assets.type, assetId: assets.id })
     .from(assetGenerations)
@@ -91,7 +89,7 @@ export async function ecrireEssaiTraduit(db: Db, options: unknown, sortie: { pro
     final = sortie.affiche
       ? assemblerAffiche(sortie.affiche as CompositionAffiche, { titre, titreDansImage, nbImages: imagesDeLEssai.length })
       : avecTitreDansImage(prompt, titre, titreDansImage, await promptPasseAffiche(db, essai.assetId, (g) => titreDansPrompt(g.prompt)));
-  } else final = avecGabarit({ ...(sortie as SujetImage), promptGeneration: prompt }, essai.type, essai.methode === "edition" ? "edition" : "generation");
+  } else final = prompt;
   await db
     .update(assetGenerations)
     .set({ prompt: final, statut: "en_attente" })

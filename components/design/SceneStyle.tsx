@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { deposerImageStyleLibre } from "@/app/nouveau/actions";
-import { referencesNommees } from "@/lib/projects/design";
 import { urlMiniature } from "@/lib/thumbnails";
 import { FAMILLES_STYLES } from "@/lib/styles/showcase";
 import { EnteteScene } from "./Scenes";
@@ -79,7 +78,6 @@ function DetailLibre({ etat, maj }: PropsScene) {
   const style = etat.style?.source === "libre" ? etat.style : null;
   if (!style) return null;
   const modifier = (patch: Partial<typeof style>) => maj((e) => (e.style?.source === "libre" ? { ...e, style: { ...e.style, ...patch } } : e));
-  const refs = referencesNommees(`${style.promptImage} ${style.clause}`);
 
   const deposer = async (fichier: File | undefined) => {
     if (!fichier) return;
@@ -105,7 +103,6 @@ function DetailLibre({ etat, maj }: PropsScene) {
         <label className="cn-champ">Nom (facultatif)<input type="text" value={style.nom} maxLength={120} onChange={(e) => modifier({ nom: e.target.value })} placeholder="Style libre" /></label>
         <label className="cn-champ">Prompt image : le style complet, en anglais (génère les images de référence)<textarea rows={6} value={style.promptImage} onChange={(e) => modifier({ promptImage: e.target.value })} /></label>
         <label className="cn-champ">Clause courte : 1 à 2 phrases sur le rendu, en anglais (ouvre chaque plan vidéo)<textarea rows={3} value={style.clause} onChange={(e) => modifier({ clause: e.target.value })} /></label>
-        {refs.length ? <p className="cn-erreur" role="alert">Référence nommée détectée : « {refs.join(", ")} ». On décrit la technique, pas un auteur ou un studio.</p> : null}
         {!style.promptImage.trim() || !style.clause.trim() ? <p className="cn-note" style={{ margin: 0 }}>Les deux prompts sont nécessaires pour continuer.</p> : null}
       </div>
       <div className="cn-usage">

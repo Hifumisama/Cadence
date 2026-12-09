@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { avecSignature } from "../h3ir/conversion";
-import { styleDesEditions, styleDesImages } from "../projects/design";
+import { directionArtistique, styleDesEditions, styleDesImages } from "../projects/design";
 import { bibliothequeStyles } from "./library";
-import { nomDepuisPrompt, phraseSignature, signatureDuProjet } from "./signature";
+import { directionDuStyle, nomDepuisPrompt, phraseSignature, signatureDuProjet } from "./signature";
 
 const styles = bibliothequeStyles();
 const ghibli = styles.find((s) => s.id === "ghibli-style")!;
@@ -47,4 +47,28 @@ test("vidéo : la signature ouvre la description détaillée, une seule fois", (
   assert.equal(avecSignature(une, "In the style of Pixar."), une);
   assert.equal(avecSignature("[Shot 1] x", ""), "[Shot 1] x");
   assert.equal(avecSignature("", "In the style of Pixar."), "");
+});
+
+test("chaque style de la bibliothèque a une direction artistique écrite, de quelques phrases concrètes", () => {
+  for (const s of styles) {
+    const direction = directionDuStyle({ clauseStyle: s.clause ?? "", stylePromptImage: s.descriptor });
+    assert.ok(direction.length > 200, s.nom);
+    assert.equal(directionArtistique({ clauseStyle: s.clause ?? "", stylePromptImage: s.descriptor }), direction, s.nom);
+  }
+});
+
+test("directionArtistique : la direction du style de la bibliothèque, sinon le prompt long, sinon la clause", () => {
+  assert.equal(directionArtistique({ clauseStyle: "Courte", stylePromptImage: "Longue" }), "Longue");
+  assert.equal(directionArtistique({ clauseStyle: "Courte", stylePromptImage: "" }), "Courte");
+  assert.equal(directionArtistique(null), "");
+});
+
+test("styleDesImages : une fiche de personnage ou de décor ne reçoit que la signature ; les autres assets gardent le prompt long", () => {
+  const signature = phraseSignature(signatureDuProjet(projet));
+  assert.equal(styleDesImages(projet, "personnage"), signature);
+  assert.equal(styleDesImages(projet, "decor"), signature);
+  assert.notEqual(styleDesImages(projet, "prop"), signature);
+  assert.equal(styleDesImages(projet), styleDesImages(projet, "prop"));
+  // A free style without traits keeps its long prompt, even for a sheet.
+  assert.equal(styleDesImages({ clauseStyle: "c", stylePromptImage: "Look libre. Influenced by: Moebius." }, "personnage"), "Look libre. Influenced by: Moebius.");
 });

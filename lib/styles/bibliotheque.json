@@ -4,6 +4,7 @@
     "descriptor": "A gentle, hand-painted animation illustration style built on soft watercolor-inspired shading that gives every plane a breathable, tender texture, meticulous naturalistic detail applied with unhurried patience, rounded, softened forms carrying quiet sincerity, a hushed, wondrous stillness pervading even the most fantastical scenes, and a nostalgic, wholesome hand-crafted intensity that feels timeless and warm. Influenced by: Hayao Miyazaki, Studio Ghibli production technique, traditional Japanese feature-animation background painting, hand-painted cel-animation method, poster-color gouache background technique, naturalist watercolor illustration tradition.",
 
     "signature": { "nom": "Studio Ghibli, Hayao Miyazaki", "traits": "Thin clean brown outlines, flat cel colors with a single flat shadow tone on skin, simple small facial features, hair grouped into broad locks." },
+    "direction": "Hand-painted watercolor-gouache look: backgrounds and surfaces are painted with soft visible brushwork, never glossy or digital-smooth. Light is natural and gentle, colors are earthy and slightly sun-faded with lush greens and sky blues. Characters stay simple and readable against richly detailed painted nature, architecture and objects. Quiet, warm, lived-in atmosphere.",
     "categories": [
       "Anime & Manga",
       "Illustration"
@@ -30,6 +31,7 @@
     "descriptor": "clean and highly readable linework, appealing rounded design language, expressive chunky forms, dynamic silhouettes, polished cel-style rendering with simple two-tone shading, balanced stylization, energetic visual storytelling, strong graphic clarity, bright saturated color, and a playful yet technically disciplined aesthetic that emphasizes personality and visual impact, rooted in 1980s-90s action-adventure manga and retro JRPG cel illustration, reminiscent of Akira Toriyama and Toyotarou, inspired by Dragon Ball and Chrono Trigger.",
 
     "signature": { "nom": "Akira Toriyama, Dragon Ball", "traits": "Bold even black outlines, flat cel colors with one hard-edged shadow tone, large angular eyes and small simple noses, hair in thick pointed spikes." },
+    "direction": "Clean 1980s-90s manga-cel look: crisp, even linework, chunky rounded and slightly angular forms, bright saturated flat colors with a single hard shadow shape and a simple white highlight. Mechanical and architectural designs are playful, boxy and carefully constructed with panel lines and rivets. Everything reads instantly at a glance; backgrounds are simple, clean and sunlit.",
     "categories": [
       "Anime & Manga",
       "Illustration"
@@ -55,6 +57,7 @@
     "descriptor": "A bold, expressive shōnen-manga illustration style built on confident, energetic linework carrying exaggerated, rubber-hose-adjacent elasticity of form, dynamic, kinetic staging charged with over-the-top comedic and dramatic range in equal measure, simplified cel-based shading that prioritizes bold graphic readability over subtle gradation, richly imaginative silhouette design that pushes every shape into instantly iconic exaggeration, and an adventurous, larger-than-life shōnen energy that balances whimsical humor with genuine dramatic weight. Influenced by: Eiichiro Oda, Weekly Shōnen Jump illustration tradition, long-running adventure-shōnen manga tradition, cel-shaded anime-adaptation technique, exaggerated cartoon-shape design practice, weekly serialized manga method.",
 
     "signature": { "nom": "One Piece, Eiichiro Oda", "traits": "Thick black outlines, flat bright colors with one hard shadow shape, wide mouths and round eyes with small pupils, exaggerated body proportions with long limbs." },
+    "direction": "Bold shonen-manga look: heavy confident ink contour, exaggerated proportions and silhouettes pushed to the iconic, bright flat color with one hard shadow shape. Costumes and objects carry bold patterns, stripes and oversized details. Shapes are elastic and energetic, humor and menace both visible in the design. Warm adventurous light, vivid saturated skies.",
     "categories": [
       "Anime & Manga",
       "Illustration"
@@ -80,6 +83,7 @@
     "descriptor": "A tactile, organic photographic style built on natural grain structure that gives every surface a subtle, unpolished texture rather than digital smoothness, gentle imperfections in tonal transition and mild halation around bright highlights that soften harsh contrast, a slightly muted, imperfect dynamic range that feels handled and physical rather than clinically corrected, unhurried natural or available light rendered with honest, unmanipulated character, and a nostalgic, authentic materiality that carries the quiet imperfection of chemistry and light captured on film. Influenced by: 35mm film photography tradition, darkroom development technique, analog photojournalism practice, medium-format film camera aesthetic.",
 
     "signature": { "nom": "35mm film photography", "traits": "Visible film grain over every surface, red-orange halation around bright lights, lifted soft blacks, natural skin with visible pores." },
+    "direction": "Photographic, as if shot on 35mm stock under available light: honest natural illumination, slightly muted dynamic range, soft imperfect tonal transitions and gentle halation around highlights. Real materials with real wear: scuffed leather, worn fabric, weathered stone. No digital polish, no stylization; slight color cast toward warm tones and faded shadows.",
     "categories": [
       "Photography"
     ],
@@ -104,6 +108,7 @@
     "descriptor": "A dramatically composed photographic style built on deliberate, film-like framing that favors wide aspect ratios and purposeful negative space, controlled color-grading logic that unifies highlight and shadow into a single cohesive mood, soft, motivated lighting sources that feel narratively justified rather than purely technical, a patient, unhurried compositional stillness charged with implied story beyond the frame, and a polished, narrative-driven visual gravitas rooted in feature-film visual-language tradition. Influenced by: Roger Deakins cinematography tradition, naturalistic feature-film cinematography tradition, anamorphic-lens visual technique, narrative film-lighting practice, color-grading post-production method.",
 
     "signature": { "nom": "Roger Deakins cinematography", "traits": "One motivated light source with soft falloff, deep readable shadows, two-tone color grade, shallow depth of field with a blurred background." },
+    "direction": "Photoreal feature-film look: every light has a visible, motivated source, falloff is soft and shadows stay deep but readable. A unified two-tone color grade (for instance warm highlights against cool shadows) binds the whole image. Wide cinematic framing, purposeful negative space, shallow depth of field. Surfaces are physically believable and understated.",
     "categories": [
       "Photography"
     ],
@@ -126,6 +131,7 @@
     "descriptor": "A gentle, nostalgic illustration style built on soft, hand-inked linework carrying old-world sincerity and charm, delicate watercolor-adjacent washes applied with unhurried, muted restraint, rounded, endearing shapes favoring warmth and whimsy over precision, a hushed, timeworn tenderness carried through generous, uncluttered composition, slightly faded paper and limited-run print colors, and a wistful, storybook nostalgia that feels handmade, cherished, and quietly magical. Influenced by: mid-century golden-age children's-book illustration tradition, gouache-and-watercolor storybook technique, classic picture-book practice, vintage print-illustration method.",
 
     "signature": { "nom": "mid-century golden-age children's books", "traits": "Fine slightly broken ink outlines, muted watercolor washes on cream paper, dot eyes and rosy round cheeks, fine hatching in the shadows." },
+    "direction": "Printed picture-book look: hand-inked line with slight wobble, muted translucent watercolor washes that stay inside or just past the lines, visible cream paper grain and a few overprint misregistrations. Limited, slightly dusty palette with warm reds and soft greens. Shapes are round, endearing and simplified; texture comes from hatching and paper, not from rendering.",
     "categories": [
       "Illustration"
     ],
@@ -151,6 +157,7 @@
     "descriptor": "A dimensionally precise digital-illustration style built on smooth, volumetric modeling that reads as fully three-dimensional through simulated geometry and light rather than drawn line, meticulously calculated illumination with soft ambient occlusion settling naturally into every contour, polished specular response giving forms convincing physical depth and weight, confident sculptural construction replacing traditional linework entirely, and a technically precise, computer-generated intensity built on simulated physical light behavior. Influenced by: real-time 3D-rendering technique, CGI modeling practice, physically based rendering (PBR) method, contemporary animated-render pipeline.",
 
     "signature": { "nom": "physically based 3D CGI", "traits": "No drawn outlines, smooth modeled surfaces, soft contact shadows in every crease, sharp specular highlights on glossy materials." },
+    "direction": "Clean physically based CGI: forms read through simulated light, not line. Materials are clearly distinguished (glossy plastic, brushed metal, matte rubber, translucent glass) with correct reflections and soft ambient occlusion. Studio-quality three-point lighting with a soft key and a clean rim, neutral or gently tinted environment. Precise, polished, no hand-made imperfection.",
     "categories": [
       "3D & Render"
     ],
@@ -173,6 +180,7 @@
     "descriptor": "A richly rendered 3D-illustration style built on soft, warm subsurface-scattered lighting that gives every material a believable inner glow, meticulously smooth volumetric modeling balancing appealing, rounded proportion with convincing dimensional weight, gentle, cinematic three-point lighting establishing wholesome, inviting mood within every frame, confident ambient occlusion and soft shadow settling naturally into every contour, and a polished, heartwarming studio-grade animation intensity built for broad, resonant appeal. Influenced by: Pixar, contemporary 3D feature-animation rendering technique, subsurface-scattering shading practice, cinematic three-point lighting method, mainstream feature-animation pipeline.",
 
     "signature": { "nom": "Pixar", "traits": "No drawn outlines, large glossy round eyes, rounded simplified faces with smooth warm translucent skin, hair in soft sculpted clumps." },
+    "direction": "Warm family-feature CGI: soft subsurface-scattered light that gives skin, leaves and fabric an inner glow, rounded appealing proportions and gently exaggerated shapes. Rich saturated but harmonious color with warm key light and cooler fill. Surfaces carry believable, charming texture (stitching, fuzz, small wear). Everything feels touchable and friendly.",
     "categories": [
       "3D & Render",
       "Cartoon & Animation"
@@ -198,6 +206,7 @@
     "descriptor": "A richly cinematic 3D-illustration style built on meticulously detailed volumetric modeling rendered with near-photographic dimensional conviction, dramatic film-grade lighting establishing epic, charged mood within every frame, soft subsurface-scattered rendering giving every surface a convincing, luminous depth, confident ambient occlusion and reflective response settling naturally into every contour, and a polished, blockbuster-grade rendering intensity built for sweeping, story-driven visual spectacle. Influenced by: Square Enix cinematic-rendering direction, JRPG pre-rendered cinematic tradition, real-time 3D-animation technique, subsurface-scattering shading practice, cinematic three-point lighting method.",
 
     "signature": { "nom": "Square Enix, Final Fantasy cinematics", "traits": "No drawn outlines, near-photoreal smooth faces with refined features, individually rendered hair strands, finely detailed leather, metal and fabric with a strong rim light." },
+    "direction": "High-end Japanese fantasy CGI, semi-realistic: elegant idealized proportions and faces, intricate costume engineering with layered ornament, filigree and worn metal. Dramatic film-grade lighting with strong rim light and volumetric atmosphere, saturated jewel accents (gold, crimson, cyan) over restrained neutrals. Architecture is grand, carved and ceremonial; magic reads as luminous translucent crystal and particles.",
     "categories": [
       "3D & Render",
       "Gaming"
@@ -223,6 +232,7 @@
     "descriptor": "A charmingly tactile stop-motion illustration style built on soft, rounded forms carrying visible handcrafted imperfection, gentle fingerprint-like dents and subtle irregularity standing in for smooth digital finish, warm, even lighting that gives every contour a cozy, dimensional roundness, a slightly rigid, hand-manipulated quality that carries endearing physical charm, and a nostalgic, cheerfully handmade warmth rooted in decades of stop-motion animation craft. Influenced by: Aardman Animations, British plasticine stop-motion tradition, stop-motion claymation technique, handcrafted miniature-set practice, frame-by-frame puppet-animation method.",
 
     "signature": { "nom": "Aardman Animations", "traits": "Matte plasticine surfaces with fingerprints and tool marks, no drawn outlines, round bead eyes set close together, thick simple fingers and wide mouths." },
+    "direction": "Stop-motion plasticine look: everything is hand-modeled, with fingerprint dents, tool marks, tiny seams and slightly uneven surfaces. Matte materials, a little waxy sheen where thumbs have pressed. Warm even studio lighting on a miniature set, shallow depth of field like a macro lens. Colors are soft and slightly chalky; props and sets look built from cardboard, wire and clay.",
     "categories": [
       "3D & Render",
       "Cartoon & Animation"
@@ -247,6 +257,7 @@
     "descriptor": "A blocky, pixel-constrained illustration style built on hard, discrete square units standing in for all line and shading, an extremely limited tonal palette-logic forcing every gradient into stepped, visible bands, deliberate geometric simplification that reduces every form to its most essential recognizable silhouette, a rigid, grid-locked precision replacing any curved or organic mark-making, and a nostalgic, technically constrained charm that celebrates the aesthetic discipline of early digital-display limitation. Influenced by: Nintendo Entertainment System graphics technique, early video-game sprite-art tradition, 8-bit home-console graphics technique, pixel-art illustration practice, retro arcade visual-design method.",
 
     "signature": { "nom": "NES-era pixel art", "traits": "Large visible square pixels with stair-stepped edges, one-pixel dark outlines, three or four flat colors per object, faces reduced to a few pixels." },
+    "direction": "Strict low-resolution pixel art: every shape built from large square pixels on a visible grid, stepped diagonal edges, no anti-aliasing, no gradients (shading is stepped bands or dithering). Tiny palette per object, bold readable silhouettes, simple iconic details. Sheets should read like a game asset sprite sheet with generous flat backgrounds.",
     "categories": [
       "Gaming",
       "Illustration"
@@ -272,6 +283,7 @@
     "descriptor": "A crisp, flat-shaded rendering style built on hard-edged tonal division that separates each plane of light and shadow into distinct, uniform steps rather than smooth gradation, confident bold outline holding every shape with graphic clarity, minimal color banding replacing any continuous blending, a clean, deliberate simplicity that mimics hand-drawn animation logic within a fully dimensional render, and a punchy, graphic-meets-dimensional intensity that feels stylized, crisp, and instantly readable. Influenced by: cel-shading rendering technique, non-photorealistic 3D-rendering practice, anime-adjacent toon-shader method, stylized game-rendering tradition.",
 
     "signature": { "nom": "cel-shaded toon rendering", "traits": "Bold dark outlines around every shape, two or three flat tones with hard edges, no gradients, flat white highlight shapes." },
+    "direction": "3D rendered to look hand-inked: a thick dark contour around every form, light divided into two or three hard-edged tones, small flat white highlight shapes, no smooth gradients anywhere. Saturated, graphic color blocking, simple clear lighting from one direction. Details are drawn as lines rather than modeled textures.",
     "categories": [
       "Gaming",
       "Illustration"
@@ -296,6 +308,7 @@
     "descriptor": "A clean, flat illustration style built on confident, simplified outline holding contemporary, streamlined shapes, bright flat-color fill with minimal shading beyond basic form-defining contact shadow, an appealing, geometrically simplified sense of form balancing charm with graphic efficiency, cheerful, uncomplicated composition favoring instant digital-platform readability, and a versatile, contemporary animated charm rooted in current streaming-era cartoon convention. Influenced by: contemporary streaming-animation tradition, flat-color design technique, digital-native cartoon practice, modern indie-animation method.",
 
     "signature": { "nom": "contemporary streaming cartoons", "traits": "Uniform clean outlines, flat solid colors with barely any shading, simple geometric body shapes, dot or oval eyes and a single-line mouth." },
+    "direction": "Contemporary flat-vector look: even clean outlines, flat solid fills, characters and objects built from simple geometric shapes, almost no shading except a minimal contact shadow. Bright but slightly quirky color palette, playful and graphic. Backgrounds are simplified into flat color planes with a few well-chosen details.",
     "categories": [
       "Cartoon & Animation",
       "Illustration"
@@ -319,6 +332,7 @@
     "descriptor": "A warm, hand-painted animation-illustration style built on rounded, appealing shapes carrying exaggerated readability, smooth cel-shaded color application with gentle, naturalistic gradation, meticulous attention to fluid, principle-driven motion even within a single still frame, lush watercolor and gouache painted backgrounds, a nostalgic, wholesome sincerity carried through soft, inviting lighting logic, and a timeless, storybook grandeur rooted in decades of golden-age feature-animation craftsmanship. Influenced by: Disney and Walt Disney, golden-age American feature-animation tradition, classical cel-animation painting technique, the twelve principles of animation, multiplane-camera background painting practice.",
 
     "signature": { "nom": "classic Disney feature animation", "traits": "Smooth colored ink outlines of varying weight, flat cel colors with soft shadow shapes, large expressive eyes with highlights, painted gouache backgrounds without outlines." },
+    "direction": "Hand-painted theatrical animation look: smooth flowing line of varying weight, appealing rounded and highly readable shapes, cel color with soft shadow shapes, and backgrounds painted in lush gouache with atmospheric depth and no outlines. Rich, romantic color; acting and poses are clear, graceful and slightly exaggerated. Fairy-tale warmth in every material.",
     "categories": [
       "Cartoon & Animation",
       "Illustration"
@@ -344,6 +358,7 @@
     "descriptor": "A dark gothic fantasy concept-art style rendered with painterly digital linework and moody, desaturated color palettes, gothic vibes rendered in dramatic vertical perspective, richly textured surfaces, ornate baroque detail, atmospheric fog and shadow pooling around sharply lit focal points, crimson and moonlit-blue accents, romantic horror atmosphere blending anime-influenced design with Western dark-fantasy illustration. Influenced by: Castlevania (Netflix/Powerhouse Animation), Ayami Kojima, gothic horror illustration, dark fantasy concept art, baroque gothic-romance game illustration, contemporary adult animated dark fantasy.",
 
     "signature": { "nom": "Castlevania (Powerhouse Animation), Ayami Kojima", "traits": "Fine dark outlines, hard-edged angular shadow shapes on faces, narrow eyes with long lashes and sharp jawlines, elongated slender proportions." },
+    "direction": "Dark gothic painterly look: elongated elegant figures, sharp angular shadows, desaturated moody palette with deep crimson, bone white and midnight blue accents. Ornate baroque detail on costumes, architecture and objects, dramatic vertical composition and candle- or moon-lit atmosphere. Linework is fine, delicate and slightly sketchy over rich painted texture.",
     "categories": [
       "Character & Concept",
       "Illustration"
@@ -369,6 +384,7 @@
     "descriptor": "elegant decorative illustration characterized by flowing organic linework, intricate ornamental detailing, halo-like circular motifs, whiplash curves and gold-leaf accents, harmonious visual rhythms, refined craftsmanship, graceful contours, and highly polished surface treatment, blending fine art sophistication with graphic clarity and a strong sense of decorative unity, rooted in Art Nouveau lithographic poster design and Vienna Secession gilded painting, reminiscent of Alphonse Mucha and Gustav Klimt, inspired by Job Cigarettes Poster and The Slav Epic.",
 
     "signature": { "nom": "Alphonse Mucha", "traits": "Thick dark outer contour with thin inner lines, flat soft pastel fills, long hair in flowing curling strands." },
+    "direction": "Art nouveau lithographic poster look: flowing organic outlines and whiplash curves, flat soft pastel fills with metallic gold accents, ornamental floral and geometric borders, halo-like circular motifs behind the main subject. Compositions are framed like decorative panels with symmetrical, jewel-like patterning; light is even and decorative rather than dramatic.",
     "categories": [
       "Painting & Fine Art"
     ],

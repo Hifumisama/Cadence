@@ -11,7 +11,7 @@ export type SignatureStyle = { nom: string; traits: string };
 /** The two style texts a project keeps (`projects.clause_style`, `projects.style_prompt_image`). */
 type StyleDuProjet = { clauseStyle: string; stylePromptImage?: string | null };
 
-const entrees = brut as unknown as { name: string; descriptor: string; signature: SignatureStyle }[];
+const entrees = brut as unknown as { name: string; descriptor: string; signature: SignatureStyle; direction?: string }[];
 const SUFFIXE = /\s+(?:production|cinematography|cinematic-rendering|graphics|illustration)?\s*(?:technique|tradition|practice|method|direction|cinematography)$/;
 
 /** « Influenced by: Hayao Miyazaki, Studio Ghibli production technique, … » → « Hayao Miyazaki, Studio Ghibli ». Only the leading
@@ -29,12 +29,23 @@ export function nomDepuisPrompt(promptImage: string): string {
   return noms.join(", ");
 }
 
+/** The library entry a project carries: the one whose long prompt it has (or, without a long prompt, whose clause it has). */
+function entreeDuProjet(projet: StyleDuProjet | null | undefined) {
+  const long = projet?.stylePromptImage?.trim() ?? "";
+  const clause = projet?.clauseStyle?.trim() ?? "";
+  return long ? entrees.find((e) => e.descriptor.trim() === long) : entrees.find((e) => clause !== "" && clausesProduites[slugStyle(e.name)] === clause);
+}
+
+/** The art direction of a library style (a few concrete sentences that the sheet writer translates for each subject), "" for any other style. */
+export function directionDuStyle(projet: StyleDuProjet | null | undefined): string {
+  return entreeDuProjet(projet)?.direction?.trim() ?? "";
+}
+
 /** The project's signature: the library entry whose long prompt it carries (or, without a long prompt, whose clause it carries),
  * otherwise the name read from the long prompt, without traits. */
 export function signatureDuProjet(projet: StyleDuProjet | null | undefined): SignatureStyle | null {
   const long = projet?.stylePromptImage?.trim() ?? "";
-  const clause = projet?.clauseStyle?.trim() ?? "";
-  const entree = long ? entrees.find((e) => e.descriptor.trim() === long) : entrees.find((e) => clause !== "" && clausesProduites[slugStyle(e.name)] === clause);
+  const entree = entreeDuProjet(projet);
   if (entree) return entree.signature;
   const nom = nomDepuisPrompt(long);
   return nom ? { nom, traits: "" } : null;

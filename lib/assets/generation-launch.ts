@@ -80,7 +80,7 @@ async function poserGeneration(assetId: number, demande: DemandeGeneration, plaf
         // Snapshot of what is submitted. Text: the LONG prompt of the style when the project has one (design), otherwise the
         // short clause. Edit: the short clause, which the worker recalls on the last line of the instructions (styleDesEditions).
         // The format only concerns text mode (the edit follows image 1).
-        clauseStyle: texte ? styleDesImages(projet) : styleDesEditions(projet),
+        clauseStyle: texte ? styleDesImages(projet, asset.type) : styleDesEditions(projet),
         ...(texte ? { aspect: demande.aspect, megapixels: demande.megapixels } : {}),
         seed: nouvelleSeed(),
         adoptionAuto,

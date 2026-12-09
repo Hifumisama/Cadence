@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { construireCode, slugifyCode } from "../assets/assetCode";
-import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import { candidatsRegistre, couleursValidees, detailsDuBrief, type CandidatRegistre } from "./registry";
 import type { BriefContenu } from "./types";
 import type { SheetTarget } from "./visual-sheet";
@@ -62,8 +61,8 @@ export function ecritParLaFiche(asset: AssetDeFiche, runs: RunPromptFiche[]): bo
   if (asset.valide || asset.fichier) return false;
   return runs.some((r) => {
     const o = options(r);
-    const sortie = r.resultat as SujetImage | null;
-    return o.code === asset.code && typeof sortie?.promptGeneration === "string" && asset.description === o.description && asset.promptGeneration === avecGabarit(sortie, asset.type, "generation");
+    const sortie = r.resultat as { promptGeneration?: unknown } | null;
+    return o.code === asset.code && typeof sortie?.promptGeneration === "string" && asset.description === o.description && asset.promptGeneration === sortie.promptGeneration.trim();
   });
 }
 

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avecGabarit } from "../assets/sheet-templates";
 import { decider, estOccupe, estRienAFaire } from "./creation";
 import { candidatsRegistre } from "./registry";
 import { ordreFileLlm } from "./runs";
@@ -54,7 +53,7 @@ test("registre : un asset de l'entretien dont la description ou le personnage a 
     code: maya.code,
     type: "personnage",
     description: maya.description,
-    promptGeneration: avecGabarit({ promptGeneration: "A dancer." }, "personnage", "generation"),
+    promptGeneration: "A dancer.",
     valide: false,
     fichier: null,
   };
