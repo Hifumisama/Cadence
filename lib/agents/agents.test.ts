@@ -242,7 +242,7 @@ test("squelette d'un film : l'épisode vide est réutilisé, pas doublé", () =>
 
 test("prompt-affiche : une modification de l'asset d'affiche, avec la ligne de titre du réglage actuel", async () => {
   const { depuisPromptAffiche } = await import("./conversion");
-  const affiche = { genreFilm: "noir", personnages: [{ image: 1, description: "thief", place: "premier-plan" as const, mise: "crouches" }], fond: "a rooftop", lumiere: "dusk", lettrage: "red capitals", accroche: "Trop tard." };
+  const affiche = { genreFilm: "noir", personnages: [{ image: 1, description: "thief" }], scene: "<Subject 1> crouches in the foreground on a rooftop at dusk.", lettrage: "red capitals", accroche: "Trop tard." };
   const sortie = { methode: "edition" as const, affiche, remarques: ["Résumé court."] };
   // title requested in the image: tagline and title, no "no text" line
   const [avecTitre] = depuisPromptAffiche(sortie, { id: 7, promptGeneration: 'A.\nTitle lettering: "Rubis", written once.', methodeGeneration: null }, { titre: "Rubis", nbImages: 1 });

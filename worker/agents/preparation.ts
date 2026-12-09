@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { dureesCoherentes } from "../../lib/agents/iteration-clip";
-import { MEDIA_ROOT } from "../../lib/media";
-import { contenuPlanche, ErreurPlanche, extrairePlanche, type Planche } from "../../lib/renders/contact-sheet";
-import type { MessageLlm } from "../../lib/llm/types";
+import { MEDIA_ROOT, cheminAssetMedia } from "../../lib/media";
+import { binaires, contenuPlanche, ErreurPlanche, executerProcessus, extrairePlanche, type Planche } from "../../lib/renders/contact-sheet";
+import { partieImageJpeg, type MessageLlm } from "../../lib/llm/types";
 
 
 import { agentRuns } from "../../db/schema";
+import { SKILL_DESCRIPTION } from "../../lib/agents/sheet-description";
 
 
 
@@ -47,6 +48,7 @@ const arrondi = (n: number) => Math.round(n * 100) / 100;
 
 export async function preparerEntree(run: RunAgent, deps: DepsPreparation = {}): Promise<EntreePreparee> {
   if (run.skill === "iteration-plan") return preparerIteration(run, deps);
+  if (run.skill === SKILL_DESCRIPTION) return preparerDescription(run);
   return { entree: run.entree as string | object, controle: run.entree };
 }
 
@@ -89,4 +91,25 @@ async function preparerIteration(run: RunAgent, deps: DepsPreparation): Promise<
     },
   ];
   return { entree: messages, controle: pourLeControle(texte), execution: { dureeReelleSecondes: arrondi(planche.dureeSecondes), nbVignettes: planche.vignettes.length } };
+}
+
+/** Longest side of the sheet sent to the model: enough to read the small studies, light enough for the prompt. */
+const COTE_MAX_PLANCHE = 1568;
+
+/** `description-planche`: the stored input only names the asset's file; here we read it and send it with the text. A missing file or ffmpeg fails
+ * the task with a clear message. */
+async function preparerDescription(run: RunAgent): Promise<EntreePreparee> {
+  const { planche, ...texte } = (run.entree ?? {}) as { planche?: { fichier?: string } } & Record<string, unknown>;
+  if (!planche?.fichier) throw new Error("Entrée de description-planche : fichier de la planche absent.");
+  const chemin = resolve(MEDIA_ROOT, cheminAssetMedia(planche.fichier));
+  if (!existsSync(chemin)) throw new Error(`La planche est introuvable sur le stockage (${chemin}).`);
+  const { ffmpeg } = binaires();
+  const jpeg = await executerProcessus(ffmpeg, [
+    "-v", "error", "-i", chemin,
+    "-vf", `scale='min(${COTE_MAX_PLANCHE},iw)':-2`,
+    "-frames:v", "1", "-q:v", "3", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1",
+  ]);
+  if (jpeg.length === 0) throw new ErreurPlanche("extraction", "ffmpeg n'a produit aucune image pour la planche.");
+  const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: JSON.stringify(texte, null, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
+  return { entree: messages, controle: texte };
 }

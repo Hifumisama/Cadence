@@ -35,8 +35,7 @@
         "famille",
         "genreFilm",
         "personnages",
-        "fond",
-        "lumiere",
+        "scene",
         "lettrage",
         "accroche"
       ],
@@ -62,9 +61,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "description",
-              "place",
-              "mise"
+              "description"
             ],
             "properties": {
               "image": {
@@ -82,37 +79,9 @@
               "change": {
                 "type": "string",
                 "description": "(English) With an image: what changes (pose, gaze, held object), as a clause: his pose changes and he now holds a carved spear."
-              },
-              "place": {
-                "type": "string",
-                "enum": [
-                  "premier-plan",
-                  "second-plan",
-                  "haut"
-                ]
-              },
-              "mise": {
-                "type": "string",
-                "description": "(English) How they appear there, written to follow their name: large, seen from the waist up, looks upward with awe."
               }
             }
           }
-        },
-        "premierPlan": {
-          "type": "string",
-          "description": "(English) Optional: what else is in the foreground (needed without a character)."
-        },
-        "fond": {
-          "type": "string",
-          "description": "(English) The background: the place, in concrete visible elements."
-        },
-        "ciel": {
-          "type": "string",
-          "description": "(English) Optional: what else fills the upper part."
-        },
-        "lumiere": {
-          "type": "string",
-          "description": "(English) Light and colour contrast."
         },
         "lettrage": {
           "type": "string",
@@ -125,6 +94,11 @@
         "accroche": {
           "type": "string",
           "description": "(French) A short tagline, one sentence."
+        },
+        "scene": {
+          "type": "string",
+          "minLength": 1,
+          "description": "(English) The whole composition, in prose that you structure as the idea needs: what fills the frame and at what scale, where each character stands and how large (named <Subject N> when they have an image, as in \"<Subject 1> stands very small seen from behind\"), the place in concrete visible elements, the light and the colour contrast. A spectacular state is described by what shows it. No title, no style name."
         }
       }
     },

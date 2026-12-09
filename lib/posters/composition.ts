@@ -1,7 +1,9 @@
 import { avecTitreDansImage, ligneAccroche, ligneTitre } from "./posters";
 
-/** The poster prompt: the model writes what matters (`CompositionAffiche`, skill `prompt-asset`, `affiche` variant), the code writes
- * the structure (validated on images, 2026-12-09). The style line is added at generation, as for any image. Pure. */
+/** The poster prompt: the model designs the composition (`CompositionAffiche`, skill `prompt-asset`, `affiche` variant) and writes it as one free
+ * scene; the code keeps only what must be exact: which reference image is which character, that each appears as one figure and not as the views
+ * of its sheet, and the tagline and title (validated on images, 2026-12-09; the fixed zones were dropped the same day). The style line is added
+ * at generation, as for any image. Pure. */
 
 type PersonnageComposition = {
   /** Rank of the reference image that shows this character; absent without a reference. */
@@ -10,17 +12,13 @@ type PersonnageComposition = {
   /** What stays from the reference, and what changes. */
   garde?: string;
   change?: string;
-  place: "premier-plan" | "second-plan" | "haut";
-  mise: string;
 };
 
 export type CompositionAffiche = {
   genreFilm: string;
   personnages: PersonnageComposition[];
-  premierPlan?: string;
-  fond: string;
-  ciel?: string;
-  lumiere: string;
+  /** The whole composition, in prose: what fills the frame, where each character stands and how large, the place, the light. */
+  scene: string;
   lettrage: string;
   motFort?: string;
   accroche: string;
@@ -48,18 +46,6 @@ export function assemblerAffiche(c: CompositionAffiche, p: { titre: string; titr
   if (references.length === 1) relations.push(`<Subject ${references[0]!.image}> appears exactly once, as one single figure and not as the several views of the sheet.`);
   if (references.length > 1) relations.push("Each of them appears exactly once, as one single figure and not as the several views of their sheets.");
 
-  const places = (place: PersonnageComposition["place"]) =>
-    personnages
-      .filter((x) => x.place === place)
-      .map((x) => {
-        const mise = sansPoint(x.mise).replace(/^<Subject \d+>,?\s*/, "");
-        const qui = x.image != null ? `<Subject ${x.image}>` : `the ${x.description}`;
-        return phrase([qui, mise].filter(Boolean).join(", "));
-      });
-  const zone = (nom: string, textes: string[]) => {
-    const texte = textes.filter(Boolean).join(" ");
-    return texte ? `${nom}: ${texte}` : "";
-  };
   const genre = sansPoint(c.genreFilm).replace(/^an? /i, "").replace(/ (?:film|movie)$/i, "");
   const article = /^[aeiou]/i.test(genre) ? "an" : "a";
   const annonce = `The target image is a spectacular theatrical movie poster for ${article} ${genre ? `${genre} ` : ""}film, a single cohesive cinematic composition in portrait 2:3 with a strong visual hierarchy.`;
@@ -67,11 +53,7 @@ export function assemblerAffiche(c: CompositionAffiche, p: { titre: string; titr
     ...sujets,
     annonce,
     ...relations,
-    zone("Foreground", [...places("premier-plan"), phrase(net(c.premierPlan))]),
-    zone("Middle ground", places("second-plan")),
-    zone("Background", [phrase(net(c.fond))]),
-    zone("Upper composition", [...places("haut"), phrase(net(c.ciel))]),
-    zone("Lighting", [phrase(net(c.lumiere))]),
+    phrase(net(c.scene)),
   ]
     .filter(Boolean)
     .join(" ");

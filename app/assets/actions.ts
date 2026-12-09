@@ -1,5 +1,6 @@
 "use server";
 
+import { lancerDescriptionPlanche } from "@/lib/agents/sheet-description-db";
 import { db } from "@/db";
 import { assets, planRefs } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
@@ -69,6 +70,7 @@ export async function definirValidation(assetId: number, valide: boolean): Promi
   if (!asset) return { ok: false, erreur: "Cet asset n'existe pas." };
   if (valide && !asset.fichier) return { ok: false, erreur: "Rien à valider : cet asset n'a pas encore de fichier." };
   await db.update(assets).set({ valide }).where(eq(assets.id, assetId));
+  if (valide) await lancerDescriptionPlanche(db, assetId);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -79,6 +81,7 @@ export async function validerAssets(ids: number[]): Promise<{ valides: number; s
   const lignes = await db.select({ id: assets.id, fichier: assets.fichier }).from(assets).where(inArray(assets.id, [...new Set(ids)]));
   const avecFichier = lignes.filter((l) => l.fichier).map((l) => l.id);
   if (avecFichier.length) await db.update(assets).set({ valide: true }).where(inArray(assets.id, avecFichier));
+  for (const id of avecFichier) await lancerDescriptionPlanche(db, id);
   revalidatePath("/", "layout");
   return { valides: avecFichier.length, sansFichier: lignes.length - avecFichier.length };
 }
@@ -102,6 +105,7 @@ export async function uploaderFichierAsset(
 
   // An imported file is work already done elsewhere: validated by default (only an adopted generation goes back to « en cours »).
   await db.update(assets).set({ fichier: nomFichier, fichierAt: new Date(), valide: true }).where(eq(assets.id, assetId));
+  await lancerDescriptionPlanche(db, assetId);
   revalidatePath("/", "layout");
 }
 

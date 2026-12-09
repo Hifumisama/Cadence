@@ -23,6 +23,8 @@ import { creerRun } from "../../lib/agents/runs";
 import { ecrireAfficheEtGenerer } from "../../lib/agents/poster-clap";
 import { BUT_PROMPT_FICHE } from "../../lib/agents/sheet-prompt";
 import { ecrirePromptFiche } from "../../lib/agents/sheet-prompt-db";
+import { BUT_DESCRIPTION } from "../../lib/agents/sheet-description";
+import { ecrireDescriptionPlanche } from "../../lib/agents/sheet-description-db";
 import { BUT_ESSAI, ecrireEssaiTraduit, terminerEssaiSansPrompt } from "../../lib/agents/asset-attempt";
 import { VARIANTE_AFFICHE } from "../../lib/llm/variants";
 import type { ChangementBrut } from "../../lib/agents/changes";
@@ -77,7 +79,8 @@ import { ecrireReferencesPlan } from "../../lib/h3ir/references-write";
  * - `brief`       : a DRAFT brief is written (never over a validated brief);
  * - `proposition` : the changes are built IN CODE from the skill's JSON;
  * - `affiche`     : the clap poster (lib/agents/poster-clap.ts): the written prompt launches the image generation;
- * - `prompt-fiche`: the registry asset of a validated mini sheet is written (lib/agents/sheet-prompt.ts). */
+ * - `prompt-fiche`: the registry asset of a validated mini sheet is written (lib/agents/sheet-prompt.ts);
+ * - `decrit-asset`: the description of a validated sheet is rewritten from the image (lib/agents/sheet-description.ts). */
 
 type RunAgent = typeof agentRuns.$inferSelect;
 type OptionsRunAgent = { modele?: string; variante?: string; position?: Position; sceneVoisineId?: number | null; place?: PlaceScene };
@@ -100,6 +103,8 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
     if (run.projectId == null) throw new Error("Prompt de fiche sans projet.");
     return ecrirePromptFiche(tx, run.projectId, run.options, json as { promptGeneration?: unknown });
   }
+  // The description of a character or a set, rewritten from its validated sheet (lib/agents/sheet-description.ts).
+  if (run.but === BUT_DESCRIPTION) return ecrireDescriptionPlanche(tx, run.options, json as { description?: unknown });
   // An attempt at an asset's sheet: the translated prompt launches the attempt in the image queue.
   if (run.but === BUT_ESSAI) return ecrireEssaiTraduit(tx, run.options, json as { promptGeneration?: unknown }, run.entree);
   if (run.but === "proposition") return postProposition(tx, run, json, execution);

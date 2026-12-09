@@ -2,13 +2,14 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { agentRuns, assetGenerations } from "../../db/schema";
 import type { Tx } from "../clips/clip-order";
+import { BUT_DESCRIPTION } from "./sheet-description";
 import { BUT_PROMPT_FICHE } from "./sheet-prompt";
 import type { EtatTache } from "./types";
 
 /** LLM tasks of the agent system (agent_runs): queuing and reading the state. */
 
 type DbOuTx = typeof db | Tx;
-export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "prompt-fiche";
+export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "prompt-fiche" | "decrit-asset";
 
 export async function creerRun(
   d: DbOuTx,
@@ -48,7 +49,7 @@ export async function creerRun(
 /** The order the worker takes the pending calls in: the steps of a request first (see worker/scheduler.ts), the prompts of the validated
  * sheets (sheet-prompt.ts) after everything else, so that an interview turn never waits behind them; then FIFO. Pure. */
 export function ordreFileLlm(a: RangFileLlm, b: RangFileLlm): number {
-  const palier = (r: RangFileLlm) => (r.demandeId != null ? 0 : r.but === BUT_PROMPT_FICHE ? 2 : 1);
+  const palier = (r: RangFileLlm) => (r.demandeId != null ? 0 : r.but === BUT_PROMPT_FICHE || r.but === BUT_DESCRIPTION ? 2 : 1);
   return palier(a) - palier(b) || a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id;
 }
 type RangFileLlm = { id: number; createdAt: Date; demandeId: number | null; but: string | null };
