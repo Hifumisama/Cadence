@@ -7,9 +7,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { assets } from "@/db/schema";
-import { TYPE_AFFICHE, avecTitreDansImage, codeAffiche, promptAffiche, type CibleAffiche } from "@/lib/posters/posters";
+import { TYPE_AFFICHE, avecTitreDansImage, codeAffiche, promptAffiche, titreDansPrompt, type CibleAffiche } from "@/lib/posters/posters";
 import { ecrirePoster, lirePoster } from "@/lib/posters/poster-application";
-import { resoudreAffiche } from "@/lib/agents/poster";
+import { promptPasseAffiche, resoudreAffiche } from "@/lib/agents/poster";
 import { MEDIA_ROOT, cheminPosterMedia } from "@/lib/media";
 import { z } from "zod";
 import { exiger, idSchema, verifier } from "@/lib/validation/args";
@@ -51,7 +51,7 @@ export async function retirerAffiche(cible: CibleAffiche, id: number): Promise<v
   revalidatePath("/", "layout");
 }
 
-/** « Écrire le titre dans l'image »: adds or removes the title line of the prompt (the rest is not touched). The prompt is
+/** « Écrire le titre dans l'image »: adds or removes the lettering of the prompt (the rest is not touched; an earlier attempt gives it back). The prompt is
  * the reference: on adoption, a prompt that carries the line gives a poster without an overlaid title. */
 export async function reglerTitreAffiche(cible: CibleAffiche, id: number, actif: boolean): Promise<{ ok: true } | { ok: false; erreur: string }> {
   const v = verifier(z.tuple([cibleAfficheSchema, idSchema, z.boolean()]), [cible, id, actif]);
@@ -62,7 +62,7 @@ export async function reglerTitreAffiche(cible: CibleAffiche, id: number, actif:
   if (!asset) return { ok: false, erreur: "Ouvre d'abord la page de génération de l'affiche." };
   await db
     .update(assets)
-    .set({ promptGeneration: avecTitreDansImage(asset.promptGeneration ?? promptAffiche({ cible, titre: contexte.titre }), contexte.titre, actif) })
+    .set({ promptGeneration: avecTitreDansImage(asset.promptGeneration ?? promptAffiche({ cible, titre: contexte.titre }), contexte.titre, actif, await promptPasseAffiche(db, asset.id, (g) => titreDansPrompt(g.prompt))) })
     .where(eq(assets.id, asset.id));
   revalidatePath(`/p/${contexte.projectId}/affiche/${asset.code}`);
   return { ok: true };

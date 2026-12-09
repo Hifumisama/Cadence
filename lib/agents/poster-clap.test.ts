@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afficheAttendLeHeros, entreeAfficheClap, signatureAffiche, type DonneesAffiche } from "./poster-clap";
+import { afficheAttendLesPersonnages, entreeAfficheClap, personnagesAttendus, signatureAffiche, type DonneesAffiche } from "./poster-clap";
 
 const base: DonneesAffiche = {
   titre: "",
@@ -31,40 +31,38 @@ test("signature de l'affiche : stable, et seul ce qui nourrit l'image la change"
 
 const herosAvecImage = { id: 12, code: "CHAR_yasmine", nom: "Yasmine", description: "femme de 30 ans, cheveux courts, manteau sombre", fichier: "7/CHAR_yasmine.png", aImage: true };
 
-test("affiche : elle attend l'image du héros quand l'histoire a des personnages ; sans personnage, elle part tout de suite", () => {
-  assert.equal(afficheAttendLeHeros(base), true, "pas encore d'asset");
-  assert.equal(afficheAttendLeHeros({ ...base, heros: { ...herosAvecImage, fichier: null, aImage: false } }), true, "asset sans image");
-  assert.equal(afficheAttendLeHeros({ ...base, heros: herosAvecImage }), false);
-  assert.equal(afficheAttendLeHeros({ ...base, personnages: [] }), false, "affiche abstraite");
+const sansImage = { ...herosAvecImage, id: 13, code: "CHAR_idrissi", nom: "Idrissi", description: "", fichier: null, aImage: false };
+
+test("affiche : elle attend les images des personnages retenus ; un second rôle en échec n'est plus attendu", () => {
+  assert.equal(afficheAttendLesPersonnages(base), true, "pas encore d'asset");
+  assert.equal(afficheAttendLesPersonnages({ ...base, retenus: [{ ...sansImage, enEchec: true }] }), true, "le héros reste attendu");
+  assert.equal(afficheAttendLesPersonnages({ ...base, retenus: [herosAvecImage, sansImage] }), true);
+  assert.deepEqual(personnagesAttendus({ retenus: [herosAvecImage, sansImage] }).map((p) => p.nom), ["Idrissi"]);
+  assert.equal(afficheAttendLesPersonnages({ ...base, retenus: [herosAvecImage, { ...sansImage, enEchec: true }] }), false);
+  assert.equal(afficheAttendLesPersonnages({ ...base, personnages: [] }), false, "affiche sans personnage");
 });
 
-test("affiche : l'arrivée (ou le remplacement) de l'image du héros change l'empreinte", () => {
-  const sans = signatureAffiche({ ...base, heros: null });
-  const avec = signatureAffiche({ ...base, heros: herosAvecImage });
+test("affiche : l'arrivée (ou le remplacement) d'une image change l'empreinte", () => {
+  const sans = signatureAffiche({ ...base, retenus: [] });
+  const avec = signatureAffiche({ ...base, retenus: [herosAvecImage] });
   assert.notEqual(sans, avec);
-  assert.notEqual(avec, signatureAffiche({ ...base, heros: { ...herosAvecImage, fichier: "7/CHAR_yasmine_v2.png" } }));
+  assert.notEqual(avec, signatureAffiche({ ...base, retenus: [{ ...herosAvecImage, fichier: "7/CHAR_yasmine_v2.png" }] }));
+  assert.notEqual(avec, signatureAffiche({ ...base, retenus: [herosAvecImage, { ...sansImage, fichier: "7/CHAR_idrissi.png", aImage: true }] }));
 });
 
-test("entrée du skill prompt-affiche : depuis l'image du héros, dans son apparence principale, sans cadrage imposé", () => {
-  const e = entreeAfficheClap({ ...base, heros: herosAvecImage }) as Record<string, unknown> & { personnagePrincipal: { code: string; nom: string; description: string; imageDisponible: boolean } };
-  assert.equal(e.cible, "projet");
+test("entrée de l'affiche du clap : les images sont numérotées, les autres personnages restent dans le résumé", () => {
+  const e = entreeAfficheClap({ ...base, retenus: [herosAvecImage] }) as { titreDansImage: boolean; personnages: unknown[]; consigne: string; resume: string };
   assert.equal(e.titreDansImage, false, "pas encore de titre : pas de lettrage");
-  assert.equal((entreeAfficheClap({ ...base, titre: "La Nuit des Brumes", heros: herosAvecImage }) as { titreDansImage: boolean }).titreDansImage, true);
-  assert.equal(e.personnagePrincipal.code, "CHAR_yasmine");
-  assert.equal(e.personnagePrincipal.nom, "Yasmine");
-  assert.equal(e.personnagePrincipal.imageDisponible, true);
-  assert.match(String(e.consigne), /image 1 \(<Picture 1>\)/);
-  assert.doesNotMatch(String(e.consigne), /medium shot|bottom quarter/, "le cadrage appartient au skill");
-  assert.match(String(e.consigne), /never a later state/);
-  assert.match(String(e.resume), /Idrissi/);
-  assert.match(String(e.resume), /Lieux : la médina/);
-  assert.match(String(e.genreTon), /^Aventure \+ Thriller$/);
+  assert.deepEqual(e.personnages, [{ image: 1, nom: "Yasmine", description: herosAvecImage.description }]);
+  assert.match(e.consigne, /never a later state/);
+  assert.match(e.resume, /Autres personnages : Idrissi/);
+  assert.match(e.resume, /Lieux : la médina/);
 });
 
-test("entrée du skill prompt-affiche : sans personnage, une affiche abstraite", () => {
+test("entrée de l'affiche du clap : sans personnage, aucune référence", () => {
   const e = entreeAfficheClap({ ...base, personnages: [] });
-  assert.equal(e.personnagePrincipal, null);
-  assert.match(String(e.consigne), /abstract poster, without any person/);
+  assert.deepEqual(e.personnages, []);
+  assert.match(String(e.consigne), /no person or silhouette/);
 });
 
 import { titreDeLAffiche } from "./poster-clap";

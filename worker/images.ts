@@ -5,6 +5,7 @@ import { db } from "../db";
 import { assetGenerationSources, assetGenerations, assets, creationsProjet } from "../db/schema";
 import { CANDIDATS_GARDES, estAspect, formatParDefaut, nomSourceDistante } from "../lib/assets/asset-generation";
 import { TYPE_AFFICHE } from "../lib/posters/posters";
+import { relancerAfficheApresPersonnage } from "../lib/agents/poster-clap";
 import { annulationDemandeeImage, finirAnnulationImage } from "../lib/tasks/cancellation-db";
 import { adopterCandidat } from "../lib/assets/generation-adoption";
 import { balayerImportsOrphelins, supprimerGenerationEtFichiers } from "../lib/assets/generation-sources";
@@ -211,6 +212,8 @@ export async function traiterGenerationImage(client: ComfyUIClient, gen: Generat
       .update(assetGenerations)
       .set({ statut: "echoue", erreur: message, finishedAt: new Date() })
       .where(eq(assetGenerations.id, gen.id));
+    // The project's poster no longer waits for a secondary character whose image failed.
+    if (asset.type === "personnage") await relancerAfficheApresPersonnage(db, asset.projectId, asset.id).catch(() => false);
   } finally {
     surveillance?.arreter();
     suivi?.fermer();

@@ -1,4 +1,5 @@
-import { avecTitreDansImage, titreDansPrompt } from "../posters/posters";
+import { titreDansPrompt } from "../posters/posters";
+import { assemblerAffiche, type CompositionAffiche } from "../posters/composition";
 import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import { editionImposee } from "../assets/asset-state";
 import { PREFIXE_PAR_TYPE, TYPES_ASSET, slugifyCode } from "../assets/assetCode";
@@ -566,29 +567,28 @@ export function suffixeDeCode(code: string): string {
 /** Same output as `SortiePromptAsset` (`remarques` as `{type, message}`); a remark as a plain string (old format) is still read. */
 export type SortiePromptAffiche = {
   methode: "generation" | "edition";
-  sources?: string[];
-  promptGeneration: string;
+  affiche: CompositionAffiche;
   remarques: (string | { type: string; message: string })[];
 };
 
 /** A poster's prompt: a change to the poster asset. The title line follows the CURRENT poster setting (the
- * "écrire le titre dans l'image" checkbox may have changed since the request). The "édition" method (main character's image
- * as source 1) is kept only if that image existed at request time. */
+ * "écrire le titre dans l'image" checkbox may have changed since the request). The method is "édition" when character images
+ * were there at request time. */
 export function depuisPromptAffiche(
   sortie: SortiePromptAffiche,
   asset: { id: number; promptGeneration: string | null; methodeGeneration: string | null },
-  demande: { titre: string; imagePersonnageDisponible: boolean },
+  demande: { titre: string; nbImages: number },
 ): ChangementBrut[] {
-  const methode = sortie.methode === "edition" && demande.imagePersonnageDisponible ? "edition" : "generation";
+  const methode = demande.nbImages > 0 ? "edition" : "generation";
   const apres: Record<string, unknown> = {
-    promptGeneration: avecTitreDansImage(sortie.promptGeneration.trim(), demande.titre, titreDansPrompt(asset.promptGeneration ?? "")),
+    promptGeneration: assemblerAffiche(sortie.affiche, { titre: demande.titre, titreDansImage: titreDansPrompt(asset.promptGeneration ?? ""), nbImages: demande.nbImages }),
   };
   if (methode !== (asset.methodeGeneration ?? "generation")) apres.methodeGeneration = methode;
   const avertissements: Avertissement[] = [
     ...avertissementsRemarques((sortie.remarques ?? []).filter((r): r is { type: string; message: string } => typeof r !== "string")),
     ...(sortie.remarques ?? []).filter((r): r is string => typeof r === "string").map((texte) => ({ type: "info" as const, texte })),
   ];
-  if (methode === "edition") avertissements.unshift({ type: "info", texte: "L'image du personnage principal est la source ; l'affiche est peinte au format 2:3 à partir de son visage et de sa tenue : la fenêtre s'ouvre en mode « images »." });
+  if (methode === "edition") avertissements.unshift({ type: "info", texte: "Les images des personnages sont les sources ; l'affiche est peinte au format 2:3 à partir de leur visage et de leur tenue : la fenêtre s'ouvre en mode « images »." });
   return [
     {
       groupe: "assets",

@@ -9,7 +9,7 @@ import { ReglagesAffiche } from "@/components/posters/PosterSettings";
 import { RetirerAfficheButton } from "@/components/posters/RemovePosterButton";
 import { Poster } from "@/components/ui/Poster";
 import { Topbar } from "@/components/ui/Topbar";
-import { lirePersonnagePrincipal } from "@/lib/agents/poster";
+import { lirePersonnagesAffiche } from "@/lib/agents/poster";
 import { TYPE_AFFICHE, cibleDeCodeAffiche, titreDansPrompt } from "@/lib/posters/posters";
 import { posterSrc } from "@/lib/media";
 import { getAssetsAvecImage, getGenerationsAsset, imageActuelle } from "@/lib/assets/queries-generations";
@@ -58,16 +58,18 @@ export default async function AffichePage({
     retour = `/p/${pid}/e/${cible.id}/tournage?vue=scenario`;
   }
 
-  const [generations, registre, principal] = await Promise.all([
+  const [generations, registre, personnages] = await Promise.all([
     getGenerationsAsset(asset.id),
     getAssetsAvecImage(pid, asset.id),
-    lirePersonnagePrincipal(db, pid),
+    lirePersonnagesAffiche(db, pid),
   ]);
   const essais = generations.filter((g) => g.methode === "generation" || g.methode === "edition");
   const joignables = registre.map((a) => ({ id: a.id, libelle: a.code, src: a.src }));
-  // The main character (if it has an image) is attached by default to the first instruction: this keeps the poster consistent with the registry.
-  const perso = principal?.aImage ? registre.find((r) => r.code === principal.code) : undefined;
-  const jointesInitiales = perso ? [{ origine: "asset" as const, assetId: perso.id, cle: `perso-${perso.id}`, src: perso.src, libelle: perso.code }] : [];
+  // The characters that have an image are attached by default to the first instruction: this keeps the poster consistent with the registry.
+  const jointesInitiales = personnages.flatMap((p) => {
+    const perso = p.aImage ? registre.find((r) => r.code === p.code) : undefined;
+    return perso ? [{ origine: "asset" as const, assetId: perso.id, cle: `perso-${perso.id}`, src: perso.src, libelle: perso.code }] : [];
+  });
   const src = posterSrc(cible.cible, cible.id, posterFichier);
   const sujet = cible.cible === "projects" ? "du projet" : "de l'épisode";
   const cleRepli = cible.cible === "projects" ? `projet:${pid}` : `episode:${cible.id}`;
@@ -124,7 +126,7 @@ export default async function AffichePage({
               cible={cible.cible}
               id={cible.id}
               titreDansImage={titreDansPrompt(asset.promptGeneration ?? "")}
-              personnage={principal ? { nom: principal.nom, aImage: principal.aImage } : null}
+              personnages={personnages.map((p) => ({ nom: p.nom, aImage: p.aImage }))}
             />
             {src ? (
               <div className="aff-boutons">

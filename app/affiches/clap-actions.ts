@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
-import { afficheAttendLeHeros, donneesAffiche, etatAfficheClap, lancerAfficheClap, signatureAffiche } from "@/lib/agents/poster-clap";
+import { afficheAttendLesPersonnages, donneesAffiche, etatAfficheClap, lancerAfficheClap, personnagesAttendus, signatureAffiche } from "@/lib/agents/poster-clap";
 import { posterSrc } from "@/lib/media";
 import { z } from "zod";
 import { exiger, idSchema } from "@/lib/validation/args";
@@ -23,8 +23,8 @@ export async function preparerAfficheClap(projectId: number, force = false): Pro
   exiger(z.tuple([idSchema, z.boolean()]), [projectId, force]);
   const d = await donneesAffiche(db, projectId);
   if (!d) return { etat: "indisponible", src: await afficheActuelle(projectId) };
-  // The story has characters: the poster is made from the hero's image, once it exists (lib/agents/poster-clap.ts, relancerAfficheApresHeros).
-  if (afficheAttendLeHeros(d)) return { etat: "attend_heros", src: await afficheActuelle(projectId), heros: d.personnages[0]?.nom };
+  // The story has characters: the poster is made from the characters' images, once they exist (lib/agents/poster-clap.ts, relancerAfficheApresPersonnage).
+  if (afficheAttendLesPersonnages(d)) return { etat: "attend_heros", src: await afficheActuelle(projectId), heros: personnagesAttendus(d)[0]?.nom ?? d.personnages[0]?.nom };
   const signature = signatureAffiche(d);
   const etat = await etatAfficheClap(db, projectId, signature);
   if (etat === "a_lancer" || (force && etat === "echec")) {
@@ -39,7 +39,7 @@ export async function lireAfficheClap(projectId: number): Promise<VueAfficheClap
   exiger(idSchema, projectId);
   const d = await donneesAffiche(db, projectId);
   if (!d) return { etat: "indisponible", src: await afficheActuelle(projectId) };
-  if (afficheAttendLeHeros(d)) return { etat: "attend_heros", src: await afficheActuelle(projectId), heros: d.personnages[0]?.nom };
+  if (afficheAttendLesPersonnages(d)) return { etat: "attend_heros", src: await afficheActuelle(projectId), heros: personnagesAttendus(d)[0]?.nom ?? d.personnages[0]?.nom };
   const etat = await etatAfficheClap(db, projectId, signatureAffiche(d));
   return { etat: etat === "a_lancer" ? "en_cours" : etat, src: await afficheActuelle(projectId) };
 }

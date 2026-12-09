@@ -1,8 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
-import { assets, episodes, projects } from "../../db/schema";
-import { cibleDeCodeAffiche, personnagePrincipal, titreDansPrompt, type CibleAffiche } from "../posters/posters";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { assetGenerations, assets, episodes, projects } from "../../db/schema";
+import { cibleDeCodeAffiche, personnagesAffiche, titreDansPrompt, type CibleAffiche } from "../posters/posters";
 import { horsAffiches } from "../assets/assets-visible";
 import { VARIANTE_AFFICHE } from "../llm/variants";
+import { libelleAsset } from "../assets/assetCode";
 import { imageActuelle } from "../assets/queries-generations";
 import type { Db } from "./appliers/common";
 import { extraitsBrief, lireBriefDuProjet, type EntreeSkill } from "./context";
@@ -41,31 +42,42 @@ async function briefUtilisable(db: Db, projectId: number) {
   return brief && brief.statut !== "partiel" ? brief.contenu : null;
 }
 
-/** The project's main character and its image: the first character of the brief found in the registry (see
- * `personnagePrincipal`). Read server side (disk access to know whether the image exists). A character's STATE (an asset derived from
- * another, e.g. the heroine after her transformation) is never the main character: the poster shows the hero in their main look
+/** The characters of the poster and their images: those of `personnages` (by default the brief's) found in the registry (see
+ * `personnagesAffiche`). Read server side (disk access to know whether the image exists). A character's STATE (an asset derived from
+ * another, e.g. the heroine after her transformation) is never retained: the poster shows them in their main look
  * (project 259: « la danseuse » also matched « la danseuse cendrée »). */
-export async function lirePersonnagePrincipal(db: Db, projectId: number) {
-  const brief = await lireBriefDuProjet(db, projectId);
+export async function lirePersonnagesAffiche(db: Db, projectId: number, personnages?: { nom: string }[]) {
+  const brief = personnages ? null : await lireBriefDuProjet(db, projectId);
   const lignes = await db
-    .select({ id: assets.id, code: assets.code, description: assets.description, fichier: assets.fichier })
+    .select({ id: assets.id, code: assets.code, label: assets.label, type: assets.type, description: assets.description, fichier: assets.fichier })
     .from(assets)
     .where(and(eq(assets.projectId, projectId), eq(assets.type, "personnage"), isNull(assets.deriveDeId), horsAffiches))
     .orderBy(assets.code);
   const registre = lignes.map((a) => ({
     id: a.id,
     code: a.code,
+    libelle: libelleAsset(a),
     description: a.description ?? "",
     fichier: a.fichier,
     aImage: imageActuelle({ id: 0, code: a.code, type: "personnage", fichier: a.fichier }) != null,
   }));
-  const choix = personnagePrincipal(brief && brief.statut !== "partiel" ? brief.contenu.personnages : [], registre);
-  return choix ? { ...choix.asset, nom: choix.nom ?? choix.asset.code } : null;
+  const choix = personnagesAffiche(personnages ?? (brief && brief.statut !== "partiel" ? brief.contenu.personnages : []), registre);
+  return choix.map((c) => ({ ...c.asset, nom: c.nom ?? c.asset.code }));
+}
+
+/** The latest prompt of this poster that passes `garde`, or "". */
+export async function promptPasseAffiche(db: Db, assetId: number, garde: (g: { prompt: string; statut: string }) => boolean): Promise<string> {
+  const essais = await db
+    .select({ prompt: assetGenerations.prompt, statut: assetGenerations.statut })
+    .from(assetGenerations)
+    .where(eq(assetGenerations.assetId, assetId))
+    .orderBy(desc(assetGenerations.id));
+  return essais.find(garde)?.prompt ?? "";
 }
 
 /** The `prompt-asset` skill input, `affiche` variant, for the poster asset of a project or an episode: title,
- * summary, tone, main character (and whether its image exists: it serves as the first source), style clause as information. */
-export async function entreePromptAffiche(db: Db, projectId: number, assetId: number, consigne: string, retour?: string): Promise<EntreeSkill | null> {
+ * summary, tone, characters (with the rank of the image that shows them), what was made before. */
+export async function entreePromptAffiche(db: Db, projectId: number, assetId: number, consigne: string, retour?: string, images?: { rang: number; libelle: string }[]): Promise<EntreeSkill | null> {
   const [asset] = await db.select().from(assets).where(and(eq(assets.id, assetId), eq(assets.projectId, projectId)));
   const cible = asset ? cibleDeCodeAffiche(asset.code) : null;
   if (!asset || !cible) return null;
@@ -74,14 +86,17 @@ export async function entreePromptAffiche(db: Db, projectId: number, assetId: nu
   const [projet] = await db.select({ clauseStyle: projects.clauseStyle }).from(projects).where(eq(projects.id, projectId));
   const brief = await lireBriefDuProjet(db, projectId);
   const { contexte } = extraitsBrief(brief?.contenu ?? null);
-  const principal = await lirePersonnagePrincipal(db, projectId);
+  const retenus = await lirePersonnagesAffiche(db, projectId);
+  // Without attempt images (a request to the agent), the characters that have an image are the references, in order.
+  const references = images ?? retenus.filter((p) => p.aImage).map((p, i) => ({ rang: i + 1, libelle: p.libelle }));
+  const precedente = await promptPasseAffiche(db, assetId, (g) => g.statut === "termine");
 
   return {
     skill: "prompt-asset",
     variante: VARIANTE_AFFICHE,
     contexte: [
       { type: "asset", libelle: `Affiche · ${contexteAffiche.titre}`, ref: asset.code },
-      ...(principal ? [{ type: "asset" as const, libelle: `Personnage principal ${principal.code}${principal.aImage ? " (image en source 1)" : " (sans image)"}`, ref: principal.code }] : []),
+      ...retenus.map((p) => ({ type: "asset" as const, libelle: `Personnage ${p.code}${p.aImage ? " (image en référence)" : " (sans image)"}`, ref: p.code })),
       ...(projet?.clauseStyle ? [{ type: "projet" as const, libelle: "Clause de style du projet (information)" }] : []),
       ...contexte,
     ],
@@ -92,10 +107,12 @@ export async function entreePromptAffiche(db: Db, projectId: number, assetId: nu
       genreTon: contexteAffiche.genreTon ?? "",
       clauseStyleDuProjet: projet?.clauseStyle ?? "",
       titreDansImage: titreDansPrompt(asset.promptGeneration ?? ""),
-      promptActuel: asset.promptGeneration ?? "",
-      personnagePrincipal: principal
-        ? { code: principal.code, nom: principal.nom, description: principal.description, imageDisponible: principal.aImage }
-        : null,
+      personnages: retenus.map((p) => {
+        const image = references.find((r) => r.libelle === p.libelle)?.rang;
+        return { nom: p.nom, description: p.description, ...(image ? { image } : {}) };
+      }),
+      relance: precedente !== "",
+      affichePrecedente: precedente,
       consigne,
       ...(retour ? { retourUtilisateur: retour } : {}),
     },
