@@ -11,14 +11,15 @@ export function ReglagesAffiche({
   cible,
   id,
   titreDansImage,
-  personnage,
+  personnages,
 }: {
   cible: CibleAffiche;
   id: number;
   titreDansImage: boolean;
-  /** The main character retained, and whether their image serves as the first source. */
-  personnage: { nom: string; aImage: boolean } | null;
+  /** The characters retained, and whether their image serves as a source. */
+  personnages: { nom: string; aImage: boolean }[];
 }) {
+  const avecImage = personnages.filter((p) => p.aImage).map((p) => p.nom);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
@@ -45,11 +46,11 @@ export function ReglagesAffiche({
       </label>
 
       <p className="tiny-note">
-        {personnage
-          ? personnage.aImage
-            ? `Le personnage principal (${personnage.nom}) est joint d'office à la consigne : l'affiche, au format 2:3, en reprend le visage et la tenue. Retire-le pour une création de zéro.`
-            : `Le personnage principal (${personnage.nom}) est décrit dans le prompt, mais il n'a pas encore d'image : la cohérence sera moindre.`
-          : "Aucun personnage principal repéré dans le registre : l'agent compose à partir du résumé."}
+        {avecImage.length
+          ? `Les images des personnages (${avecImage.join(", ")}) sont jointes d'office à la consigne : l'affiche, au format 2:3, en reprend le visage et la tenue. Retire-les pour une création de zéro.`
+          : personnages.length
+            ? "Les personnages sont décrits dans le prompt, mais n'ont pas encore d'image : la cohérence sera moindre."
+            : "Aucun personnage repéré dans le registre : l'agent compose à partir du résumé."}
       </p>
 
       {erreur ? (

@@ -1,9 +1,10 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { agentRuns, assetGenerations } from "../../db/schema";
 import { STATUT_TRADUCTION, methodeDEssai } from "../assets/asset-generation";
-import { TYPE_AFFICHE } from "../posters/posters";
+import { TYPE_AFFICHE, avecTitreDansImage, titreDansPrompt } from "../posters/posters";
+import { assemblerAffiche, type CompositionAffiche } from "../posters/composition";
 import { assets } from "../../db/schema";
-import { entreePromptAffiche } from "./poster";
+import { entreePromptAffiche, promptPasseAffiche } from "./poster";
 import { entreePromptAsset, type EntreeSkill } from "./context";
 import { avecGabarit, type SujetImage } from "../assets/sheet-templates";
 import type { Db } from "./appliers/common";
@@ -35,16 +36,19 @@ export async function entreeEssaiAsset(
   },
 ): Promise<EntreeSkill | null> {
   const methode = methodeDEssai(p.images.length > 0);
-  // A presentation poster: the `prompt-asset` skill in its `affiche` variant (title, summary, tone, main character), with the forced method.
+  // A presentation poster: the `prompt-asset` skill in its `affiche` variant, with the forced method. Starting from a poster already
+  // made (a base image), it is a retouch: an ordinary edit prompt, without the composition fields.
   const [asset] = await db.select({ type: assets.type }).from(assets).where(and(eq(assets.id, assetId), eq(assets.projectId, projectId)));
   if (asset?.type === TYPE_AFFICHE) {
-    const affiche = await entreePromptAffiche(db, projectId, assetId, p.consigne);
+    const affiche = await entreePromptAffiche(db, projectId, assetId, p.consigne, undefined, p.images);
     if (!affiche) return null;
+    const retouche = p.images.some((i) => i.role === "base");
     return {
       ...affiche,
+      ...(retouche ? { variante: "edition" } : {}),
       entree: {
         ...affiche.entree,
-        promptActuel: p.promptBase,
+        ...(retouche ? { retoucheAffiche: true, promptActuel: p.promptBase } : {}),
         methodeImposee: methode,
         ...(p.images.length > 0 ? { imagesDeLEssai: p.images } : {}),
       },
@@ -68,21 +72,29 @@ export async function entreeEssaiAsset(
 
 /** Skill return (called by the worker, inside its transaction): the prompt is written to the attempt, which enters the image queue. An attempt
  * deleted or cancelled in the meantime is not revived. */
-export async function ecrireEssaiTraduit(db: Db, options: unknown, sortie: { promptGeneration?: unknown }): Promise<void> {
+export async function ecrireEssaiTraduit(db: Db, options: unknown, sortie: { promptGeneration?: unknown; affiche?: unknown }, entree?: unknown): Promise<void> {
   const generationId = (options as Partial<OptionsEssai> | null)?.generationId;
   if (typeof generationId !== "number") throw new Error("Essai sans identifiant de génération.");
   const prompt = typeof sortie.promptGeneration === "string" ? sortie.promptGeneration.trim() : "";
-  if (!prompt) throw new Error("Le prompt traduit est vide.");
+  if (!prompt && !sortie.affiche) throw new Error("Le prompt traduit est vide.");
   // A try that starts from nothing draws the reference sheet, assembled by the code like any generation; an edit keeps the skill's words.
   const [essai] = await db
-    .select({ methode: assetGenerations.methode, type: assets.type })
+    .select({ methode: assetGenerations.methode, type: assets.type, assetId: assets.id })
     .from(assetGenerations)
     .innerJoin(assets, eq(assets.id, assetGenerations.assetId))
     .where(eq(assetGenerations.id, generationId));
   if (!essai) return;
+  let final: string;
+  if (essai.type === TYPE_AFFICHE) {
+    // The code writes a poster's structure and its lettering, from the title and setting the request was made with.
+    const { titre = "", titreDansImage = false, imagesDeLEssai = [] } = (entree ?? {}) as { titre?: string; titreDansImage?: boolean; imagesDeLEssai?: unknown[] };
+    final = sortie.affiche
+      ? assemblerAffiche(sortie.affiche as CompositionAffiche, { titre, titreDansImage, nbImages: imagesDeLEssai.length })
+      : avecTitreDansImage(prompt, titre, titreDansImage, await promptPasseAffiche(db, essai.assetId, (g) => titreDansPrompt(g.prompt)));
+  } else final = avecGabarit({ ...(sortie as SujetImage), promptGeneration: prompt }, essai.type, essai.methode === "edition" ? "edition" : "generation");
   await db
     .update(assetGenerations)
-    .set({ prompt: avecGabarit({ ...(sortie as SujetImage), promptGeneration: prompt }, essai.type, essai.methode === "edition" ? "edition" : "generation"), statut: "en_attente" })
+    .set({ prompt: final, statut: "en_attente" })
     .where(and(eq(assetGenerations.id, generationId), eq(assetGenerations.statut, STATUT_TRADUCTION)));
 }
 

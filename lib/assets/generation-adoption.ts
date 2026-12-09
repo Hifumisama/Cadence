@@ -6,7 +6,7 @@ import { assetGenerations, assets } from "../../db/schema";
 import { appliquerAffiche } from "../posters/poster-application";
 import { TYPE_AFFICHE, titreDansPrompt } from "../posters/posters";
 import { cheminAssetMedia, cheminGenerationMedia } from "../media";
-import { relancerAfficheApresHeros } from "../agents/poster-clap";
+import { relancerAfficheApresPersonnage } from "../agents/poster-clap";
 import { poserGenerationsLot } from "./generation-launch";
 
 /** Adopt a candidate: its file becomes the asset's image, and its prompt the asset's. Shared by
@@ -46,8 +46,8 @@ export async function adopterCandidat(generationId: number, mediaRoot: string): 
     const appliquee = await appliquerAffiche(asset.code, nom, mediaRoot, titreDansPrompt(gen.prompt));
     if (!appliquee.ok) return appliquee;
   }
-  // The hero's image: the project's poster waits for it and is made from it (decision 2026-11-17). A failure here never undoes the adoption.
-  if (asset.type === "personnage") await relancerAfficheApresHeros(db, asset.projectId, asset.id).catch(() => false);
+  // A character's image: the project's poster waits for it and is made from it (decision 2026-11-17). A failure here never undoes the adoption.
+  if (asset.type === "personnage") await relancerAfficheApresPersonnage(db, asset.projectId, asset.id).catch(() => false);
   // Its states waiting for this image (an edit of it) leave now: the creation's pilot loop may already be over (projects 259 and 261: the states
   // never left). Only states never generated, with a prompt; the batch rules decide the rest (lib/assets/generation-batch.ts).
   await lancerEtatsEnAttente(asset.projectId, asset.id).catch(() => undefined);

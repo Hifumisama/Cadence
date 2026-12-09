@@ -106,7 +106,10 @@ export function chargerSkill(nom: string, racine: string = racineDepot(), option
   const dossier = join(racine, "agents", "skills", nom);
   if (!existsSync(dossier)) throw new Error(`Skill introuvable : agents/skills/${nom}/.`);
   const principal = join(dossier, "SKILL.md");
-  const schemaChemin = join(dossier, "assets", "sortie.schema.json");
+  // A variant may have its own output contract (`sortie.<variant>.schema.json`).
+  const propre = variante && /^[a-z0-9-]+$/.test(variante) && existsSync(join(dossier, "assets", `sortie.${variante}.schema.json`));
+  const nomSchema = propre ? `sortie.${variante}.schema.json` : "sortie.schema.json";
+  const schemaChemin = join(dossier, "assets", nomSchema);
   if (!existsSync(principal)) throw new Error(`Skill « ${nom} » : SKILL.md manquant.`);
   if (!existsSync(schemaChemin)) throw new Error(`Skill « ${nom} » : assets/sortie.schema.json manquant.`);
   const entete = lireFrontmatter(readFileSync(principal, "utf-8"));
@@ -152,7 +155,7 @@ export function chargerSkill(nom: string, racine: string = racineDepot(), option
     schema,
     fichiers: [
       ...morceaux.map((m) => m.chemin.slice(racine.length + 1).replace(/\\/g, "/")),
-      `agents/skills/${nom}/assets/sortie.schema.json`,
+      `agents/skills/${nom}/assets/${nomSchema}`,
     ],
     caracteres: systeme.length,
     jetonsEstimes: estimerJetons(systeme.length),

@@ -242,24 +242,25 @@ test("squelette d'un film : l'épisode vide est réutilisé, pas doublé", () =>
 
 test("prompt-affiche : une modification de l'asset d'affiche, avec la ligne de titre du réglage actuel", async () => {
   const { depuisPromptAffiche } = await import("./conversion");
-  const sortie = { methode: "edition" as const, sources: ["CHAR_maya"], promptGeneration: "Place image 1 on a rooftop at dusk.\nNo text, no lettering, no logo, no watermark.", remarques: ["Résumé court."] };
-  // title requested in the image: the "no text" line is replaced
-  const [avecTitre] = depuisPromptAffiche(sortie, { id: 7, promptGeneration: 'A.\nTitle lettering: "Rubis", written once.', methodeGeneration: null }, { titre: "Rubis", imagePersonnageDisponible: true });
+  const affiche = { genreFilm: "noir", personnages: [{ image: 1, description: "thief", place: "premier-plan" as const, mise: "crouches" }], fond: "a rooftop", lumiere: "dusk", lettrage: "red capitals", accroche: "Trop tard." };
+  const sortie = { methode: "edition" as const, affiche, remarques: ["Résumé court."] };
+  // title requested in the image: tagline and title, no "no text" line
+  const [avecTitre] = depuisPromptAffiche(sortie, { id: 7, promptGeneration: 'A.\nTitle lettering: "Rubis", written once.', methodeGeneration: null }, { titre: "Rubis", nbImages: 1 });
   assert.equal(avecTitre!.cibleType, "asset");
   assert.equal(avecTitre!.operation, "modifier");
   assert.equal(avecTitre!.cibleRef, "7");
   const apres = avecTitre!.apres as { promptGeneration: string; methodeGeneration?: string };
-  assert.match(apres.promptGeneration, /Title lettering: "Rubis"/);
+  assert.match(apres.promptGeneration, /cinematic title, "Rubis", red capitals/);
   assert.doesNotMatch(apres.promptGeneration, /No text, no lettering/);
   assert.equal(apres.methodeGeneration, "edition");
   assert.ok(avecTitre!.avertissements!.some((a) => /format 2:3/.test(a.texte)));
-  // no character image at request time: never an edit, even when recommended
-  const [sansImage] = depuisPromptAffiche(sortie, { id: 7, promptGeneration: "A.", methodeGeneration: "generation" }, { titre: "Rubis", imagePersonnageDisponible: false });
+  // no character image at request time: never an edit
+  const [sansImage] = depuisPromptAffiche(sortie, { id: 7, promptGeneration: "A.", methodeGeneration: "generation" }, { titre: "Rubis", nbImages: 0 });
   const a2 = sansImage!.apres as { promptGeneration: string; methodeGeneration?: string };
   assert.equal(a2.methodeGeneration, undefined);
   assert.match(a2.promptGeneration, /No text, no lettering/);
   // remarks aligned with prompt-asset: {type, message}
-  const [typees] = depuisPromptAffiche({ ...sortie, remarques: [{ type: "description-vague", message: "Résumé court." }] }, { id: 7, promptGeneration: "A.", methodeGeneration: null }, { titre: "Rubis", imagePersonnageDisponible: false });
+  const [typees] = depuisPromptAffiche({ ...sortie, remarques: [{ type: "description-vague", message: "Résumé court." }] }, { id: 7, promptGeneration: "A.", methodeGeneration: null }, { titre: "Rubis", nbImages: 0 });
   assert.ok(typees!.avertissements!.some((a) => a.texte === "description-vague : Résumé court."));
 });
 

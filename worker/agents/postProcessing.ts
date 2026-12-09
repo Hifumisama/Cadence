@@ -93,7 +93,7 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
   // The clap poster: the prompt written by `prompt-asset` (variant `affiche`) immediately launches the generation of the project's poster (automatic adoption).
   if (run.but === "affiche") {
     if (run.projectId == null) throw new Error("Affiche sans projet.");
-    return ecrireAfficheEtGenerer(tx, run.projectId, json as { promptGeneration?: unknown });
+    return ecrireAfficheEtGenerer(tx, run.projectId, run.options, json as { affiche?: unknown });
   }
   // The prompt of a character or a set, started when its mini sheet was validated (lib/agents/sheet-prompt.ts).
   if (run.but === BUT_PROMPT_FICHE) {
@@ -101,7 +101,7 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
     return ecrirePromptFiche(tx, run.projectId, run.options, json as { promptGeneration?: unknown });
   }
   // An attempt at an asset's sheet: the translated prompt launches the attempt in the image queue.
-  if (run.but === BUT_ESSAI) return ecrireEssaiTraduit(tx, run.options, json as { promptGeneration?: unknown });
+  if (run.but === BUT_ESSAI) return ecrireEssaiTraduit(tx, run.options, json as { promptGeneration?: unknown }, run.entree);
   if (run.but === "proposition") return postProposition(tx, run, json, execution);
 }
 
@@ -306,10 +306,10 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
     if (prop.cibleId == null) throw new Error("Proposition d'affiche sans cible.");
     const [asset] = await tx.select().from(assets).where(eq(assets.id, prop.cibleId));
     if (!asset) throw new Error("L'affiche visée n'existe plus.");
-    const entree = run.entree as { titre?: string; personnagePrincipal?: { imageDisponible?: boolean } | null };
+    const entree = run.entree as { titre?: string; personnages?: { image?: number }[] };
     bruts = depuisPromptAffiche(json as SortiePromptAffiche, asset, {
       titre: entree.titre ?? "",
-      imagePersonnageDisponible: entree.personnagePrincipal?.imageDisponible === true,
+      nbImages: (entree.personnages ?? []).filter((p) => p.image).length,
     });
   } else if (run.skill === "scenario-episode") {
     const sortie = mergeEpisodeLines(json as SortieScenarioEpisode);

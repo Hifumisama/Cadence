@@ -14,7 +14,7 @@
     "reflexion": {
       "type": "string",
       "minLength": 1,
-      "description": "(French) Your draft, NEVER shown to the user, in two to four short lines, BEFORE writing the prompt: (1) what the canonical description and the brief say, to be kept word for word (for a poster: the promise in one sentence, the composition family and the character's traits); (2) what is missing or hesitant (an \"or\", an absent trait) and the precise choice you make; (3) what you leave out (a character's place, pose, action or dialogue; a set's props; an effect's hands or body) and the details you add to reach the length the guide asks (40 to 90 words; 60 to 120 for a character)."
+      "description": "(French) Your draft, NEVER shown to the user, in two to four short lines, BEFORE writing the prompt: (1) what the canonical description and the brief say, to be kept word for word (for a poster retouch: what changes); (2) what is missing or hesitant (an \"or\", an absent trait) and the precise choice you make; (3) what you leave out (a character's place, pose, action or dialogue; a set's props; an effect's hands or body) and the details you add to reach the length the guide asks (40 to 90 words; 60 to 120 for a character)."
     },
     "methode": {
       "type": "string",
@@ -39,7 +39,7 @@
     "promptGeneration": {
       "type": "string",
       "minLength": 1,
-      "description": "(English) For a generation: the subject alone, continuous prose (the code writes the sheet around it). For an edit: one paragraph citing the images as <Picture N>. No style, no label. A poster ends with its exact final line (title rule)."
+      "description": "(English) For a generation: the subject alone, continuous prose (the code writes the sheet around it). For an edit: one paragraph citing the images as <Picture N>. No style, no label."
     },
     "gabarit": {
       "type": "string",
