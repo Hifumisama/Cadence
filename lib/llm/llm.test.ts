@@ -442,10 +442,13 @@ test("executerSkill : sans renvois autorisés, le contrôle ne relance pas", asy
 test("config : LLM_CORPS_<SKILL> prime sur LLM_CORPS, JSON invalide = erreur franche", () => {
   const thinking = '{"chat_template_kwargs":{"enable_thinking":false}}';
   assert.deepEqual(corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: thinking, LLM_CORPS: '{"a":1}' }), { chat_template_kwargs: { enable_thinking: false } });
+  assert.deepEqual(corpsPourSkill("references-plan", { LLM_CORPS_PROMPT_ASSET: thinking, LLM_CORPS: '{"a":1}' }), { a: 1 });
   assert.deepEqual(corpsPourSkill("brief-projet", { LLM_CORPS_PROMPT_ASSET: thinking, LLM_CORPS: '{"a":1}' }), { a: 1 });
   // All skills go without reasoning; a variable (even `{}`) takes over again.
   assert.deepEqual(corpsPourSkill("brief-projet", {}), { chat_template_kwargs: { enable_thinking: false } });
-  assert.deepEqual(corpsPourSkill("prompt-asset", {}), { chat_template_kwargs: { enable_thinking: false } });
+  // The concept artist (`prompt-asset`) keeps its reasoning by default; a variable still decides.
+  assert.equal(corpsPourSkill("prompt-asset", {}), undefined);
+  assert.deepEqual(corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: thinking }), { chat_template_kwargs: { enable_thinking: false } });
   assert.deepEqual(corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: "{}" }), {});
   assert.throws(() => corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: "{pas du json" }), /LLM_CORPS_PROMPT_ASSET/);
   assert.throws(() => corpsPourSkill("prompt-asset", { LLM_CORPS: "[1]" }), /LLM_CORPS/);
@@ -455,6 +458,7 @@ test("config : LLM_MAX_TOKENS_<SKILL> prime sur LLM_MAX_TOKENS, valeurs absurdes
   assert.equal(maxTokensPourSkill("prompt-asset", { LLM_MAX_TOKENS_PROMPT_ASSET: "32768", LLM_MAX_TOKENS: "8000" }), 32768);
   assert.equal(maxTokensPourSkill("brief-projet", { LLM_MAX_TOKENS_PROMPT_ASSET: "32768", LLM_MAX_TOKENS: "8000" }), 8000);
   assert.equal(maxTokensPourSkill("brief-projet", {}), null);
+  assert.equal(maxTokensPourSkill("prompt-asset", {}), 24000, "le raisonnement compte dans le plafond");
   // A conversation turn has a low cap by default (a repetition loop fails fast), a variable exceeds it.
   assert.equal(maxTokensPourSkill("conversation-agent", {}), 5000);
   assert.equal(maxTokensPourSkill("conversation-agent", { LLM_MAX_TOKENS: "8000" }), 8000);

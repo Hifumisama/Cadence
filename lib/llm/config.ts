@@ -79,6 +79,11 @@ function suffixeSkill(skill: string): string {
  * To restore a skill's reasoning: `LLM_CORPS_<SKILL>={}`. */
 export const CORPS_SANS_REFLEXION = { chat_template_kwargs: { enable_thinking: false } };
 
+/** Skills that are a CRAFT, not a translation: they keep the model's reasoning by default (2026-12-10). `prompt-asset` is the film's concept artist:
+ * without reasoning, the local model stays on the minimum (one view, a sentence per element: prompts of 1,500 characters, single-view images);
+ * with it, it designs the page (5 to 7 KB prompts, studies chosen for the usage), at 60 to 170 s per image. `LLM_CORPS_<SKILL>` still takes over. */
+const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["prompt-asset"]);
+
 /** Fields added to the request body for a skill: `LLM_CORPS_<SKILL>` otherwise `LLM_CORPS`, as JSON (`{}` to restore a skill's
  * reasoning), otherwise the default: reasoning cut.
  * Mainly used to set the model's REASONING (e.g. `{"chat_template_kwargs":{"enable_thinking":false}}`):
@@ -87,7 +92,7 @@ export const CORPS_SANS_REFLEXION = { chat_template_kwargs: { enable_thinking: f
 export function corpsPourSkill(skill: string, env: Env = process.env): Record<string, unknown> | undefined {
   const nom = `LLM_CORPS_${suffixeSkill(skill)}`;
   const brut = env[nom]?.trim() || env.LLM_CORPS?.trim();
-  if (!brut) return CORPS_SANS_REFLEXION;
+  if (!brut) return SKILLS_AVEC_REFLEXION.has(skill) ? undefined : CORPS_SANS_REFLEXION;
   try {
     const v = JSON.parse(brut) as unknown;
     if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("un objet JSON est attendu");
@@ -104,6 +109,8 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "conversation-agent": 5000,
   // ≤ 300 expected tokens (6 references, 2 missing): beyond 800, the small skill loops.
   "references-plan": 800,
+  // The concept artist reasons before writing (see SKILLS_AVEC_REFLEXION): its reasoning counts towards the cap.
+  "prompt-asset": 24000,
 };
 
 /** Output token limit of a skill: `LLM_MAX_TOKENS_<SKILL>` otherwise `LLM_MAX_TOKENS`, otherwise the skill's default
