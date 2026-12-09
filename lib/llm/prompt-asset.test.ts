@@ -28,7 +28,7 @@ test("prompt-asset : chaque variante ne charge que ses guides", () => {
   assert.equal(img.guidesIgnores.length, 0);
   const affiche = chargerSkill("prompt-asset", undefined, { variante: VARIANTE_AFFICHE });
   assert.deepEqual(guidesDe(affiche), ["guide-h3-image-edition.md", "guide-h3-image-generation.md"], "l'affiche charge les deux guides d'image");
-  assert.ok(affiche.systeme.includes("A poster (variant `affiche`)"));
+  assert.ok(affiche.systeme.includes("A POSTER (variant `affiche`)"));
 });
 
 test("prompt-asset : l'ancien skill prompt-affiche n'existe plus (fusionné en variante)", () => {

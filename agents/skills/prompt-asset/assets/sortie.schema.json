@@ -14,7 +14,7 @@
     "reflexion": {
       "type": "string",
       "minLength": 1,
-      "description": "(French) Your draft, NEVER shown to the user, in two to four short lines, BEFORE writing the prompt: (1) what the canonical description and the brief say, to be kept word for word (for a poster retouch: what changes); (2) what is missing or hesitant (an \"or\", an absent trait) and the precise choice you make; (3) what the sheet or the image needs to hold for its usage in the film, and what you leave out (a character's place, pose, action or dialogue; a set's props; an effect's hands or body)."
+      "description": "(French) Your private draft, never shown: what the description and the brief state, what you decide where they are silent, what you leave out of the image."
     },
     "methode": {
       "type": "string",
@@ -39,7 +39,7 @@
     "promptGeneration": {
       "type": "string",
       "minLength": 1,
-      "description": "(English) For a generation: the image prompt. A character or a set is a complete reference sheet that you design (the studies it holds, its layout, the subject, the colours; as long as it needs); a prop, an effect or a map is 40 to 90 words of plain prose. For an edit: one paragraph citing the images as <Picture N>. Never the style's name, never a negation."
+      "description": "(English) The image prompt, as long as the image needs. For an edit: the edit prompt citing the images as <Picture N>."
     },
     "remarques": {
       "type": "array",
