@@ -580,7 +580,7 @@ export function depuisPromptAffiche(
 ): ChangementBrut[] {
   const methode = demande.nbImages > 0 ? "edition" : "generation";
   const apres: Record<string, unknown> = {
-    promptGeneration: assemblerAffiche(sortie.affiche, { titre: demande.titre, titreDansImage: titreDansPrompt(asset.promptGeneration ?? ""), nbImages: demande.nbImages }),
+    promptGeneration: assemblerAffiche(sortie.affiche, { titre: demande.titre, titreDansImage: titreDansPrompt(asset.promptGeneration ?? "") }),
   };
   if (methode !== (asset.methodeGeneration ?? "generation")) apres.methodeGeneration = methode;
   const avertissements: Avertissement[] = [

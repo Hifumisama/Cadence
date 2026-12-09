@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of the prompt-asset agent for a poster: the fields the code assembles into the prompt",
+  "title": "Output of the prompt-asset agent for a poster: the prose of the image, its lettering and its tagline",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,7 @@
     "reflexion": {
       "type": "string",
       "minLength": 1,
-      "description": "(French) Never shown: the promise in one sentence and the composition family."
+      "description": "(French) Never shown: the idea of the poster in one or two sentences."
     },
     "methode": {
       "type": "string",
@@ -32,57 +32,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "famille",
-        "genreFilm",
-        "personnages",
         "scene",
         "lettrage",
         "accroche"
       ],
       "properties": {
-        "famille": {
-          "type": "string",
-          "enum": [
-            "ensemble",
-            "echelle",
-            "embleme",
-            "couverture",
-            "secret"
-          ]
-        },
-        "genreFilm": {
-          "type": "string",
-          "description": "(English) The film's genre in a few words: epic Japanese high-fantasy."
-        },
-        "personnages": {
-          "type": "array",
-          "maxItems": 3,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "description"
-            ],
-            "properties": {
-              "image": {
-                "type": "integer",
-                "description": "The `image` number of this character in `personnages`; omit if there is none."
-              },
-              "description": {
-                "type": "string",
-                "description": "(English) Short and recognisable, from the character's description only, written after \"The\": young warrior with a slate-blue forelock, spiral tattoos and a grey tunic."
-              },
-              "garde": {
-                "type": "string",
-                "description": "(English) With an image: what stays, as a plural subject: his face, hair, tattoos and outfit."
-              },
-              "change": {
-                "type": "string",
-                "description": "(English) With an image: what changes (pose, gaze, held object), as a clause: his pose changes and he now holds a carved spear."
-              }
-            }
-          }
-        },
         "lettrage": {
           "type": "string",
           "description": "(English) The title treatment, without the title: material, textures, ornaments, colours."
@@ -98,7 +52,7 @@
         "scene": {
           "type": "string",
           "minLength": 1,
-          "description": "(English) The whole composition, in prose that you structure as the idea needs: what fills the frame and at what scale, where each character stands and how large (named <Subject N> when they have an image, as in \"<Subject 1> stands very small seen from behind\"), the place in concrete visible elements, the light and the colour contrast. A spectacular state is described by what shows it. No title, no style name."
+          "description": "(English) The whole poster, in prose you structure as the idea needs: composition, scale, where each character stands and what they look like, the place in concrete visible elements, the light and colours. A character with a reference image is cited as <Picture N> (N = their `image`) and told how the picture is used, as in an edit. No title, no tagline, no style name."
         }
       }
     },

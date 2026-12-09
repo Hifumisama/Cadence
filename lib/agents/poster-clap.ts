@@ -220,7 +220,7 @@ export async function ecrireAfficheEtGenerer(db: Db, projectId: number, options:
   const d = await donneesAffiche(db, projectId);
   const titre = d?.titre ?? (TITRES_PROVISOIRES.has(nom.toLowerCase()) ? "" : nom);
   const sources = (options as { sources?: { assetId: number; fichier: string }[] } | null)?.sources ?? [];
-  const prompt = assemblerAffiche(sortie.affiche as CompositionAffiche, { titre, titreDansImage: titre !== "", nbImages: sources.length });
+  const prompt = assemblerAffiche(sortie.affiche as CompositionAffiche, { titre, titreDansImage: titre !== "" });
   const edition = sources.length > 0;
   await db.update(assets).set({ promptGeneration: prompt, methodeGeneration: edition ? "edition" : "generation" }).where(eq(assets.id, asset.id));
   const [gen] = await db

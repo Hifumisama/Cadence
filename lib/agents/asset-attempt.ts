@@ -85,9 +85,9 @@ export async function ecrireEssaiTraduit(db: Db, options: unknown, sortie: { pro
   let final: string;
   if (essai.type === TYPE_AFFICHE) {
     // The code writes a poster's structure and its lettering, from the title and setting the request was made with.
-    const { titre = "", titreDansImage = false, imagesDeLEssai = [] } = (entree ?? {}) as { titre?: string; titreDansImage?: boolean; imagesDeLEssai?: unknown[] };
+    const { titre = "", titreDansImage = false } = (entree ?? {}) as { titre?: string; titreDansImage?: boolean };
     final = sortie.affiche
-      ? assemblerAffiche(sortie.affiche as CompositionAffiche, { titre, titreDansImage, nbImages: imagesDeLEssai.length })
+      ? assemblerAffiche(sortie.affiche as CompositionAffiche, { titre, titreDansImage })
       : avecTitreDansImage(prompt, titre, titreDansImage, await promptPasseAffiche(db, essai.assetId, (g) => titreDansPrompt(g.prompt)));
   } else final = prompt;
   await db

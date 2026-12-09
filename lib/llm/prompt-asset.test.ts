@@ -66,6 +66,6 @@ test("prompt-asset : le schéma exige ses champs, borne les sources à six et n'
 test("prompt-asset : l'affiche a son propre contrat de sortie, des champs que le code assemble", () => {
   const s = chargerSkill("prompt-asset", undefined, { variante: VARIANTE_AFFICHE });
   assert.ok((s.schema as { required: string[] }).required.includes("affiche"));
-  const affiche = { famille: "ensemble", genreFilm: "noir", personnages: [], scene: "A roof at dusk.", lettrage: "red capitals", accroche: "Trop tard." };
+  const affiche = { scene: "A roof at dusk.", lettrage: "red capitals", accroche: "Trop tard." };
   assert.deepEqual(valider(s.schema, { reflexion: "B.", methode: "generation", raisonMethode: "Sans image.", affiche, remarques: [] }), { ok: true });
 });
