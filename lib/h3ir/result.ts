@@ -22,6 +22,8 @@ export type EntreeH3ir = {
   /** « Partir de cet essai »: retouch the prompt of this attempt (skill `retouche-prompt`) instead of recompiling; if the skill answers « refonte », the compilation
    * above (description, duration, references, settings) takes over. */
   retouche?: EntreeRetouche | null;
+  /** The sheet engine for this task; absent = the configuration's (`CADENCE_MOTEUR_FICHE`, lib/h3ir/chef-operateur.ts). */
+  moteur?: "h3ir" | "chef-operateur" | null;
 };
 
 /** The compiler's envelope, reduced to what the sheet and the tracking use. */

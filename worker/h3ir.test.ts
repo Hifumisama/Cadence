@@ -263,3 +263,37 @@ test("lireEntreeH3ir : la retouche est gardée si elle est complète, ignorée s
   assert.equal(e.retouche?.repliques.length, 1);
   assert.equal(lireEntreeH3ir({ planUuid: "u", retouche: { numeroRendu: 7 } }).retouche, undefined);
 });
+
+const SECTIONS_CHEF = {
+  subject_definitions: "<Subject 1> is the girl in <Picture 1>.",
+  summary: "[reference generation] The target video shows <Subject 1>.",
+  retention_analysis: "<Subject 1> (appears in [Shot 1]): fully_preserved - kept.",
+  detailed_description: "Look.\n[Shot 1] <Subject 1> walks in.",
+  overall_soundscape: "Room tone.",
+  non_diegetic_music: "N/A",
+};
+
+test("executerH3ir, moteur chef-operateur : le skill écrit le prompt, sans traduction ni compilation ; seconde chance avec les défauts", async () => {
+  const appels: { skill: string; entree: string }[] = [];
+  const reponses = [{ sections: { ...SECTIONS_CHEF, summary: "No prefix." }, notes: [] }, { sections: SECTIONS_CHEF, notes: ["Plan dense."] }];
+  const executer = (async (skill: string, entree: string) => {
+    appels.push({ skill, entree });
+    return { json: reponses.shift(), modele: "qwen", usage: { entree: 100, sortie: 50 } };
+  }) as unknown as typeof executerSkill;
+  const { d } = deps({ executer, lancer: async () => assert.fail("pas de compilation"), contexteChef: async () => ({ liaison: "coupe", precedent: null, suivant: null, directionArtistique: "", musique: null }) });
+  const r = await executerH3ir({ projectId: 7, entree: { planUuid: "u1", moteur: "chef-operateur" } }, OPTIONS(), d);
+  assert.deepEqual(appels.map((a) => a.skill), ["chef-operateur", "chef-operateur"]);
+  assert.match(appels[1]!.entree, /PROBLEMS TO FIX[\s\S]*reference generation/);
+  const json = r.json as { moteur: string; essais: number; notes: string[]; images: unknown[] };
+  assert.equal(json.moteur, "chef-operateur");
+  assert.equal(json.essais, 2);
+  assert.deepEqual(json.notes, ["Plan dense."]);
+  assert.deepEqual(json.images, [{ slot: 1, code: "CHAR_mai", role: "subject" }]);
+  assert.deepEqual(r.usage, { entree: 200, sortie: 100 });
+});
+
+test("executerH3ir, moteur chef-operateur : deux sorties invalides font échouer la tâche, rien n'est écrit", async () => {
+  const executer = (async () => ({ json: { sections: { ...SECTIONS_CHEF, subject_definitions: "" }, notes: [] }, modele: "qwen", usage: { entree: 1, sortie: 1 } })) as unknown as typeof executerSkill;
+  const { d } = deps({ executer, env: { ...ENV, CADENCE_MOTEUR_FICHE: "chef-operateur" }, contexteChef: async () => ({ liaison: "coupe", precedent: null, suivant: null, directionArtistique: "", musique: null }) });
+  await assert.rejects(() => executerH3ir({ projectId: 7, entree: { planUuid: "u1" } }, OPTIONS(), d), /chef opérateur n'est pas valable.*subject_definitions/);
+});

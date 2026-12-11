@@ -63,7 +63,8 @@ import { assetsACreer, ecrireReferencesDesTaches, phraseBilan } from "../../lib/
 import { lireVueEpisode } from "../../lib/agents/view-operations/view-episode";
 import { PREFIXE_SANS_ECRITURE, contexteDepuisEntree, decisionsEffectives, raisonSansEcriture, type SortieIterationPlan } from "../../lib/agents/iteration-clip";
 import type { InfosExecution } from "./preparation";
-import { depuisCompilationH3ir, depuisRetouche } from "../../lib/h3ir/conversion";
+import { depuisChefOperateur, depuisCompilationH3ir, depuisRetouche } from "../../lib/h3ir/conversion";
+import { estResultatChefOperateur, type ResultatChefOperateur } from "../../lib/h3ir/chef-operateur";
 import { estResultatRetouche } from "../../lib/h3ir/retouch";
 import { SKILL_H3IR, type ResultatH3ir } from "../../lib/h3ir/result";
 import { phraseSignature, signatureDuProjet } from "../../lib/styles/signature";
@@ -285,7 +286,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   // Batch: this task is only a SUB-TASK (one episode) of a larger proposal.
   if (prop.lot) {
     if (run.skill === "prompt-asset") return postSousTacheRegistre(tx, run, prop, scope, json as SortiePromptAsset);
-    if (run.skill === SKILL_H3IR) return postSousTacheFicheH3ir(tx, run, prop, scope, json as ResultatH3ir);
+    if (run.skill === SKILL_H3IR) return postSousTacheFicheH3ir(tx, run, prop, scope, json as ResultatH3ir | ResultatChefOperateur);
     if (run.skill === "relecture-scenario") return postSousTacheRelecture(tx, run, prop, scope, json as SortieRelecture);
     if (run.skill === "traitement-episode") return postSousTacheTraitement(tx, run, prop, scope, json as SortieTraitement);
     if (run.skill === "scenario-scene") return postSousTacheScene(tx, run, prop, scope, json as SortieScenarioScene);
@@ -341,7 +342,12 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
     const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre }).from(plans).where(eq(plans.id, prop.cibleId));
     if (!plan) throw new Error("Le plan visé n'existe plus.");
     // « Partir de cet essai »: the attempt's prompt was retouched (worker/h3ir.ts) instead of being recompiled; the rest is the same (description, duration written with the sheet).
-    bruts = estResultatRetouche(json) ? depuisRetouche(json, plan) : depuisCompilationH3ir(json as ResultatH3ir, plan, { signature: await signatureVideo(tx, prop.projectId) });
+    // The director of photography (ADR 0002, optional engine) wrote the whole prompt in place of the compilation.
+    bruts = estResultatRetouche(json)
+      ? depuisRetouche(json, plan)
+      : estResultatChefOperateur(json)
+        ? depuisChefOperateur(json, plan, { signature: await signatureVideo(tx, prop.projectId) })
+        : depuisCompilationH3ir(json as ResultatH3ir, plan, { signature: await signatureVideo(tx, prop.projectId) });
     // Recompilation from « Itérer » (lib/agents/service-clips.ts, genererReecriturePlan): the compiled decisions (description, duration, clip settings) are written
     // with the sheet, in the same application; the references follow the compilation's manifest.
     const o = (run.options ?? {}) as { descriptionNouvelle?: unknown; dureeNouvelle?: unknown; reglagesNouveaux?: { creativite?: unknown; styleCamera?: unknown } | null };
@@ -603,7 +609,7 @@ async function postSousTacheFicheH3ir(
   run: RunAgent,
   prop: typeof propositions.$inferSelect,
   scope: { type: "projet" | "episode" | "plan" | "asset"; cibleId: number | null },
-  res: ResultatH3ir,
+  res: ResultatH3ir | ResultatChefOperateur,
 ) {
   const cle = run.cleSousTache;
   const planUuid = planUuidDeCle(cle);
@@ -611,7 +617,8 @@ async function postSousTacheFicheH3ir(
   const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre, episodeId: plans.episodeId, sceneId: plans.sceneId }).from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, prop.projectId)));
   if (!plan) throw new Error("Le plan visé n'existe plus.");
   const [scene] = plan.sceneId != null ? await tx.select({ titre: scenes.titre }).from(scenes).where(eq(scenes.id, plan.sceneId)) : [];
-  const bruts = depuisCompilationH3ir(res, plan, { groupe: groupeEpisode(plan.episodeId), sousGroupe: scene?.titre ?? null, signature: await signatureVideo(tx, prop.projectId) });
+  const opts = { groupe: groupeEpisode(plan.episodeId), sousGroupe: scene?.titre ?? null, signature: await signatureVideo(tx, prop.projectId) };
+  const bruts = estResultatChefOperateur(res) ? depuisChefOperateur(res, plan, opts) : depuisCompilationH3ir(res, plan, opts);
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
   await finaliserLot(tx, prop.id, { runTermineId: run.id });

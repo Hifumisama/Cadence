@@ -1,0 +1,134 @@
+import { controlerStructure, verifierCoherenceRefs } from "../clips/clip-checks";
+import { ORDRE_SECTIONS } from "../clips/prompt";
+import { dureeEffectiveSecondes } from "../renders/image-grid";
+import { sansGuillemetsDroitsHorsRepliques, type BriefH3ir, type LienFichier } from "./brief";
+import { canon, parolesDesSections, type SectionsPrompt } from "./retouch";
+
+/** The director of photography (skill `chef-operateur`, ADR 0002): writes a clip's whole H3 prompt from what is decided (the clip's story, its reference
+ * images, its lines, its neighbours, the film), in place of the intent translation + Open H3 IR compilation. Optional engine, chosen by
+ * `CADENCE_MOTEUR_FICHE=chef-operateur` (or a task's `moteur`); Open H3 IR stays the default until a blind bench says otherwise.
+ * This file is PURE: the skill's input, the checks of its output (facts only: sections, labels, lines word for word, shot timing). */
+
+export const SKILL_CHEF_OPERATEUR = "chef-operateur";
+
+export type MoteurFiche = "h3ir" | "chef-operateur";
+
+/** The sheet engine of the configuration: Open H3 IR unless `CADENCE_MOTEUR_FICHE=chef-operateur`. */
+export function moteurFiche(env: Record<string, string | undefined> = process.env): MoteurFiche {
+  return env.CADENCE_MOTEUR_FICHE?.trim().toLowerCase() === SKILL_CHEF_OPERATEUR ? "chef-operateur" : "h3ir";
+}
+
+/** What the brief does not carry and the director of photography needs: the clip's link, its neighbours, the film. */
+export type ContexteChefOperateur = {
+  liaison: string;
+  precedent: string | null;
+  suivant: string | null;
+  directionArtistique: string;
+  /** The film's score as the sheet will carry it (lib/h3ir/music.ts), null = none. */
+  musique: string | null;
+};
+
+/** The skill's input (one JSON message). */
+export type EntreeChefOperateur = {
+  plan: { intention: string; dureeSecondes: number; dureeEffectiveSecondes: number; tempsFort: boolean; liaison: string };
+  images: { picture: number; role: string; reference: string }[];
+  repliques: { locuteur: string; texte: string; langue: string; voixOff: boolean }[];
+  raccord: { precedent: string | null; suivant: string | null };
+  film: { directionArtistique: string; musique: string; langueDialogues: string | null };
+};
+
+export type SortieChefOperateur = { sections: SectionsPrompt; notes?: string[] };
+
+/** What the task stores in `agent_runs.resultat` (distinct from `ResultatH3ir` by `moteur`). `images`: the clip's references in `<Picture N>` order. */
+export type ResultatChefOperateur = {
+  moteur: "chef-operateur";
+  planUuid: string;
+  sections: SectionsPrompt;
+  notes: string[];
+  images: { slot: number; code: string; role: string }[];
+  avertissements: string[];
+  entree: EntreeChefOperateur;
+  essais: number;
+  modeleChef: string;
+};
+
+export const estResultatChefOperateur = (r: unknown): r is ResultatChefOperateur =>
+  !!r && typeof r === "object" && (r as { moteur?: unknown }).moteur === "chef-operateur";
+
+/** A clip's longer descriptions are cut for the neighbours: only the continuity matters there. */
+const VOISIN_MAX = 600;
+const couper = (t: string | null, debut: boolean): string | null => {
+  const s = t?.trim();
+  if (!s) return null;
+  if (s.length <= VOISIN_MAX) return s;
+  return debut ? `${s.slice(0, VOISIN_MAX - 1)}…` : `…${s.slice(-(VOISIN_MAX - 1))}`;
+};
+
+/** The skill's input, from the Open H3 IR brief of the clip (same references, lines, duration, intent in French) and the context. The images follow the
+ * brief's order (those who speak first, then by slot), which becomes `<Picture 1>`…`<Picture N>`. */
+export function entreeChefOperateur(brief: BriefH3ir, liens: LienFichier[], ctx: ContexteChefOperateur): { entree: EntreeChefOperateur; images: ResultatChefOperateur["images"] } {
+  const images = brief.assets.map((a, i) => ({ slot: i + 1, code: liens[i]?.code ?? "", role: a.role }));
+  const langue = brief.dialogue[0]?.language ?? null;
+  return {
+    images,
+    entree: {
+      plan: {
+        intention: brief.intent,
+        dureeSecondes: brief.seconds,
+        dureeEffectiveSecondes: Math.round(dureeEffectiveSecondes(brief.seconds) * 1000) / 1000,
+        tempsFort: brief.creativity === "extreme",
+        liaison: ctx.liaison,
+      },
+      images: brief.assets.map((a, i) => ({ picture: i + 1, role: a.role, reference: a.note ?? "" })),
+      repliques: brief.dialogue.map((d) => ({ locuteur: d.speaker ?? "voix off", texte: d.text, langue: d.language, voixOff: d.voiceover })),
+      raccord: { precedent: couper(ctx.precedent, false), suivant: couper(ctx.suivant, true) },
+      film: { directionArtistique: ctx.directionArtistique, musique: ctx.musique ?? "N/A", langueDialogues: langue },
+    },
+  };
+}
+
+export const messageChefOperateur = (e: EntreeChefOperateur): string => JSON.stringify(e, null, 2);
+
+const SUBJECT = /<Subject\s*(\d+)>/gi;
+
+/** Checks the skill's output: facts only, never the staging. An empty list = the prompt is acceptable. */
+export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: { nbImages: number; repliques: { texte: string }[]; dureeSecondes: number }): string[] {
+  const p: string[] = [];
+  const s = sortie?.sections;
+  for (const nom of ORDRE_SECTIONS) if (typeof s?.[nom] !== "string") p.push(`la section « ${nom} » manque`);
+  if (p.length) return p;
+  for (const nom of ["subject_definitions", "summary", "detailed_description"] as const) if (!s[nom].trim()) p.push(`la section « ${nom} » est vide`);
+  if (s.summary.trim() && !/^\s*\[[^\]]*reference generation[^\]]*\]/i.test(s.summary)) p.push("le résumé ne commence pas par « [reference generation] »");
+
+  const enSections = ORDRE_SECTIONS.map((nom) => ({ section: nom, contenu: s[nom] }));
+  const refs = Array.from({ length: attendu.nbImages }, (_, i) => ({ type: "picture" as const, slot: i + 1 }));
+  const { labelsOrphelins, refsNonCitees } = verifierCoherenceRefs(enSections, refs);
+  for (const l of labelsOrphelins) p.push(`<${l.replace(":", " ")}> est cité mais aucune image ne porte ce numéro (images : 1 à ${attendu.nbImages})`);
+  for (const l of refsNonCitees) p.push(`<${l.replace(":", " ")}> est envoyée mais jamais citée`);
+
+  const definis = new Set([...s.subject_definitions.matchAll(SUBJECT)].map((m) => Number(m[1])));
+  const utilises = new Set(ORDRE_SECTIONS.flatMap((nom) => [...s[nom].matchAll(SUBJECT)].map((m) => Number(m[1]))));
+  for (const n of [...utilises].sort((a, b) => a - b)) if (!definis.has(n)) p.push(`<Subject ${n}> est utilisé sans être défini dans subject_definitions`);
+
+  const attendues = attendu.repliques.map((r) => canon(r.texte));
+  const presentes = parolesDesSections(s);
+  for (const t of new Set(attendues)) {
+    const voulu = attendues.filter((x) => x === t).length;
+    const n = presentes.filter((x) => x === t).length;
+    if (n !== voulu) p.push(n === 0 ? `la réplique « ${t} » n'est pas reprise mot pour mot dans un bloc <d>` : `la réplique « ${t} » est dite ${n} fois au lieu de ${voulu}`);
+  }
+  for (const t of new Set(presentes)) if (!attendues.includes(t)) p.push(`la parole « ${t} » n'est pas dans les répliques du plan`);
+
+  for (const pb of controlerStructure(enSections, attendu.dureeSecondes)) p.push(pb.message);
+  return p;
+}
+
+/** The sections as written to the sheet: trimmed, straight quotes outside the spoken lines turned into chevrons (H3 would letter them on screen). */
+export function sectionsPropres(s: SectionsPrompt): SectionsPrompt {
+  return Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, sansGuillemetsDroitsHorsRepliques((s[nom] ?? "").trim())])) as SectionsPrompt;
+}
+
+/** The message of a second attempt: the same input, plus the defects of the first answer. */
+export function messageAvecDefauts(e: EntreeChefOperateur, defauts: string[]): string {
+  return [messageChefOperateur(e), "PROBLEMS TO FIX (your previous answer was rejected; keep your staging, fix only these):", ...defauts.map((d) => `- ${d}`)].join("\n\n");
+}

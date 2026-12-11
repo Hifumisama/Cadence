@@ -75,11 +75,11 @@ export function messageRetouche(e: EntreeRetouche): string {
 }
 
 /** Comparable form of a line of speech: spaces reduced, final full stop ignored (the compiler itself puts one after « l'Air »; `!`, `?` and `…` count). */
-const canon = (s: string) => normaliserReplique(s).replace(/\s+/g, " ").replace(/\.+$/, "").trim();
+export const canon = (s: string) => normaliserReplique(s).replace(/\s+/g, " ").replace(/\.+$/, "").trim();
 const LABELS = /<(?:Subject|Picture|Audio|Video)\s*\d+>/gi;
 
 /** The speech of a prompt: the content of each `<d>…</d>`, without the language tag `[French]`. */
-function parolesDesSections(sections: SectionsPrompt): string[] {
+export function parolesDesSections(sections: SectionsPrompt): string[] {
   const out: string[] = [];
   for (const nom of ORDRE_SECTIONS) {
     for (const m of (sections[nom] ?? "").matchAll(/<d>\s*(?:\[[^\]]*\]\s*)?([\s\S]*?)<\/d>/gi)) out.push(canon(m[1] ?? ""));

@@ -81,8 +81,9 @@ export const CORPS_SANS_REFLEXION = { chat_template_kwargs: { enable_thinking: f
 
 /** Skills that are a CRAFT, not a translation: they keep the model's reasoning by default (2026-12-10). `prompt-asset` is the film's concept artist:
  * without reasoning, the local model stays on the minimum (one view, a sentence per element: prompts of 1,500 characters, single-view images);
- * with it, it designs the page (5 to 7 KB prompts, studies chosen for the usage), at 60 to 170 s per image. `LLM_CORPS_<SKILL>` still takes over. */
-const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["prompt-asset"]);
+ * with it, it designs the page (5 to 7 KB prompts, studies chosen for the usage), at 60 to 170 s per image. `chef-operateur` (ADR 0002) stages a whole
+ * clip the same way. `LLM_CORPS_<SKILL>` still takes over. */
+const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["prompt-asset", "chef-operateur"]);
 
 /** Fields added to the request body for a skill: `LLM_CORPS_<SKILL>` otherwise `LLM_CORPS`, as JSON (`{}` to restore a skill's
  * reasoning), otherwise the default: reasoning cut.
@@ -111,6 +112,8 @@ const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "references-plan": 800,
   // The concept artist reasons before writing (see SKILLS_AVEC_REFLEXION): its reasoning counts towards the cap.
   "prompt-asset": 24000,
+  // The director of photography (ADR 0002) also reasons before writing a whole H3 prompt.
+  "chef-operateur": 24000,
 };
 
 /** Output token limit of a skill: `LLM_MAX_TOKENS_<SKILL>` otherwise `LLM_MAX_TOKENS`, otherwise the skill's default

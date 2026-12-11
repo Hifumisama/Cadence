@@ -5,6 +5,19 @@ import { SKILL_H3IR, SKILL_TRADUCTION, type CompilationReduite, type EntreeH3ir,
 import { executerSkill, type OptionsExecution } from "../lib/llm/execute";
 import { messageRetouche, passagesChanges, SKILL_RETOUCHE, verifierRetouche, type EntreeRetouche, type ResultatRetouche, type SortieRetouche } from "../lib/h3ir/retouch";
 import { ORDRE_SECTIONS } from "../lib/clips/prompt";
+import {
+  entreeChefOperateur,
+  messageAvecDefauts,
+  messageChefOperateur,
+  moteurFiche,
+  sectionsPropres,
+  SKILL_CHEF_OPERATEUR,
+  verifierChefOperateur,
+  type ContexteChefOperateur,
+  type ResultatChefOperateur,
+  type SortieChefOperateur,
+} from "../lib/h3ir/chef-operateur";
+import { chargerContexteChefOperateur } from "../lib/h3ir/chef-operateur-db";
 
 /** The « clip sheet » task with the Open H3 IR compiler (virtual skill `plan-h3ir`, no folder under agents/skills): launched by `traiterTacheLlm`
  * in place of `executerSkill`. Three steps, under the same GPU lock as an ordinary LLM call:
@@ -27,6 +40,8 @@ export type DepsH3ir = {
   ) => Promise<ResultatBrief | null>;
   lancer?: LanceurPython;
   env?: Record<string, string | undefined>;
+  /** The director of photography's context (lib/h3ir/chef-operateur-db.ts). */
+  contexteChef?: (projectId: number, planUuid: string) => Promise<ContexteChefOperateur | null>;
 };
 
 export type OptionsH3ir = {
@@ -48,6 +63,7 @@ export function lireEntreeH3ir(entree: unknown): EntreeH3ir {
   const r = e.reglagesPlan;
   const reglagesPlan = r && typeof r.creativite === "string" ? { creativite: r.creativite } : null;
   const retouche = lireRetouche(e.retouche);
+  const moteur = e.moteur === "chef-operateur" || e.moteur === "h3ir" ? e.moteur : null;
   return {
     planUuid: e.planUuid,
     shots: e.shots ?? null,
@@ -57,6 +73,7 @@ export function lireEntreeH3ir(entree: unknown): EntreeH3ir {
     ...(references && references.ajouter.length + references.retirer.length > 0 ? { references } : {}),
     ...(reglagesPlan ? { reglagesPlan } : {}),
     ...(retouche ? { retouche } : {}),
+    ...(moteur ? { moteur } : {}),
   };
 }
 
@@ -129,7 +146,7 @@ export async function executerH3ir(
   run: { projectId: number | null; entree: unknown },
   options: OptionsH3ir,
   deps: DepsH3ir = {},
-): Promise<{ json: ResultatH3ir | ResultatRetouche; modele: string; usage: { entree: number; sortie: number } }> {
+): Promise<{ json: ResultatH3ir | ResultatRetouche | ResultatChefOperateur; modele: string; usage: { entree: number; sortie: number } }> {
   if (run.projectId == null) throw new Error("Tâche Open H3 IR sans projet.");
   const entree = lireEntreeH3ir(run.entree);
   const executer = deps.executer ?? executerSkill;
@@ -158,6 +175,12 @@ export async function executerH3ir(
   if (!r) throw new Error("Plan introuvable.");
   if (!r.brief) throw new Error(r.refus ?? "Le brief Open H3 IR est refusé.");
   const brief = r.brief;
+
+  // The director of photography writes the whole prompt instead of the translation + compilation (ADR 0002, optional engine).
+  if ((entree.moteur ?? moteurFiche(deps.env ?? process.env)) === "chef-operateur") {
+    const c = await ecrireAvecChefOperateur({ projectId: run.projectId, planUuid: entree.planUuid }, { ...r, brief }, options, executer, deps.contexteChef ?? chargerContexteChefOperateur);
+    return { ...c, usage: { entree: c.usage.entree + usageRetouche.entree, sortie: c.usage.sortie + usageRetouche.sortie } };
+  }
 
   // The config is read BEFORE the LLM: a missing Python fails straight away, without having taken the GPU for nothing.
   const reglages = reglagesH3ir(options.modele, deps.env ?? process.env);
@@ -207,4 +230,48 @@ export async function executerH3ir(
 /** The translated text, ready for the compiler: a straight quote would be read there as text to display on screen. */
 export function nettoyerIntent(brut: unknown): string {
   return typeof brut === "string" ? sansGuillemetsDroits(brut).trim() : "";
+}
+
+/** The director of photography (skill `chef-operateur`): the whole prompt of the clip from its brief and context. Two attempts, the second receives the
+ * defects of the first (facts only: sections, labels, lines, shot timing); still invalid, the task fails with them and nothing is written. */
+async function ecrireAvecChefOperateur(
+  run: { projectId: number; planUuid: string },
+  r: ResultatBrief & { brief: NonNullable<ResultatBrief["brief"]> },
+  options: OptionsH3ir,
+  executer: typeof executerSkill,
+  contexte: (projectId: number, planUuid: string) => Promise<ContexteChefOperateur | null>,
+): Promise<{ json: ResultatChefOperateur; modele: string; usage: { entree: number; sortie: number } }> {
+  const ctx = await contexte(run.projectId, run.planUuid);
+  if (!ctx) throw new Error("Plan introuvable.");
+  const { entree, images } = entreeChefOperateur(r.brief, r.liens, ctx);
+  const attendu = { nbImages: images.length, repliques: r.brief.dialogue.map((d) => ({ texte: d.text })), dureeSecondes: r.brief.seconds };
+  const usage = { entree: 0, sortie: 0 };
+  let defauts: string[] = [];
+  for (let essai = 1; essai <= 2; essai++) {
+    options.surEtape?.(essai === 1 ? "Le chef opérateur met le plan en scène…" : "Le chef opérateur corrige son prompt…");
+    const message = defauts.length ? messageAvecDefauts(entree, defauts) : messageChefOperateur(entree);
+    const res = await executer(SKILL_CHEF_OPERATEUR, message, { projectId: run.projectId, modele: options.modele, signal: options.signal, enregistrer: options.enregistrer });
+    usage.entree += res.usage.entree;
+    usage.sortie += res.usage.sortie;
+    const sortie = res.json as SortieChefOperateur;
+    defauts = verifierChefOperateur(sortie, attendu);
+    if (defauts.length === 0) {
+      return {
+        json: {
+          moteur: "chef-operateur",
+          planUuid: run.planUuid,
+          sections: sectionsPropres(sortie.sections),
+          notes: (sortie.notes ?? []).filter((n) => typeof n === "string" && n.trim()).slice(0, 3),
+          images,
+          avertissements: r.avertissements,
+          entree,
+          essais: essai,
+          modeleChef: res.modele,
+        },
+        modele: res.modele,
+        usage,
+      };
+    }
+  }
+  throw new Error(`Le prompt du chef opérateur n'est pas valable : ${defauts.join(" ; ")}. Rien n'a été écrit.`);
 }
