@@ -6,7 +6,7 @@
 ## The model
 
 - **One model for generation and edit** (MiniMax H3 Image, open weights). Our workflow (`IMG_01_TextToImage.json`): 6 steps, CFG 1, `euler` / `simple`, a zeroed negative (`ConditioningZeroOut`). `[project]`
-- **Positive prompt only**: the model draws what the words name, so describe what you want to see. `[project]`
+- **Positive prompt only**: the model draws what the words name, so describe what you want to see. A word that names something draws it, even after "no" or "without": write each absence as what stands in its place ("studies floating in open light", "a deserted square under morning mist", "a calm smile"). `[project]`
 - **Qwen3-VL text encoder**: it reads full sentences. `[official]`
 - **The code sets the format**: 16:9 for a reference sheet, 2:3 for a poster. **Dimensions and aspect ratio come from the code.** `[project]`
 - **Your prompt is drawn as written**: the template's prompt enhancer (an LLM that rewrites the prompt before drawing) is removed, so the prompt comes from you, reproducible and fast. Its rules are below. `[project]`
