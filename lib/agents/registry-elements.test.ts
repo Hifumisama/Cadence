@@ -40,6 +40,12 @@ test("objet porté : seulement sur une correspondance nette, dans le doute on cr
   assert.equal(carried("Les lunettes", "vfx"), false);
 });
 
+test("objet porté : un nombre en tête de l'accessoire n'empêche pas la correspondance (projet 82)", () => {
+  const liora = [{ nom: "Liora", tenue: { accessoires: "Deux anneaux-lames dorés à motifs gravés", statut: "fourni" } }] as NonNullable<typeof brief.personnages>;
+  assert.equal(isCarriedObject({ nom: "Anneaux-lames de Liora", nature: "prop" }, liora), true);
+  assert.equal(isCarriedObject({ nom: "Les anneaux du temple", nature: "prop" }, liora), false);
+});
+
 const candidates: CandidatReference[] = [
   { code: "CHAR_maya", type: "personnage" },
   { code: "PROP_lanterne_de_cuivre", type: "prop" },

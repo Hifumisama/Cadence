@@ -14,11 +14,11 @@
 ## Writing the prompt
 
 1. **Natural, continuous English prose.** Not a list of tags. `[official]`
-2. **Preserve every hard fact**: exact text, names, counts, colours, materials, left/right/top/bottom order. Then complete the image with **visible, inspectable content**: the goal is not more words, it is that every important part of the image has something concrete to show. `[official]`
+2. **Preserve every hard fact** of the description and of your own design: exact text, names, counts, colours, materials, left/right/top/bottom order. Then complete the image with **visible, inspectable content**: the goal is not more words, it is that every important part of the image has something concrete to show. `[official]`
 3. **Required content must be visible, not implied.** Replace abstract mood and generic adjectives by specific visible cues (the light's direction, a material's wear, a colour named precisely). `[official]`
 4. **Text in the image**: put the exact words in double quotes and say **where** they sit and in what lettering ("across the top, the word "MINIMAX" in thick felted cream letters"). H3 letters text cleanly; never invent text the request does not ask for. `[official, project]`
 5. **Say the subject count**: a primary subject the prompt names once is drawn once; background figures read as small silhouettes. `[official]`
-6. **A body in action: orientation relative to the camera, said explicitly**: front-facing, back-facing, left- or right-facing profile, front or rear three-quarter, and the direction of motion in the frame (leftward, toward the camera). Gaze, torso, leading limb and support foot agree with it, in one frozen instant. `[official]`
+6. **A body in action, when the gesture could read two ways: orientation relative to the camera, said explicitly**: front-facing, back-facing, left- or right-facing profile, front or rear three-quarter, and the direction of motion in the frame (leftward, toward the camera). Gaze, torso, leading limb and support foot agree with it, in one frozen instant. `[official]`
 7. **Hands and contact**: say which hand touches what. `[official]`
 8. **Use world knowledge as visible evidence only**: costume, architecture, tools, materials; no lore that cannot be seen. `[official]`
 9. **A style line is appended after your prompt** by the code (the project's signature): translate the art direction into this subject's materials, light and rendering, without restating that line word for word. `[project]`

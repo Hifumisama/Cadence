@@ -159,6 +159,9 @@ export function libelleDetailsDuBrief(d: DetailsDuBrief): string {
 /** Words of a name or of an accessory, without articles and linking words. */
 const significantWords = (s: string): string[] => slugifyCode(s).split("_").filter((m) => m && !["le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "son", "sa", "ses"].includes(m));
 
+/** Counts that open an accessory (« Deux anneaux-lames… ») and never open an object's name. */
+const COUNT_WORDS = new Set(["deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "douze", "paire", "pair"]);
+
 /** An object that never leaves its owner is not an asset: it stays in the character's description. Said only on a CLEAR match (in doubt the
  * asset is created): the object's name, its owner's name aside, is the beginning of one of a character's worn accessories
  * (« Les lunettes de Maya » ↔ « lunettes rondes »; not « La lanterne de cuivre » ↔ « lanterne »). Pure. */
@@ -171,7 +174,7 @@ export function isCarriedObject(element: { nom?: string; nature?: string }, pers
     const sheet = readVisual("personnage", p);
     const worn = [...(p.tenue?.accessoires ?? "").split(/[,;.]| et /), ...(sheet && sheet.nature !== "lieu" ? sheet.accessoires : [])];
     return worn.some((a) => {
-      const words = significantWords(a);
+      const words = significantWords(a).filter((m) => !COUNT_WORDS.has(m) && !/^\d+$/.test(m)); // « Deux anneaux-lames » ↔ « Anneaux-lames de Liora »
       return name.every((m, i) => words[i] === m);
     });
   });
