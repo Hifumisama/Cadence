@@ -115,7 +115,7 @@ export function titreDeLAffiche(sources: { nom: unknown; titreBrief: unknown; ti
 /** Reads what feeds the poster: the design, the brief's style and the interview sheet. Null as long as the story is not told. */
 export async function donneesAffiche(db: Db, projectId: number): Promise<DonneesAffiche | null> {
   const conception = await lireConception(db, projectId);
-  const [projet] = await db.select({ nom: projects.nom, clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  const [projet] = await db.select({ nom: projects.nom, clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, projectId));
   const [conv] = await db.select().from(agentConversations).where(and(eq(agentConversations.projectId, projectId), eq(agentConversations.portee, "projet")));
   if (!conception || !projet || !conv) return null;
   const fiche = await ficheCourante(db, conv);
@@ -138,7 +138,7 @@ export async function donneesAffiche(db: Db, projectId: number): Promise<Donnees
     personnages,
     lieux,
     genre: genreDuFilm(conception, (fiche.contenu as { genreTon?: unknown }).genreTon),
-    styleImage: styleDesImages({ clauseStyle: projet.clauseStyle, stylePromptImage: projet.stylePromptImage }) || style?.clause || "",
+    styleImage: styleDesImages(projet) || style?.clause || "",
     clauseStyle: projet.clauseStyle,
     retenus,
   };
@@ -212,7 +212,7 @@ export async function ecrireAfficheEtGenerer(db: Db, projectId: number, options:
   if (!sortie.affiche) throw new Error("Le prompt de l'affiche est vide.");
   const [asset] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, codeAffiche("projects", projectId))));
   if (!asset) throw new Error("L'asset d'affiche du projet n'existe pas.");
-  const [projet] = await db.select({ nom: projects.nom, clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  const [projet] = await db.select({ nom: projects.nom, clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, projectId));
   const format = formatAfficheParDefaut();
   // The title is set by the code, word for word. We read the same one that fed the poster (the sheet's title when the project's name
   // is still provisional).

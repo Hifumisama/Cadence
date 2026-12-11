@@ -38,7 +38,7 @@ export default async function BriefPage({ params }: { params: Promise<{ projectI
     .map((a) => ({ code: a.code, type: a.type as "personnage" | "decor", description: a.description ?? "", src: assetMediaSrc(a.fichier) }));
   // « partiel » : no brief written, only the style and notes could have been set by hand.
   const redige = brief.statut !== "partiel";
-  const styleVue = await vueStyle(brief.contenu.style, conception?.style.source === "bibliotheque" ? conception.style.styleId : null);
+  const styleVue = { ...(await vueStyle(brief.contenu.style, conception?.style.source === "bibliotheque" ? conception.style.styleId : null)), projectId: pid, reference: projet.styleReference };
   const episodeBase = premierEpisodeId ? `/p/${pid}/e/${premierEpisodeId}` : `/p/${pid}`;
   // After creation: as long as clips have no sheet, a link leads to the Tournage page, where the sheets are written.
   const sansFiche = await plansSansFicheApresCreation(pid);
@@ -84,5 +84,5 @@ async function vueStyle(style: { nom?: string; clause?: string; promptImage?: st
   if (id) {
     if ((await apercusDuStyle(id)).length && style?.image !== fichierApercuStyle(id)) vignettes.push({ id: "apercu", libelle: "Aperçu", teste: "", aspect: "16:9", fichier: fichierApercuStyle(id) });
   }
-  return { nom: style?.nom?.trim() ?? "", promptImage: style?.promptImage?.trim() ?? "", clause: style?.clause?.trim() ?? "", vignettes };
+  return { nom: style?.nom?.trim() ?? "", promptImage: style?.promptImage?.trim() ?? "", clause: style?.clause?.trim() ?? "", vignettes, projectId: 0, reference: "" };
 }

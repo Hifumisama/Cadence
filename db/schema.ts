@@ -76,6 +76,9 @@ export const projects = pgTable("projects", {
   // LONG style prompt (images). Denormalized copy of briefs.contenu.style.promptImage, like clause_style (written by
   // synchroniserClauseStyle); empty for a project without design: the images then fall back to the clause.
   stylePromptImage: text("style_prompt_image").notNull().default(""),
+  // The author's own visual reference for the whole film (« Final Fantasy XIV »), set on the brief page (2026-12-11). When set, it replaces the
+  // library style's name in the signature every image and clip prompt ends with (lib/styles/signature.ts), and leads the art direction.
+  styleReference: text("style_reference").notNull().default(""),
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

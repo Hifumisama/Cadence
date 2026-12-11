@@ -71,3 +71,14 @@ test("styleDesImages : toute planche (personnage, décor, accessoire, effet) re�
   // A free style without traits keeps its long prompt, even for a sheet.
   assert.equal(styleDesImages({ clauseStyle: "c", stylePromptImage: "Look libre. Influenced by: Moebius." }, "personnage"), "Look libre. Influenced by: Moebius.");
 });
+
+test("référence du film : elle remplace le nom du style (sans les traits de la bibliothèque) sur toute planche et en tête de la direction", () => {
+  const avecRef = { ...projet, styleReference: "  Final Fantasy XIV " };
+  assert.deepEqual(signatureDuProjet(avecRef), { nom: "Final Fantasy XIV", traits: "" });
+  for (const t of ["personnage", "decor", "prop", "vfx"]) assert.equal(styleDesImages(avecRef, t), "In the style of Final Fantasy XIV.");
+  assert.match(styleDesEditions(avecRef), /In the style of Final Fantasy XIV\.$/);
+  assert.match(directionDuStyle(avecRef), /^The whole film looks like Final Fantasy XIV: .+\S/);
+  assert.match(directionArtistique({ clauseStyle: "Courte", stylePromptImage: "", styleReference: "Arcane" }), /^The whole film looks like Arcane: .* Courte$/);
+  // Empty: nothing changes.
+  assert.equal(styleDesImages({ ...projet, styleReference: " " }, "prop"), styleDesImages(projet, "prop"));
+});

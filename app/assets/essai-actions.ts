@@ -140,7 +140,7 @@ export async function lancerEssai(
   const entree = await entreeEssaiAsset(db, asset.projectId, assetId, { consigne, aUneBase, promptBase, images, depuisParent: baseVoulue === "parent" });
   if (!entree) return { ok: false, erreur: "Cet asset n'existe pas dans ce projet." };
   const [projet] = await db
-    .select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage })
+    .select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference })
     .from(projects)
     .where(eq(projects.id, asset.projectId));
   const methode = methodeDEssai(aDesImages);

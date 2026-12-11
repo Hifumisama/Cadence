@@ -1,7 +1,7 @@
 import { SECTIONS_CADRE, type Fiche } from "../agents/sheet";
 import { RYTHMES_BRIEF, type RythmeBrief } from "../agents/types";
 import type { StyleBibliotheque } from "../styles/library";
-import { directionDuStyle, phraseSignature, signatureDuProjet } from "../styles/signature";
+import { avecReference, directionDuStyle, phraseSignature, referenceDuProjet, signatureDuProjet } from "../styles/signature";
 
 /** A project's design: what the user chooses BEFORE the interview with the screenwriter: the FRAME of the film (duration, language,
  * style, staging, music intention). Since 2026-11-18 the genre is no longer chosen here: the story is decided in the interview, and the
@@ -271,26 +271,27 @@ export function intentionMusiqueTexte(m: MusiqueConception): string {
  * design), otherwise the short clause (projects created before the design, or whose style was retouched by hand). The signature's
  * drawing traits are added; its name only without a long prompt, which already names its influences. The video, for its part,
  * receives the signature when the prompt is compiled (lib/h3ir/conversion.ts). */
-export function styleDesImages(projet: { clauseStyle: string; stylePromptImage: string } | null | undefined, typeAsset?: string): string {
+export function styleDesImages(projet: { clauseStyle: string; stylePromptImage: string; styleReference?: string | null } | null | undefined, typeAsset?: string): string {
   const long = projet?.stylePromptImage?.trim();
   const signature = signatureDuProjet(projet);
   // Every reference sheet (character, set, prop, effect…) is written by the model from the art direction (`directionArtistique`): the style line
   // the image receives is then only the signature, identical on EVERY sheet, which keeps the sheets of a film in one visual identity. Props and
   // effects got the long generic prompt instead until 2026-12-11, without the style's name: they drifted from the rest of the film.
-  if (signature?.traits && typeAsset && typeAsset !== "affiche") return phraseSignature(signature);
+  if (signature && (signature.traits || referenceDuProjet(projet)) && typeAsset && typeAsset !== "affiche") return phraseSignature(signature);
   return [long || projet?.clauseStyle?.trim(), long ? signature?.traits : phraseSignature(signature)].filter(Boolean).join(" ");
 }
 
 /** What the sheet writer is told about the project's style: the library direction (concrete sentences, written by hand), otherwise the long
  * prompt of the style, otherwise the short clause. */
-export function directionArtistique(projet: { clauseStyle: string; stylePromptImage?: string } | null | undefined): string {
-  return directionDuStyle(projet) || projet?.stylePromptImage?.trim() || projet?.clauseStyle?.trim() || "";
+export function directionArtistique(projet: { clauseStyle: string; stylePromptImage?: string; styleReference?: string | null } | null | undefined): string {
+  const bibliotheque = directionDuStyle(projet ? { ...projet, styleReference: "" } : projet);
+  return avecReference(projet, bibliotheque || projet?.stylePromptImage?.trim() || projet?.clauseStyle?.trim() || "");
 }
 
 /** The style reminded to IMAGE EDITS: the SHORT clause and the signature (name and drawing traits), never the long prompt. The worker
  * adds it as the last line of the instructions (worker/comfyui/imageMapping.ts): one more instruction line, not a description that would
  * drown out the requested changes. Without it, a retouch (or an image attached from another style) came out of the project's style. */
-export function styleDesEditions(projet: { clauseStyle: string; stylePromptImage?: string } | null | undefined): string {
+export function styleDesEditions(projet: { clauseStyle: string; stylePromptImage?: string; styleReference?: string | null } | null | undefined): string {
   return [projet?.clauseStyle?.trim(), phraseSignature(signatureDuProjet(projet))].filter(Boolean).join(" ");
 }
 

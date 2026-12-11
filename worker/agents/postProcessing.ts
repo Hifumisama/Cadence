@@ -598,7 +598,7 @@ async function postSousTacheRegistre(
 
 /** The sentence that opens a compiled video prompt: the project's style signature, "" without one. */
 async function signatureVideo(tx: Tx, projectId: number): Promise<string> {
-  const [projet] = await tx.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  const [projet] = await tx.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, projectId));
   return phraseSignature(signatureDuProjet(projet));
 }
 

@@ -75,6 +75,14 @@ export async function modifierNomProjet(projectId: number, nom: string) {
   revalidatePath("/", "layout");
 }
 
+/** The author's own visual reference for the film (« Final Fantasy XIV »): it replaces the library style's name in every image and clip
+ * prompt's signature (lib/styles/signature.ts). Empty = the library style alone. Images already made are not redrawn. */
+export async function modifierReferenceStyle(projectId: number, reference: string) {
+  exiger(z.tuple([idSchema, z.string().trim().max(120)]), [projectId, reference]);
+  await db.update(projects).set({ styleReference: reference.trim() }).where(eq(projects.id, projectId));
+  revalidatePath("/", "layout");
+}
+
 /** The displayed « titre » of the film is the project's (modifierNomProjet), not its episode's: only the summary is edited here. */
 export async function modifierEpisode(episodeId: number, valeurs: { resume: string }) {
   exiger(z.tuple([idSchema, z.object({ resume: texteSchema() })]), [episodeId, valeurs]);

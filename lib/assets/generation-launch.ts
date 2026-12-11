@@ -67,7 +67,7 @@ async function poserGeneration(assetId: number, demande: DemandeGeneration, plaf
     }
   }
 
-  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, asset.projectId));
+  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, asset.projectId));
   const texte = demande.mode === "texte";
 
   const genId = await db.transaction(async (tx) => {

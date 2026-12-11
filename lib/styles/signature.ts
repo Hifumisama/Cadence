@@ -8,8 +8,11 @@ import { slugStyle } from "./library";
 
 export type SignatureStyle = { nom: string; traits: string };
 
-/** The two style texts a project keeps (`projects.clause_style`, `projects.style_prompt_image`). */
-type StyleDuProjet = { clauseStyle: string; stylePromptImage?: string | null };
+/** The style texts a project keeps (`projects.clause_style`, `projects.style_prompt_image`) and the author's own reference (`projects.style_reference`). */
+type StyleDuProjet = { clauseStyle: string; stylePromptImage?: string | null; styleReference?: string | null };
+
+/** The author's own visual reference for the film (« Final Fantasy XIV »), "" when none. */
+export const referenceDuProjet = (projet: StyleDuProjet | null | undefined): string => projet?.styleReference?.trim() ?? "";
 
 const entrees = brut as unknown as { name: string; descriptor: string; signature: SignatureStyle; direction?: string }[];
 const SUFFIXE = /\s+(?:production|cinematography|cinematic-rendering|graphics|illustration)?\s*(?:technique|tradition|practice|method|direction|cinematography)$/;
@@ -36,14 +39,26 @@ function entreeDuProjet(projet: StyleDuProjet | null | undefined) {
   return long ? entrees.find((e) => e.descriptor.trim() === long) : entrees.find((e) => clause !== "" && clausesProduites[slugStyle(e.name)] === clause);
 }
 
-/** The art direction of a library style (a few concrete sentences that the sheet writer translates for each subject), "" for any other style. */
+/** The art direction of a library style (a few concrete sentences that the sheet writer translates for each subject), "" for any other style.
+ * The author's reference, when set, leads it: it is the look of the whole film, the library direction only details it. */
 export function directionDuStyle(projet: StyleDuProjet | null | undefined): string {
-  return entreeDuProjet(projet)?.direction?.trim() ?? "";
+  return avecReference(projet, entreeDuProjet(projet)?.direction?.trim() ?? "");
 }
 
-/** The project's signature: the library entry whose long prompt it carries (or, without a long prompt, whose clause it carries),
- * otherwise the name read from the long prompt, without traits. */
+/** `direction` led by the author's reference, when the project has one. */
+export function avecReference(projet: StyleDuProjet | null | undefined, direction: string): string {
+  const ref = referenceDuProjet(projet);
+  if (!ref) return direction;
+  const tete = `The whole film looks like ${ref}: every image and every clip follows that visual identity.`;
+  return direction ? `${tete} ${direction}` : tete;
+}
+
+/** The project's signature: the author's reference when set (alone: the library traits describe another work, and they pushed the sheets of
+ * « Le Duel des Cieux » toward photorealism), otherwise the library entry whose long prompt it carries (or, without a long prompt, whose clause it
+ * carries), otherwise the name read from the long prompt, without traits. */
 export function signatureDuProjet(projet: StyleDuProjet | null | undefined): SignatureStyle | null {
+  const ref = referenceDuProjet(projet);
+  if (ref) return { nom: ref, traits: "" };
   const long = projet?.stylePromptImage?.trim() ?? "";
   const entree = entreeDuProjet(projet);
   if (entree) return entree.signature;

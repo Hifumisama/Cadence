@@ -24,7 +24,7 @@ export async function chargerContexteChefOperateur(projectId: number, planUuid: 
     .orderBy(asc(plans.ordre), asc(plans.id));
   const i = suite.findIndex((p) => p.id === plan.id);
 
-  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, projectId));
   const [brief] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
   const intention = (await lireConception(db, projectId))?.musique?.intention;
   const musique = intention === "aucune" ? null : musiqueDePlan((brief?.contenu as { musique?: unknown } | undefined)?.musique, intention);

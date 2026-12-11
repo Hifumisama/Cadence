@@ -86,7 +86,7 @@ async function registreResume(db: Db, projectId: number) {
 export async function entreePromptAsset(db: Db, projectId: number, assetId: number, consigne: string, retour?: string): Promise<EntreeSkill | null> {
   const [asset] = await db.select().from(assets).where(and(eq(assets.id, assetId), eq(assets.projectId, projectId)));
   if (!asset) return null;
-  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, projectId));
   const brief = await lireBriefDuProjet(db, projectId);
   const { extrait, contexte } = extraitsBrief(brief?.contenu ?? null);
 
@@ -159,7 +159,7 @@ export async function entreePromptAssetCandidat(
     if (!e.asset.descriptionCanonique.trim()) e.asset.descriptionCanonique = cand.description;
     return { ...base, variante: e.parent ? base.variante : "generation" };
   }
-  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage }).from(projects).where(eq(projects.id, projectId));
+  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, projectId));
   const contenu = briefDonne ?? (await lireBriefDuProjet(db, projectId))?.contenu ?? null;
   const { extrait, contexte } = extraitsBrief(contenu);
   const details = detailsDuBrief(contenu, cand);
