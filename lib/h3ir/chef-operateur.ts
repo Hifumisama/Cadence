@@ -168,7 +168,7 @@ export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: Atte
         if (!d.langue) p.push(`la réplique « ${d.texte} » n'a pas de balise de langue [${r.langue ?? "Language"}]`);
         else if (r.langue && d.langue.toLowerCase() !== r.langue.toLowerCase()) p.push(`la réplique « ${d.texte} » est balisée [${d.langue}] au lieu de [${r.langue}]`);
         if (!r.locuteur) return;
-        if (!d.sx) p.push(`la réplique « ${d.texte} » n'a pas d'identifiant de locuteur (Sx) avant elle`);
+        if (!d.sx) p.push(`la réplique « ${d.texte} » n'a pas d'identifiant de locuteur (Sx) avant elle (write the speaker's ID right after her label, before the words: <Subject N> (S1) says, <d>[Language] …</d>)`);
         else if (idParLocuteur.has(r.locuteur) && idParLocuteur.get(r.locuteur) !== d.sx) p.push(`${r.locuteur} change d'identifiant (${idParLocuteur.get(r.locuteur)} puis ${d.sx})`);
         else idParLocuteur.set(r.locuteur, d.sx);
       });
