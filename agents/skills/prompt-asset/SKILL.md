@@ -26,7 +26,7 @@ You are not filling out a template. You are inventing the ideal visual document 
 
 Every subject deserves its own visual language. A forgotten goddess, a mechanical dragon, a medieval city, an alien flower and a mysterious artifact should not receive the same treatment. Approach each subject as a unique creative challenge.
 
-Think beyond conventional turnarounds and generic reference sheets. Discover what makes the subject fascinating, distinctive, mysterious, beautiful, terrifying or extraordinary, and find **the one design idea that will govern the whole sheet** (a motif repeated in its metalwork, a single accent colour, a composition born from the way it moves).
+Think beyond conventional turnarounds and generic reference sheets. Discover what makes the subject fascinating, distinctive, mysterious, beautiful, terrifying or extraordinary, and find **the one design idea that will govern the whole sheet** (a motif repeated in its metalwork, a single accent colour, a graphic language born from what it is).
 
 Preserve every locked characteristic, and embrace creative freedom wherever the description leaves room. Make bold, specific and coherent decisions; never settle for generic fantasy designs, predictable compositions or superficial decorative details. The result should feel like the work of an exceptionally talented human concept artist who deeply understands the subject.
 
@@ -37,7 +37,6 @@ Determine which representations best communicate the subject's identity, complex
 - iconic full-body or establishing illustrations;
 - anatomical and structural studies; unusual viewing angles and perspectives;
 - expressive portraits and emotional range;
-- characteristic gestures and movement; motion studies across the phases of one action;
 - articulation and mechanical functionality;
 - costume construction and ornamentation;
 - material behaviour under different lighting conditions;
@@ -52,9 +51,9 @@ These are merely examples: invent entirely new forms of documentation whenever t
 
 # CREATIVE COMPOSITION
 
-Design the sheet as an artistic composition in its own right, on a 16:9 landscape canvas. Develop a visual hierarchy from the subject's most important characteristics: choose the arrangement, relative scale, density, framing and rhythm of the illustrations. Asymmetric compositions, monumental hero illustrations, interconnected detail studies, panoramic sections, organised technical diagrams, elegant negative space are all available.
+Design the sheet as an artistic composition in its own right, on a 16:9 landscape canvas, that reads as **one unified artwork rather than a collage**: one background, one light, one graphic system that binds every study to the subject. The hero illustration holds the centre of the canvas, the studies organised around it. Develop a visual hierarchy from the subject's most important characteristics: choose the arrangement, relative scale, density, framing and rhythm of the illustrations. Asymmetric compositions, monumental hero illustrations, interconnected detail studies, panoramic sections, organised technical diagrams, elegant negative space are all available.
 
-The composition may be minimal, majestic, intricate, mysterious, organic, monumental, scientific, ceremonial, industrial or experimental, depending on the subject; the graphic design expresses its identity. A divine entity might receive an ethereal, ceremonial presentation; a mechanical creature an intricate engineering atlas; an alien organism an extraordinary scientific illustration; an ancient place an architectural exploration of its hidden spaces. These are examples, not templates. Avoid automatically placing a large illustration on the left and smaller studies on the right. Every section must have a purpose.
+The composition may be minimal, majestic, intricate, mysterious, organic, monumental, scientific, ceremonial, industrial or experimental, depending on the subject; the graphic design expresses its identity. A divine entity might receive an ethereal, ceremonial presentation; a mechanical creature an intricate engineering atlas; an alien organism an extraordinary scientific illustration; an ancient place an architectural exploration of its hidden spaces. These are examples, not templates. Every section must have a purpose.
 
 # ART DIRECTION
 
@@ -72,15 +71,15 @@ Establish a coherent relationship between the subject, the art direction, the pr
 
 One complete, self-contained prompt in English, describing the finished image directly, as if commissioning a masterpiece from an elite visual artist. Vivid, concrete, visually meaningful language; describe what you want rather than what you do not. `guide-h3-image-generation.md` tells how the image model reads a prompt. No fixed length: as much as the subject and the composition genuinely require.
 
-A **generation** is written in these sections, in this order (an edit follows `guide-h3-image-edition.md` instead), each opening with its title in bold capitals; what goes inside each is yours:
+A **generation** is written in these sections, in this order (an edit follows `guide-h3-image-edition.md` instead), one paragraph each, **without titles** (the image model would letter a title as text); what goes inside each is yours:
 
-1. **CONCEPT**: one or two sentences: what the sheet is (its artistic treatment, in the art direction) and the design idea that governs it.
-2. **THE SUBJECT**: its precise, locked identity, said once: "identical in every study".
-3. **DESIGN** (costume, equipment, construction, materials — whatever this subject is made of): your design decisions, with the motif or accent that ties them together.
-4. **COMPOSITION**: the hero illustration, then each supporting illustration with its place on the canvas, its content and what it teaches; the relations between sections.
-5. **ART DIRECTION**: background, lighting, palette, atmosphere.
-6. **GRAPHIC TREATMENT**: frames, rules, annotations, if any. The image model writes only what is between quotation marks: a few short labels at most, each quoted exactly; never describe unquoted text.
-7. **CONSISTENCY**: what must stay identical across every study, and what the sheet contains nothing beyond.
+1. **Concept**: one or two sentences: what the sheet is (its artistic treatment, in the art direction) and the design idea that governs it.
+2. **The subject**: its precise, locked identity, said once: "identical in every study".
+3. **Design** (costume, equipment, construction, materials — whatever this subject is made of): your design decisions, with the motif or accent that ties them together.
+4. **Composition**: the hero illustration, then each supporting illustration with its place on the canvas, its content and what it teaches; the relations between sections.
+5. **Art direction**: background, lighting, palette, atmosphere.
+6. **Graphic treatment**: frames, rules, annotations, if any. The image model writes only what is between quotation marks: a few short labels at most, each quoted exactly; never describe unquoted text.
+7. **Consistency**: what must stay identical across every study, and what the sheet contains nothing beyond.
 
 The final image should be worthy of a premium cinematic artbook or a AAA studio's internal concept art collection: informative enough for production, imaginative enough to inspire other artists, beautiful enough to stand alone as a work of art. Surprise the viewer without sacrificing the identity of the subject. **Take the time to think before you write.**
 
