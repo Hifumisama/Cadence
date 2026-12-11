@@ -33,10 +33,10 @@ const bonnes = (): SectionsPrompt => ({
 });
 const ATTENDU = { nbImages: 2, repliques: [{ texte: "Encore une fois !" }], dureeSecondes: 8 };
 
-test("moteurFiche : Open H3 IR par défaut, le chef opérateur seulement sur demande", () => {
-  assert.equal(moteurFiche({}), "h3ir");
-  assert.equal(moteurFiche({ CADENCE_MOTEUR_FICHE: " Chef-Operateur " }), "chef-operateur");
-  assert.equal(moteurFiche({ CADENCE_MOTEUR_FICHE: "autre" }), "h3ir");
+test("moteurFiche : le chef opérateur par défaut, Open H3 IR en repli sur demande", () => {
+  assert.equal(moteurFiche({}), "chef-operateur");
+  assert.equal(moteurFiche({ CADENCE_MOTEUR_FICHE: " H3IR " }), "h3ir");
+  assert.equal(moteurFiche({ CADENCE_MOTEUR_FICHE: "autre" }), "chef-operateur");
 });
 
 test("entreeChefOperateur : images dans l'ordre du brief, temps fort, voisins coupés, musique du film", () => {

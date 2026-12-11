@@ -2,6 +2,8 @@
 
 Statut : accepté (2026-11-24). Décidé avec l'utilisateur en séance de grilling, preuves à l'appui (banc à l'aveugle, 8 paires sur 8).
 
+**Remplacé en partie par l'ADR 0002 (2026-12-11)** : le chef opérateur est maintenant le moteur par défaut des fiches, après avoir gagné deux bancs à l'aveugle (11 plans sur 11). Open H3 IR reste en repli (`CADENCE_MOTEUR_FICHE=h3ir`). Le retrait du style de mise en scène et le « temps fort » par plan restent valables.
+
 ## Contexte
 
 Cadence compile le prompt vidéo de chaque plan avec Open H3 IR (paquet Python `open-h3-ir`, appelé par `lib/h3ir/` et `scripts/h3ir/compiler.py`). Le formulaire de conception (étape « Mise en scène ») et le panneau de chaque plan exposaient trois réglages, hérités projet → scène → plan :

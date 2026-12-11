@@ -18,7 +18,8 @@ const BRIEF: BriefH3ir = {
 };
 const BRIEF_OK: ResultatBrief = { brief: BRIEF, refus: null, avertissements: ["un avertissement"], liens: [{ path: "/m/mai.png", code: "CHAR_mai", type: "picture" }] };
 
-const ENV = { H3IR_PYTHON: "py", LLM_LOCAL_URL: "http://llm:8080" };
+// These tests cover the Open H3 IR path (the fallback engine since ADR 0002): it is set explicitly.
+const ENV = { H3IR_PYTHON: "py", LLM_LOCAL_URL: "http://llm:8080", CADENCE_MOTEUR_FICHE: "h3ir" };
 
 const bonne = (): ReponsePython => ({
   http: 201,
@@ -146,7 +147,7 @@ test("executerH3ir : un brief refusé échoue avec la raison, sans traduire ni c
 });
 
 test("executerH3ir : Python non configuré → échec AVANT de prendre le LLM", async () => {
-  const { d, appels } = deps({ env: {} });
+  const { d, appels } = deps({ env: { CADENCE_MOTEUR_FICHE: "h3ir" } });
   // Without H3IR_PYTHON nor a lab venv at this point of the test, `pythonH3ir` looks on disk: we force the absence by pointing to another working folder.
   const avant = process.cwd();
   process.chdir(process.env.TEMP ?? "/tmp");

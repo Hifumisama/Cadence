@@ -176,7 +176,7 @@ export async function executerH3ir(
   if (!r.brief) throw new Error(r.refus ?? "Le brief Open H3 IR est refusé.");
   const brief = r.brief;
 
-  // The director of photography writes the whole prompt instead of the translation + compilation (ADR 0002, optional engine).
+  // The director of photography writes the whole prompt instead of the translation + compilation (ADR 0002: the default engine; `h3ir` = fallback).
   if ((entree.moteur ?? moteurFiche(deps.env ?? process.env)) === "chef-operateur") {
     const c = await ecrireAvecChefOperateur({ projectId: run.projectId, planUuid: entree.planUuid }, { ...r, brief }, options, executer, deps.contexteChef ?? chargerContexteChefOperateur);
     return { ...c, usage: { entree: c.usage.entree + usageRetouche.entree, sortie: c.usage.sortie + usageRetouche.sortie } };

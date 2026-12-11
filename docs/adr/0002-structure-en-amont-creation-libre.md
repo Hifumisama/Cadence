@@ -24,7 +24,7 @@ Depuis le 2026-12-09, l'auteur veut donner au modèle (Qwen 4 local) **une missi
 | Habitude de forme | nombre de mots, mots interdits, gabarit assemblé par le code | Retirer |
 
 4. **Le canon vient du validé** : `description-planche` réécrit la description canonique d'après l'image validée (rôle de scripte).
-5. **Open H3 IR reste le moteur par défaut** (ADR 0001) tant qu'un banc à l'aveugle avec Qwen 4 n'a pas montré que le chef opérateur fait au moins aussi bien. Le chef opérateur vit d'abord en option (`CADENCE_MOTEUR_FICHE=chef-operateur`).
+5. **Le chef opérateur est le moteur par défaut** depuis les bancs à l'aveugle du 2026-12-11 (voir « Résultat du banc »). Open H3 IR reste en repli (`CADENCE_MOTEUR_FICHE=h3ir`) ; son retrait sera une décision à part, une fois qu'il ne sert plus.
 
 ## Ce que le chef opérateur doit corriger
 
@@ -47,4 +47,4 @@ Au banc du 2026-11-24 (ADR 0001), un « LLM seul » avec le guide H3 officiel a 
 
 Projet test « Le Duel des Cieux » (n° 82) : 8 plans, chacun rendu deux fois en prévisualisation avec la même graine, les mêmes références et la même durée. Les vidéos étaient placées en X et Y par tirage au sort. **Le chef opérateur gagne les 8 plans** au jugement de l'auteur. Un premier vote donnait 6 à 2 ; à la revoyure, les deux plans restants (le temps fort et le réveil de la baleine) sont aussi allés au chef opérateur. Aucune action dupliquée, son cohérent. Limite : le film n'a aucune réplique, donc la retranscription des voix (2ᵉ défaut de novembre) n'était pas testée.
 
-**Banc parlé (même jour)** : 3 plans ajoutés après l'accolade, avec 2 répliques en français et 2 locutrices par plan, dans le même protocole (nouveau tirage X/Y). **Le chef opérateur gagne 3 à 0.** L'auteur a vu des répliques inversées sur l'un des plans, et trouve Open H3 IR globalement moins bon. Au premier essai, le chef opérateur omettait les identifiants `(Sx)` (2 plans sur 3). Le contrôle factuel l'a refusé avant tout rendu ; un exemple dans la mission a corrigé ce défaut. Open H3 IR n'en écrit pas non plus sur l'un des 3 plans. Bilan : **11 plans sur 11** pour le chef opérateur. La décision sur Open H3 IR (défaut ou repli) reste à prendre.
+**Banc parlé (même jour)** : 3 plans ajoutés après l'accolade, avec 2 répliques en français et 2 locutrices par plan, dans le même protocole (nouveau tirage X/Y). **Le chef opérateur gagne 3 à 0.** L'auteur a vu des répliques inversées sur l'un des plans, et trouve Open H3 IR globalement moins bon. Au premier essai, le chef opérateur omettait les identifiants `(Sx)` (2 plans sur 3). Le contrôle factuel l'a refusé avant tout rendu ; un exemple dans la mission a corrigé ce défaut. Open H3 IR n'en écrit pas non plus sur l'un des 3 plans. Bilan : **11 plans sur 11** pour le chef opérateur. Décidé avec l'auteur : le chef opérateur devient le moteur par défaut, et Open H3 IR passe en repli.
