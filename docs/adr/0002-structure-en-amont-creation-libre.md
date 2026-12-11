@@ -42,3 +42,7 @@ Au banc du 2026-11-24 (ADR 0001), un « LLM seul » avec le guide H3 officiel a 
 - La forme du **scripte** pour les plans : décrire l'état de fin d'un plan d'après son rendu validé ?
 - Le coût du raisonnement des rôles créatifs sur un épisode entier.
 - Si le banc donne raison au chef opérateur, ce qu'on fait d'Open H3 IR (retrait, ou repli) : nouvelle décision, à ce moment-là.
+
+## Résultat du banc (2026-12-11)
+
+Projet test « Le Duel des Cieux » (n° 82) : 8 plans, chacun rendu deux fois en prévisualisation avec la même graine, les mêmes références et la même durée. Les vidéos étaient placées en X et Y par tirage au sort. **Le chef opérateur gagne les 8 plans** au jugement de l'auteur. Un premier vote donnait 6 à 2 ; à la revoyure, les deux plans restants (le temps fort et le réveil de la baleine) sont aussi allés au chef opérateur. Aucune action dupliquée, son cohérent. Limite : le film n'a aucune réplique, donc la retranscription des voix (2ᵉ défaut de novembre) n'est pas encore testée. La décision sur Open H3 IR attend ce test.
