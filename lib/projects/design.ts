@@ -274,9 +274,10 @@ export function intentionMusiqueTexte(m: MusiqueConception): string {
 export function styleDesImages(projet: { clauseStyle: string; stylePromptImage: string } | null | undefined, typeAsset?: string): string {
   const long = projet?.stylePromptImage?.trim();
   const signature = signatureDuProjet(projet);
-  // A character or a set is a reference sheet that the model writes from the art direction (`directionArtistique`): the style line the image
-  // receives is then only the signature, identical on every sheet, which keeps the sheets of a film in one style.
-  if (signature?.traits && (typeAsset === "personnage" || typeAsset === "decor")) return phraseSignature(signature);
+  // Every reference sheet (character, set, prop, effect…) is written by the model from the art direction (`directionArtistique`): the style line
+  // the image receives is then only the signature, identical on EVERY sheet, which keeps the sheets of a film in one visual identity. Props and
+  // effects got the long generic prompt instead until 2026-12-11, without the style's name: they drifted from the rest of the film.
+  if (signature?.traits && typeAsset && typeAsset !== "affiche") return phraseSignature(signature);
   return [long || projet?.clauseStyle?.trim(), long ? signature?.traits : phraseSignature(signature)].filter(Boolean).join(" ");
 }
 

@@ -13,9 +13,9 @@ import {
   type DemandeGeneration,
 } from "./asset-generation";
 
-test("format par défaut : décor en 16:9, le reste en carré", () => {
-  assert.deepEqual(formatParDefaut("decor"), { aspect: "16:9", megapixels: 1.3 });
-  assert.deepEqual(formatParDefaut("personnage"), { aspect: "16:9", megapixels: 1.3 });
+test("format par défaut : toute planche en 16:9, l'affiche en 2:3", () => {
+  for (const t of ["decor", "personnage", "prop", "vfx"]) assert.deepEqual(formatParDefaut(t), { aspect: "16:9", megapixels: 1.3 });
+  assert.deepEqual(formatParDefaut("affiche"), { aspect: "2:3", megapixels: 1.3 });
   assert.ok(ASPECTS.every((a) => estAspect(a) && ASPECTS_COMFYUI[a].startsWith(a)));
   assert.ok(!estAspect("5:4"));
 });

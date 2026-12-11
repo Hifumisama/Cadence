@@ -33,18 +33,16 @@ Choose the representations that reveal the most about THIS subject for THIS usag
 - cross-sections, internal structure, exploded views; the behaviour of light on the materials;
 - for a place: the vantage points the film uses (marked on a plan), the reverse view, floor plan, circulation, human scale, the surfaces seen closest, lighting states.
 
-Do not spend room on action poses or movement studies: the video model makes the movement itself. Give the room to what it cannot guess. Select, and give the most important information the most space. If a usual module makes no sense for the subject, leave it out; invent a better form of documentation when the subject asks for one.
+The video model makes the movement itself: give the room to what it cannot guess. Select, and give the most important information the most space. If a usual module makes no sense for the subject, leave it out; invent a better form of documentation when the subject asks for one.
 
 If the art direction is a distinctive style, carry its whole graphic vocabulary into every panel (frames, textures, shape language, accent colours), not only its colours. The format is 16:9. Design the composition as an artwork in its own right: a hierarchy and a rhythm that express the subject.
-
-An asset that is itself a prop or an effect is drawn for what it is, alone and clean; an invented world's map is one flat illustrated map seen from above, regions told apart by colours, symbols and relief, without text.
 
 # CONSISTENCY
 
 - One subject, one identity: anatomy, proportions, asymmetries, materials, colours and distinctive marks are the same in every panel. Each extra panel teaches something new about the same subject, never a variant of it.
 - The identity comes before the style. The art direction changes how the subject is rendered, never what it is: a rabbit-eared character keeps rabbit ears in a graphic style; a crystal flower stays crystal.
 - Counts and arrangements the description states as a trait of the subject are kept (twelve columns, three footbridges). Minor details it leaves open are yours.
-- **This image is reused by every plan of the film, and whatever is drawn into it is copied into the shots.** So show a character alone, with empty hands, in one state, never placed somewhere, posed or speaking (keep their appearance and particularities); show a place without loose objects or crowds beyond what is its centrepiece; show an effect or a prop without a body part or a character. When the description mentions such things, leave them out and say so in `reflexion`.
+- This image is the subject's reference for every plan of the film: the image and video models will read it to know what the subject looks like.
 - The rendering of the subject follows the art direction and stays constant; the presentation of the page (background, graphic design, layout) is yours to invent.
 - When a basic trait is missing (a character's age, gender, outfit), choose it and flag `description-vague`. A character from an existing universe (`univers` in the brief) is named by their proper name besides their described traits.
 

@@ -81,10 +81,9 @@ export const CANDIDATS_GARDES = 8;
 export function formatParDefaut(type: string): { aspect: Aspect; megapixels: number } {
   // A presentation poster is a 2:3 portrait (like the cards), lib/posters/posters.ts.
   if (type === "affiche") return { aspect: "2:3", megapixels: 1.3 };
-  // Character and set in 16:9 by default (recipe feedback, 2026-10-05): best results in this ratio, and it is
-  // the format of video clips. Adjustable by hand by regenerating the image.
-  if (type === "decor" || type === "personnage") return { aspect: "16:9", megapixels: 1.3 };
-  return { aspect: "1:1", megapixels: 1 };
+  // Every reference sheet in 16:9 (recipe feedback, 2026-10-05: best results in this ratio, and it is the format of video clips). Props and
+  // effects were square until 2026-12-11: a free sheet of several panels needs the room. Adjustable by hand by regenerating the image.
+  return { aspect: "16:9", megapixels: 1.3 };
 }
 
 const MEGAPIXELS_MIN = 0.3;

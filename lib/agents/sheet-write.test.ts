@@ -145,7 +145,7 @@ test("revalider : la même entrée, sous l'ancien ou le nouveau nom ; un homonym
   assert.equal(writeSheet(two, { cible: "personnage", nom: "Cocotte", valeurs: { ...poule, nom: "Kaori" } }, history).ok, false);
 });
 
-test("aval : texte depuis visuel, couleurs par partie, jamais de hex, de pouvoirs ni de repère", () => {
+test("aval : texte depuis visuel, couleurs par partie, jamais de hex ni de repère ; les pouvoirs restent hors de la description mais vont au concept artist", () => {
   const f = written(written(written(base, eleve), { cible: "personnage", nom: "Cocotte", valeurs: poule }), { cible: "lieu", nom: "Arène céleste", valeurs: arene });
   const brief = f.contenu as unknown as BriefContenu;
   const [h, c, l] = candidatsRegistre(brief, []).map((x) => x.description);
@@ -160,7 +160,9 @@ test("aval : texte depuis visuel, couleurs par partie, jamais de hex, de pouvoir
   assert.match(l!, /ciel bleu pâle, détails prune/);
   for (const t of [h!, c!, l!]) assert.doesNotMatch(t, /#[0-9a-f]{6}|Danse des lames/i);
   const read = detailsDuBrief(brief, { code: "CHAR_kaori", type: "personnage" })!;
-  assert.doesNotMatch(JSON.stringify((read.entree as { visuel?: unknown }).visuel), /#|Danse des lames|repere/);
+  const visuel = JSON.stringify((read.entree as { visuel?: unknown }).visuel);
+  assert.doesNotMatch(visuel, /#|repere/);
+  assert.match(visuel, /Danse des lames/);
 });
 
 test("notes : ni les champs de la fiche validée ni son nom ne changent, aucune carte ; le reste suit", () => {

@@ -92,13 +92,14 @@ test("notes : deux écritures d'une fiche validée n'en font qu'une, et elle ne 
   }
 });
 
-test("prompt-asset : ni hex, ni pouvoir, ni repère, dans l'entrée ciblée comme dans l'extrait ; l'inventaire garde les pouvoirs", () => {
+test("prompt-asset : ni hex ni repère dans l'entrée ciblée comme dans l'extrait ; les pouvoirs passent (le concept artist décide de les montrer)", () => {
   const brief = ficheVersBrief(validated().fiche, "T").contenu;
   brief.lieux = [{ nom: "La grotte", description: "Roche #223344", aspect: { nuancier: [{ nom: "Ocre", hex: "#c8862f" }] } }];
   const { extrait } = extraitsBrief(brief);
   assert.match(JSON.stringify(extrait), /Onde de feu/, "l'entrée de l'inventaire garde les pouvoirs");
   const sent = JSON.stringify([withoutScreenData(extrait), detailsDuBrief(brief, { code: "CHAR_lion_argent", type: "personnage" }), detailsDuBrief(brief, { code: "DEC_la_grotte", type: "decor" })]);
-  assert.doesNotMatch(sent, /#[0-9a-f]{6}|Onde de feu|repere|pouvoirs/i);
+  assert.doesNotMatch(sent, /#[0-9a-f]{6}|repere/i);
+  assert.match(sent, /Onde de feu/);
   assert.match(sent, /anthracite/);
   assert.match(sent, /Ocre/);
 });

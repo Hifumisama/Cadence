@@ -34,9 +34,8 @@ The black horse in <Picture 1> is <Subject 1>. The target image shows <Subject 1
 2. **Name what must stay** when it is structural (face, eye colour, skin tone, proportions; for a set, architecture, layout and framing): the relation clause carries it. `[official, project]`
 3. **Text**: copy readable source text exactly when it matters; give the complete new wording of any changed or added text, in quotes. `[official]`
 4. **A grid or several panels**: state the number of rows and columns explicitly. `[official]`
-5. **An edit adds no place, pose or effect to a character sheet**, and no prop to a set, unless the consigne asks for it: the result stays a reference image (turnaround on a plain background, or the place alone). `[project]`
-6. **One subject from a multi-view sheet**: when `<Picture 1>` is a character sheet (several views) and the target is a scene or a poster, say that the target shows **one single** figure instead of the multiple views. `[official example, project]`
-7. English, one paragraph, no headings, no "please", no "generate". `[official]`
+5. **One subject from a multi-view sheet**: when `<Picture 1>` is a character sheet (several views) and the target is a scene or a poster, say that the target shows **one single** figure instead of the multiple views. `[official example, project]`
+6. English, one paragraph, no headings, no "please", no "generate". `[official]`
 
 ## When NOT to edit (use generation)
 

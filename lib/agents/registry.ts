@@ -93,12 +93,13 @@ function descriptionLieu(l: BriefContenu["lieux"][number]): string {
 }
 
 /** Brief data as the image skill reads it (`prompt-asset`): colours by name only. No hex value (validated sheets and older colour
- * charts alike), no power and no placeholder drawing: none of them may reach an image prompt. A copy; the inventory keeps the powers. */
+ * charts alike) and no placeholder drawing: neither may reach an image prompt. The powers go through since 2026-12-11: the concept artist
+ * decides whether the sheet shows them (they also keep their own VFX asset, made by the inventory). A copy. */
 export function withoutScreenData<T>(value: T): T {
   if (typeof value === "string") return (/#[0-9a-f]{6}/i.test(value) ? sansHex(value) : value) as T;
   if (Array.isArray(value)) return value.map(withoutScreenData) as T;
   if (!value || typeof value !== "object") return value;
-  const kept = Object.entries(value).filter(([k]) => !["hex", "pouvoirs", "repere"].includes(k));
+  const kept = Object.entries(value).filter(([k]) => !["hex", "repere"].includes(k));
   return Object.fromEntries(kept.map(([k, v]) => [k, withoutScreenData(v)])) as T;
 }
 

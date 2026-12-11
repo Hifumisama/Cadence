@@ -63,12 +63,11 @@ test("directionArtistique : la direction du style de la bibliothèque, sinon le 
   assert.equal(directionArtistique(null), "");
 });
 
-test("styleDesImages : une fiche de personnage ou de décor ne reçoit que la signature ; les autres assets gardent le prompt long", () => {
+test("styleDesImages : toute planche (personnage, décor, accessoire, effet) reçoit la même signature ; l'affiche garde le prompt long", () => {
   const signature = phraseSignature(signatureDuProjet(projet));
-  assert.equal(styleDesImages(projet, "personnage"), signature);
-  assert.equal(styleDesImages(projet, "decor"), signature);
-  assert.notEqual(styleDesImages(projet, "prop"), signature);
-  assert.equal(styleDesImages(projet), styleDesImages(projet, "prop"));
+  for (const t of ["personnage", "decor", "prop", "vfx"]) assert.equal(styleDesImages(projet, t), signature);
+  assert.notEqual(styleDesImages(projet, "affiche"), signature);
+  assert.notEqual(styleDesImages(projet), signature);
   // A free style without traits keeps its long prompt, even for a sheet.
   assert.equal(styleDesImages({ clauseStyle: "c", stylePromptImage: "Look libre. Influenced by: Moebius." }, "personnage"), "Look libre. Influenced by: Moebius.");
 });
