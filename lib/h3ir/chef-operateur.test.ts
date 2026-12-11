@@ -109,3 +109,36 @@ test("depuisChefOperateur : fiche avec signature, références dans l'ordre donn
   assert.ok(ch!.avertissements!.some((a) => /Plan dense/.test(a.texte)));
   assert.ok(ch!.avertissements!.some((a) => /2 essais/.test(a.texte)));
 });
+
+test("verifierChefOperateur : ordre, langue et locuteur des répliques (revue Codex)", () => {
+  const deux = (d: string) => ({ ...bonnes(), detailed_description: `Look.\n[Shot 1] ${d}` });
+  const attendu = {
+    nbImages: 2,
+    dureeSecondes: 8,
+    repliques: [
+      { texte: "Bonjour.", locuteur: "Mai", langue: "French" },
+      { texte: "Salut.", locuteur: "Kaede", langue: "French" },
+    ],
+  };
+  const juste = "<Subject 1> (S1) says <d>[French] Bonjour.</d> <Subject 2> (S2) says <d>[French] Salut.</d>";
+  assert.deepEqual(verifierChefOperateur({ sections: deux(juste) }, attendu), []);
+  assert.match(verifierChefOperateur({ sections: deux("(S2) <d>[French] Salut.</d> (S1) <d>[French] Bonjour.</d>") }, attendu).join(" | "), /pas dites dans l'ordre/);
+  assert.match(verifierChefOperateur({ sections: deux("(S1) <d>[Korean] Bonjour.</d> (S2) <d>Salut.</d>") }, attendu).join(" | "), /balisée \[Korean\].*pas de balise de langue/);
+  assert.match(verifierChefOperateur({ sections: deux("(S1) <d>[French] Bonjour.</d> (S1) <d>[French] Salut.</d>") }, attendu).join(" | "), /partagent le même identifiant/);
+  assert.match(verifierChefOperateur({ sections: deux("<d>[French] Bonjour.</d> (S2) <d>[French] Salut.</d>") }, attendu).join(" | "), /pas d'identifiant de locuteur/);
+});
+
+test("verifierChefOperateur : le nombre de shots fixé par l'auteur est respecté", () => {
+  assert.deepEqual(verifierChefOperateur({ sections: bonnes() }, { ...ATTENDU, shots: 2 }), []);
+  assert.match(verifierChefOperateur({ sections: bonnes() }, { ...ATTENDU, shots: 3 }).join(" | "), /3 shots.*en a 2/);
+});
+
+test("entreeChefOperateur : une vidéo de référence est écartée et signalée, les images gardent des numéros continus", () => {
+  const brief: BriefH3ir = { ...BRIEF, shots: 2, assets: [BRIEF.assets[0]!, { path: "/m/v.mp4", kind: "video", role: "subject" }, BRIEF.assets[1]!] };
+  const liens = [LIENS[0]!, { path: "/m/v.mp4", code: "VID_x", type: "video" as const }, LIENS[1]!];
+  const { entree, images, ecartees } = entreeChefOperateur(brief, liens, CTX);
+  assert.deepEqual(images.map((i) => [i.slot, i.code]), [[1, "CHAR_mai"], [2, "DEC_arene"]]);
+  assert.deepEqual(entree.images.map((i) => i.picture), [1, 2]);
+  assert.equal(entree.plan.shots, 2);
+  assert.match(ecartees.join(" "), /VID_x est une vidéo/);
+});

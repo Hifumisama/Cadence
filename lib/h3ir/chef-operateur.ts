@@ -30,7 +30,8 @@ export type ContexteChefOperateur = {
 
 /** The skill's input (one JSON message). */
 export type EntreeChefOperateur = {
-  plan: { intention: string; dureeSecondes: number; dureeEffectiveSecondes: number; tempsFort: boolean; liaison: string };
+  /** `shots`: the number of shots the author set for this clip, when set (otherwise the director decides). */
+  plan: { intention: string; dureeSecondes: number; dureeEffectiveSecondes: number; tempsFort: boolean; liaison: string; shots?: number };
   images: { picture: number; role: string; reference: string }[];
   repliques: { locuteur: string; texte: string; langue: string; voixOff: boolean }[];
   raccord: { precedent: string | null; suivant: string | null };
@@ -66,11 +67,20 @@ const couper = (t: string | null, debut: boolean): string | null => {
 
 /** The skill's input, from the Open H3 IR brief of the clip (same references, lines, duration, intent in French) and the context. The images follow the
  * brief's order (those who speak first, then by slot), which becomes `<Picture 1>`…`<Picture N>`. */
-export function entreeChefOperateur(brief: BriefH3ir, liens: LienFichier[], ctx: ContexteChefOperateur): { entree: EntreeChefOperateur; images: ResultatChefOperateur["images"] } {
-  const images = brief.assets.map((a, i) => ({ slot: i + 1, code: liens[i]?.code ?? "", role: a.role }));
+export function entreeChefOperateur(
+  brief: BriefH3ir,
+  liens: LienFichier[],
+  ctx: ContexteChefOperateur,
+): { entree: EntreeChefOperateur; images: ResultatChefOperateur["images"]; ecartees: string[] } {
+  // Only images: H3 numbers `<Picture N>` and `<Video N>` separately, and a sheet writes no video reference (as `depuisCompilationH3ir`).
+  const paires = brief.assets.map((a, i) => ({ a, code: liens[i]?.code ?? "" }));
+  const gardees = paires.filter((x) => x.a.kind === "image");
+  const ecartees = paires.filter((x) => x.a.kind !== "image").map((x) => `${x.code || x.a.path} est une ${x.a.kind === "video" ? "vidéo" : "piste audio"} de référence : le chef opérateur ne la reçoit pas.`);
+  const images = gardees.map((x, i) => ({ slot: i + 1, code: x.code, role: x.a.role }));
   const langue = brief.dialogue[0]?.language ?? null;
   return {
     images,
+    ecartees,
     entree: {
       plan: {
         intention: brief.intent,
@@ -78,8 +88,9 @@ export function entreeChefOperateur(brief: BriefH3ir, liens: LienFichier[], ctx:
         dureeEffectiveSecondes: Math.round(dureeEffectiveSecondes(brief.seconds) * 1000) / 1000,
         tempsFort: brief.creativity === "extreme",
         liaison: ctx.liaison,
+        ...(brief.shots != null ? { shots: brief.shots } : {}),
       },
-      images: brief.assets.map((a, i) => ({ picture: i + 1, role: a.role, reference: a.note ?? "" })),
+      images: gardees.map((x, i) => ({ picture: i + 1, role: x.a.role, reference: x.a.note ?? "" })),
       repliques: brief.dialogue.map((d) => ({ locuteur: d.speaker ?? "voix off", texte: d.text, langue: d.language, voixOff: d.voiceover })),
       raccord: { precedent: couper(ctx.precedent, false), suivant: couper(ctx.suivant, true) },
       film: { directionArtistique: ctx.directionArtistique, musique: ctx.musique ?? "N/A", langueDialogues: langue },
@@ -92,7 +103,34 @@ export const messageChefOperateur = (e: EntreeChefOperateur): string => JSON.str
 const SUBJECT = /<Subject\s*(\d+)>/gi;
 
 /** Checks the skill's output: facts only, never the staging. An empty list = the prompt is acceptable. */
-export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: { nbImages: number; repliques: { texte: string }[]; dureeSecondes: number }): string[] {
+export type AttenduChefOperateur = {
+  nbImages: number;
+  /** In the order they are said. `locuteur` and `langue` are checked when given. */
+  repliques: { texte: string; locuteur?: string; langue?: string }[];
+  dureeSecondes: number;
+  shots?: number | null;
+};
+
+/** The spoken lines of the detailed description, in order: the language tag of each `<d>` and the last `(Sx)` written before it (since the previous line). */
+function parolesOrdonnees(description: string): { texte: string; langue: string | null; sx: string | null }[] {
+  const out: { texte: string; langue: string | null; sx: string | null }[] = [];
+  let depuis = 0;
+  for (const m of description.matchAll(/<d>\s*(?:\[([^\]]*)\]\s*)?([\s\S]*?)<\/d>/gi)) {
+    const avant = description.slice(depuis, m.index);
+    const ids = [...avant.matchAll(/\((S\d+(?:\s*,\s*S\d+)*)\)/g)];
+    out.push({ texte: canon(m[2] ?? ""), langue: m[1]?.trim() || null, sx: ids.length ? ids[ids.length - 1]![1]!.replace(/\s+/g, "") : null });
+    depuis = (m.index ?? 0) + m[0].length;
+  }
+  return out;
+}
+
+const nbShots = (description: string): number => {
+  const tous = [...description.matchAll(/\[Shot\s+(\d+)/g)].map((m) => Number(m[1]));
+  const premier = tous.indexOf(1);
+  return premier < 0 ? tous.length : tous.length - premier;
+};
+
+export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: AttenduChefOperateur): string[] {
   const p: string[] = [];
   const s = sortie?.sections;
   for (const nom of ORDRE_SECTIONS) if (typeof s?.[nom] !== "string") p.push(`la section « ${nom} » manque`);
@@ -119,7 +157,34 @@ export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: { nb
   }
   for (const t of new Set(presentes)) if (!attendues.includes(t)) p.push(`la parole « ${t} » n'est pas dans les répliques du plan`);
 
+  // When the words are right: their order, their language tag, and one stable (Sx) per speaker (Codex review, 2026-12-11).
+  const dites = parolesOrdonnees(s.detailed_description);
+  if (p.length === 0 && dites.length === attendu.repliques.length) {
+    if (dites.some((d, i) => d.texte !== attendues[i])) p.push(`les répliques ne sont pas dites dans l'ordre du plan (${attendues.map((t) => `« ${t} »`).join(", ")})`);
+    else {
+      const idParLocuteur = new Map<string, string>();
+      dites.forEach((d, i) => {
+        const r = attendu.repliques[i]!;
+        if (!d.langue) p.push(`la réplique « ${d.texte} » n'a pas de balise de langue [${r.langue ?? "Language"}]`);
+        else if (r.langue && d.langue.toLowerCase() !== r.langue.toLowerCase()) p.push(`la réplique « ${d.texte} » est balisée [${d.langue}] au lieu de [${r.langue}]`);
+        if (!r.locuteur) return;
+        if (!d.sx) p.push(`la réplique « ${d.texte} » n'a pas d'identifiant de locuteur (Sx) avant elle`);
+        else if (idParLocuteur.has(r.locuteur) && idParLocuteur.get(r.locuteur) !== d.sx) p.push(`${r.locuteur} change d'identifiant (${idParLocuteur.get(r.locuteur)} puis ${d.sx})`);
+        else idParLocuteur.set(r.locuteur, d.sx);
+      });
+      const parId = new Map<string, string>();
+      for (const [loc, id] of idParLocuteur) {
+        if (parId.has(id)) p.push(`${parId.get(id)} et ${loc} partagent le même identifiant (${id})`);
+        else parId.set(id, loc);
+      }
+    }
+  }
+
   for (const pb of controlerStructure(enSections, attendu.dureeSecondes)) p.push(pb.message);
+  if (attendu.shots != null && s.detailed_description.trim()) {
+    const n = nbShots(s.detailed_description);
+    if (n !== attendu.shots) p.push(`le plan doit avoir ${attendu.shots} shot${attendu.shots > 1 ? "s" : ""} (réglage de l'auteur), le prompt en a ${n}`);
+  }
   return p;
 }
 

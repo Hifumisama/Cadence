@@ -243,8 +243,14 @@ async function ecrireAvecChefOperateur(
 ): Promise<{ json: ResultatChefOperateur; modele: string; usage: { entree: number; sortie: number } }> {
   const ctx = await contexte(run.projectId, run.planUuid);
   if (!ctx) throw new Error("Plan introuvable.");
-  const { entree, images } = entreeChefOperateur(r.brief, r.liens, ctx);
-  const attendu = { nbImages: images.length, repliques: r.brief.dialogue.map((d) => ({ texte: d.text })), dureeSecondes: r.brief.seconds };
+  const { entree, images, ecartees } = entreeChefOperateur(r.brief, r.liens, ctx);
+  if (images.length === 0) throw new Error("Le plan n'a aucune image de référence pour le chef opérateur.");
+  const attendu = {
+    nbImages: images.length,
+    repliques: r.brief.dialogue.map((d) => ({ texte: d.text, locuteur: d.speaker ?? "voix off", langue: d.language })),
+    dureeSecondes: r.brief.seconds,
+    shots: r.brief.shots ?? null,
+  };
   const usage = { entree: 0, sortie: 0 };
   let defauts: string[] = [];
   for (let essai = 1; essai <= 2; essai++) {
@@ -263,7 +269,7 @@ async function ecrireAvecChefOperateur(
           sections: sectionsPropres(sortie.sections),
           notes: (sortie.notes ?? []).filter((n) => typeof n === "string" && n.trim()).slice(0, 3),
           images,
-          avertissements: r.avertissements,
+          avertissements: [...r.avertissements, ...ecartees],
           entree,
           essais: essai,
           modeleChef: res.modele,
