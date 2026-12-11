@@ -79,6 +79,12 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 - **Retours UX de la conception, 2026-11-24** : 7 tickets dans `.scratch/conception-ux/issues/`. 5 prêts à coder, petits et sans risque (largeur pleine, étape Durée allégée, bouton Retour, glissière cliquable, étape Langue allégée). Le ticket 07 (mise en scène) est clos par l'ADR `docs/adr/0001-open-h3-ir-garde-style-retire.md` : Open H3 IR gardé, style de mise en scène retiré, créativité réduite à un « temps fort » par plan. 06 (styles graphiques) reste à griller.
 - Rejouer avec H3 Image les cas « ne pas éditer » hérités de Qwen (absence, changement de point de vue) : H3 reconstruit une scène autour d'une référence.
 - Carte d'un monde inventé : la règle « aucun texte » venait des lettres illisibles de Krea ; H3 écrit proprement.
+- **Entretien, vu sur le projet test du 2026-12-11** (journal : `.scratch/nuit/journal.md`) :
+  - **Bug** : un synopsis validé par une carte de questions (« Oui, je valide ») ou en texte libre n'est pas reconnu. Seul le message exact du bouton compte (`isSynopsisValidation`). Les cartes de mini-fiches sont alors jetées en silence : le scénariste annonce « voici trois versions de Kaede », et rien ne s'affiche.
+  - Les objets et effets confirmés en toutes lettres restent `deduit` dans les notes : le scénariste repose les mêmes questions (deux fois mot pour mot pour l'onde de choc).
+  - Une réponse affichée commençait au milieu d'une phrase (message [24]).
+  - Un objet propre à un personnage (les anneaux-lames) est dessiné deux fois, sur sa planche et comme asset à part, et les deux versions divergent.
+- **Dev** : `tsx watch` relance le worker à chaque fichier modifié, ce qui tue les images et les rendus en cours. Travailler dans un worktree pendant un banc.
 
 ## À décider avec toi
 - **Limite de 3 personnages qui parlent par plan** (`scenario-episode`, `scenario-scene`) : garder, relever ou retirer, maintenant que les voix n'existent plus. Ni le paquet ni le guide H3 n'imposent de limite.
