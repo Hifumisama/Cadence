@@ -1,7 +1,7 @@
 import { controlerStructure, verifierCoherenceRefs } from "../clips/clip-checks";
 import { ORDRE_SECTIONS } from "../clips/prompt";
 import { dureeEffectiveSecondes } from "../renders/image-grid";
-import { sansGuillemetsDroitsHorsRepliques, type BriefH3ir, type LienFichier } from "./brief";
+import { guillemetsSaufTexteAffiche, type BriefH3ir, type LienFichier } from "./brief";
 import { canon, parolesDesSections, type SectionsPrompt } from "./retouch";
 
 /** The director of photography (skill `chef-operateur`, ADR 0002): writes a clip's whole H3 prompt from what is decided (the clip's story, its reference
@@ -181,9 +181,9 @@ export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: Atte
   return p;
 }
 
-/** The sections as written to the sheet: trimmed, straight quotes outside the spoken lines turned into chevrons (H3 would letter them on screen). */
+/** The sections as written to the sheet: trimmed; outside the spoken lines, a straight quote is kept only for text shown on screen (H3 letters it), the others become chevrons. */
 export function sectionsPropres(s: SectionsPrompt): SectionsPrompt {
-  return Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, sansGuillemetsDroitsHorsRepliques((s[nom] ?? "").trim())])) as SectionsPrompt;
+  return Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, guillemetsSaufTexteAffiche((s[nom] ?? "").trim())])) as SectionsPrompt;
 }
 
 /** The message of a second attempt: the same input, plus the defects of the first answer. */

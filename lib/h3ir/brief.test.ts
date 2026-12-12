@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { briefDepuisPlan, sansGuillemetsDroitsHorsRepliques, narrationAvecReperes, normaliserReplique, separerDescription, type EntreeBrief, type PersonnageEntree, type ReferenceEntree } from "./brief";
+import { briefDepuisPlan, guillemetsSaufTexteAffiche, narrationAvecReperes, normaliserReplique, separerDescription, type EntreeBrief, type PersonnageEntree, type ReferenceEntree } from "./brief";
 
 const MAI: PersonnageEntree = { code: "CHAR_mai", label: "Mai" };
 const GARDE: PersonnageEntree = { code: "CHAR_le_garde", label: null };
@@ -144,8 +144,11 @@ test("briefDepuisPlan : guillemets droits remplacés dans l'intent et les notes 
   assert.equal(brief.dialogue[0]!.text, "Tu es sûr?");
 });
 
-test("sansGuillemetsDroitsHorsRepliques : les blocs <d> ne changent pas", () => {
-  assert.equal(sansGuillemetsDroitsHorsRepliques('red becoming "wet", <d>[French] Il a dit "non"</d> "fin"'), 'red becoming «wet», <d>[French] Il a dit "non"</d> «fin»');
+test("guillemetsSaufTexteAffiche : les blocs <d> ne changent pas, le texte affiché garde ses guillemets, le reste passe en chevrons", () => {
+  assert.equal(guillemetsSaufTexteAffiche('red becoming "wet", <d>[French] Il a dit "non"</d> "fin"'), 'red becoming «wet», <d>[French] Il a dit "non"</d> «fin»');
+  assert.equal(guillemetsSaufTexteAffiche('A red neon sign reading "営業中" glows above a "cosy" door.'), 'A red neon sign reading "営業中" glows above a «cosy» door.');
+  assert.equal(guillemetsSaufTexteAffiche('The title card reads: "Le Duel des Cieux". A lone " mark.'), 'The title card reads: "Le Duel des Cieux". A lone \' mark.');
+  assert.equal(guillemetsSaufTexteAffiche('A banner "VICTORY" and a scroll titled "Edict".'), 'A banner "VICTORY" and a scroll titled "Edict".');
 });
 
 test("briefDepuisPlan : un effet visuel part en style (référence faible), un prop reste un sujet", () => {

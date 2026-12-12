@@ -29,7 +29,7 @@ A style or effect reference (only its look carries over) is cited where it appli
 
 ## `summary`
 
-Starts with `[reference generation]`, then one short paragraph using the labels already defined, never new ones.
+Starts with `[reference generation]`, then one short paragraph using only the labels already defined.
 
 ```text
 [reference generation] The target video shows <Subject 1> crossing <Subject 2> at dusk and stopping at the parapet as the city lights come on.
@@ -45,13 +45,13 @@ One line per subject. Markers: `fully_preserved` (the identity is kept, the norm
 
 ## `detailed_description`
 
-The body of the prompt. Make it detailed and explicit: for each shot, the composition, each subject's appearance and position, the environment and light, actions and state changes, camera movement, the sound of that moment, and where each reference appears. Never reduce it to a plot summary or a list of references.
+The body of the prompt. Make it detailed and explicit: for each shot, the composition, each subject's appearance and position, the environment and light, actions and state changes, camera movement, the sound of that moment, and where each reference appears: a staged scene, shot by shot.
 
 - One or two English sentences establish the look **before** `[Shot 1]`.
 - `[Shot 1]` has no timestamp. Each later shot starts with a strictly increasing cut time inside the video: `[Shot 2] At 00:03.500, the camera cuts to ...`.
 - A cut brings new information (subject, space, state, viewpoint, time). If only the distance or a slight angle changes, prefer a camera move.
 - At a subject's first clear appearance, describe its referenced traits, its place in the frame and its action. Later, keep using the same label without redefining it.
-- Usually 350 to 500 words. A single shot does not justify a shorter text; spread the detail by information load.
+- Its length follows the information load: a single shot deserves as much detail as a cut sequence.
 
 ### Camera movement: type + amplitude + speed
 
@@ -64,24 +64,24 @@ The camera arcs around the two fighters with large amplitude at fast speed, keep
 
 ### Speakers and dialogue
 
-- Each subject who speaks receives a stable ID `(S1)`, `(S2)`… in the order of the first vocal events, reused at every vocal event. A subject who never speaks gets no ID.
+- Each subject who speaks receives a stable ID `(S1)`, `(S2)`… in the order of the first vocal events, reused at every vocal event. IDs belong to speaking subjects only.
 - A referenced subject who speaks: `<Subject 2> (S1) turns toward her and says, <d>[English] Last summer, I went to my grandfather's house.</d>`
 - At the first vocal event, give the voice an identity outside `<d>` (age, gender, pitch, timbre, pace, emotion).
-- Inside `<d>`: only the language tag and the exact words, verbatim, never translated. End statements, questions and exclamations with `.`, `?` or `!`.
+- Inside `<d>`: only the language tag and the exact words, verbatim, in their own language. End statements, questions and exclamations with `.`, `?` or `!`.
 - Voice-over: `says in an off-screen voiceover:` then the `<d>` block, immediately followed by `while his lips remain completely closed.`
 - A line crossing a cut: `<scenetrans>` at both connecting points, and say the audio continues across the cut. A line cut by the end of the video: `<cutoff>`.
 
 ### On-screen text
 
-Only text actually visible in the scene, in English double quotes, verbatim. In Cadence, avoid it unless the plan asks for it: any other double quote may be lettered on screen.
+Any banner, sign, label, subtitle or neon text actually visible in the scene goes in straight English double quotes, verbatim and in its original language, inside the sentence that places it: `A red neon sign reading "OPEN" glows above the doorway.` In Cadence, write it when the plan asks for it, and keep straight double quotes for this visible text alone: H3 letters on screen whatever they hold.
 
 ## `overall_soundscape`
 
-One to four sentences, one paragraph: ambience, physical action sounds, non-verbal human sounds (wind, footsteps, fabric, impacts, breathing, laughter). No dialogue. `N/A` only for complete silence.
+One to four sentences, one paragraph: ambience, physical action sounds, non-verbal human sounds (wind, footsteps, fabric, impacts, breathing, laughter); dialogue lives in the detailed description. `N/A` only for complete silence.
 
 ## `non_diegetic_music`
 
-One to three sentences: instrumentation, tempo, rhythm, dynamics; no abstract mood words. `N/A` when there is none. (In Cadence the film's score is written here from the film's music.)
+One to three sentences: instrumentation, tempo, rhythm, dynamics, in concrete musical terms. `N/A` when there is none. (In Cadence the film's score is written here from the film's music.)
 
 ## A complete example (shape only)
 

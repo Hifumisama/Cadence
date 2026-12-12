@@ -132,11 +132,26 @@ export function separerDescription(description: string): { narration: string; re
  * Open H3 IR or to H3 goes through it (intent, asset notes, English translation, retouched prompt): a compiled sheet of project 259 still read `becoming "wet"`. */
 const sansGuillemetsDroits = (texte: string): string => texte.replace(/"([^"]*)"/g, "«$1»").replace(/"/g, "'");
 
-/** Same, but the spoken lines of a prompt (`<d>…</d>`) are left as they are: they are compared word for word with the wanted lines. */
-export const sansGuillemetsDroitsHorsRepliques = (texte: string): string =>
+/** The words that introduce text visible on screen in an H3 prompt (`A neon sign reading "OPEN"`, MiniMax guide §4.5). */
+const AFFICHE = /\b(reading|reads|read|titled|entitled|labeled|labelled|inscribed|inscription|spelling|spells|lettered|written|says|saying|marked|caption|captioned|banner|sign)\s*:?\s*$/i;
+
+/** For a prompt written by a skill: the spoken lines (`<d>…</d>`) are left as they are (they are compared word for word with the wanted lines), and a quote that follows a display word (« reading "OPEN" », « titled "Le Duel" ») is kept: it is text
+ * the plan shows on screen (2026-12-12). Any other straight quote is still turned into chevrons, so that a stray `becoming "wet"` (project 259) is not
+ * lettered. Pure. */
+export const guillemetsSaufTexteAffiche = (texte: string): string =>
   texte
     .split(/(<d>[\s\S]*?<\/d>)/gi)
-    .map((morceau, i) => (i % 2 === 1 ? morceau : sansGuillemetsDroits(morceau)))
+    .map((morceau, i) => {
+      if (i % 2 === 1) return morceau;
+      let sortie = "";
+      let reste = morceau;
+      for (let m = /"([^"\n]*)"/.exec(reste); m; m = /"([^"\n]*)"/.exec(reste)) {
+        const avant = reste.slice(0, m.index);
+        sortie += sansGuillemetsDroits(avant) + (AFFICHE.test(avant) ? m[0] : `«${m[1]}»`);
+        reste = reste.slice(m.index + m[0].length);
+      }
+      return sortie + sansGuillemetsDroits(reste);
+    })
     .join("");
 
 export const estVoixOff = (nom: string) => slugifyCode(nom) === "voix_off";

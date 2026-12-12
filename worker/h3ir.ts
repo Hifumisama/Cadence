@@ -1,5 +1,5 @@
 import { chargerBriefPlan, type SurchargeBrief } from "../lib/h3ir/brief-clip";
-import { sansGuillemetsDroitsHorsRepliques, type ResultatBrief } from "../lib/h3ir/brief";
+import { guillemetsSaufTexteAffiche, type ResultatBrief } from "../lib/h3ir/brief";
 import { SKILL_H3IR, type EntreeH3ir } from "../lib/h3ir/result";
 import { executerSkill, type OptionsExecution } from "../lib/llm/execute";
 import { messageRetouche, passagesChanges, SKILL_RETOUCHE, verifierRetouche, type EntreeRetouche, type ResultatRetouche, type SortieRetouche } from "../lib/h3ir/retouch";
@@ -102,8 +102,8 @@ async function retoucherPrompt(
     if (sortie.refonte === true) return { refonte: String(sortie.raison ?? "").trim() || "la consigne demande de refaire le plan", usage };
     defauts = verifierRetouche(e.sections, sortie, e.repliques);
     if (defauts.length === 0) {
-      // Straight quotes written by the skill would be lettered on screen by H3 (the spoken lines `<d>` stay as checked).
-      const sections = Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, sansGuillemetsDroitsHorsRepliques(sortie.sections[nom])])) as SortieRetouche["sections"];
+      // A straight quote is lettered on screen by H3: kept only for text shown on screen (the spoken lines `<d>` stay as checked).
+      const sections = Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, guillemetsSaufTexteAffiche(sortie.sections[nom])])) as SortieRetouche["sections"];
       return {
         resultat: {
           moteur: "retouche",
