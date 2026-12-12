@@ -9,7 +9,6 @@ import {
   etapesNeuves,
   fourchettePreparation, memesEtapes,
   normaliserEtapes,
-  plansAEcrire,
   progression,
   statutDepuisEtapes,
   scenarioPret,
@@ -93,18 +92,6 @@ test("garde-fou images (worker/images.ts retient les images d'un projet dont la 
     const ancienneCreation = normaliserEtapes([...ORDRE.map((c) => ancienne(c, "fait")), ancienne("fiches", statut), ancienne("compilation", "a_venir")]);
     assert.equal(statutDepuisEtapes(ancienneCreation, "en_cours"), "termine", `ancienne étape « fiches » ${statut} : ne retient pas les images`);
   }
-});
-
-test("après la création : les plans à écrire, sans fiche par défaut, jamais un plan dont une demande tourne", () => {
-  const plans = [
-    { uuid: "a", aUneFiche: false, demandeEnCours: false },
-    { uuid: "b", aUneFiche: true, demandeEnCours: false },
-    { uuid: "c", aUneFiche: false, demandeEnCours: true },
-    { uuid: "d", aUneFiche: true, demandeEnCours: true },
-  ];
-  assert.deepEqual(plansAEcrire(plans), ["a"]);
-  assert.deepEqual(plansAEcrire(plans, true), ["a", "b"]);
-  assert.deepEqual(plansAEcrire([]), []);
 });
 
 test("décision : une étape à venir se lance, sauf si la conversation est occupée", () => {

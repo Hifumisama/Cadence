@@ -2,7 +2,7 @@ import type { EpisodePourScenario, Resultat } from "./types";
 import { db } from "../../db";
 import { episodes, plans, scenes, propositions, assets } from "../../db/schema";
 import { eq, asc, count, inArray, and } from "drizzle-orm";
-import { lireBriefDuProjet, entreeScenarioScene, entreeScenarioEpisode, entreeTraitement, entreeRelecture, type EntreeSkill, entreePromptAssetCandidat } from "./context";
+import { lireBriefDuProjet, entreeScenarioScene, entreeScenarioEpisode, entreeTraitement, type EntreeSkill, entreePromptAssetCandidat } from "./context";
 import { cleSousTacheScene, cleSousTacheEpisode } from "./batches-pure";
 import { creerRun } from "./runs";
 import { SEUIL_TRAITEMENT_SECONDES } from "./treatment";
@@ -11,7 +11,7 @@ import { ATTENTE_PROMPTS_FICHE } from "./sheet-prompt";
 import { promptFicheEnCours, retirerAssetsDeFichePerimes } from "./sheet-prompt-db";
 import { horsAffiches } from "../assets/assets-visible";
 import { conversationParUuid } from "./service-conversation";
-import { CONSIGNE_REGISTRE, CONSIGNE_RELECTURE, CONSIGNE_SCENARIO, CONSIGNE_TRAITEMENT, ERR, refusSiTacheActive } from "./service-shared";
+import { CONSIGNE_REGISTRE, CONSIGNE_SCENARIO, CONSIGNE_TRAITEMENT, ERR, refusSiTacheActive } from "./service-shared";
 import { nouvelleProposition } from "./service-proposals";
 
 /** A project's episodes that can be offered for writing their screenplay, in order,

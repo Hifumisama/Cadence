@@ -1,7 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, agentRuns, briefs, creationsProjet, demandes, plans, projects, propositionChangements } from "../../db/schema";
-import { lancerDemandesFiches } from "../tasks/requests-sheets";
+import { agentConversations, agentRuns, briefs, creationsProjet, projects, propositionChangements } from "../../db/schema";
 import { estDeLaCreation, fenetreDeCreation } from "./creation-task";
 import { lireProposition } from "./queries-agents";
 import {
@@ -12,7 +11,6 @@ import {
   etapeCourante,
   etapesNeuves,
   normaliserEtapes,
-  plansAEcrire,
   statutDepuisEtapes,
   type CleEtapeCreation,
   type EtapeCreation,
@@ -97,24 +95,6 @@ export async function reprendreCreation(projectId: number): Promise<Resultat> {
   // An old creation stopped (or failed) on a sheets step, removed since, has nothing left to do: it ends.
   await ecrire(c, etapes, { statut: statutDepuisEtapes(etapes, "en_cours"), erreur: null });
   return { ok: true };
-}
-
-/** "Écrire les fiches" (intents screen, after the creation): ONE `fiche-plan` REQUEST PER CLIP (lib/tasks/requests-*.ts: references, missing assets,
- * prompts, images, Open H3 IR compilation), posed in screenplay order, INDEPENDENT of the creation (2026-11-09, wave 4b). By default the clips
- * without a sheet; `tous`: also those that have one (recompiled, the old prompt stays in the history). A clip whose request is already running is skipped.
- * Refused while a creation runs: worker/images.ts then holds back the project's images, the sheets would wait. */
-export async function lancerFichesApresCreation(projectId: number, options: { tous?: boolean } = {}): Promise<Resultat<{ lancees: number; demandeIds: number[]; erreurs: string[] }>> {
-  const c = await lireCreation(projectId);
-  if (c?.statut === "en_cours") return ERR("La préparation est encore en cours : les fiches s'écrivent une fois les références prêtes.");
-  const lus = await db.select({ id: plans.id, uuid: plans.uuid, statut: plans.statut }).from(plans).where(eq(plans.projectId, projectId));
-  const occupes = new Set(
-    (await db.select({ cibleId: demandes.cibleId }).from(demandes).where(and(eq(demandes.projectId, projectId), eq(demandes.cibleType, "plan"), eq(demandes.statut, "en_cours")))).map((d) => d.cibleId),
-  );
-  const uuids = plansAEcrire(lus.map((p) => ({ uuid: p.uuid, aUneFiche: p.statut !== "brouillon", demandeEnCours: occupes.has(p.id) })), options.tous);
-  if (uuids.length === 0) return ERR(lus.length === 0 ? "Ce projet n'a pas encore de plan." : "Aucun plan à écrire : chaque plan a sa fiche ou une demande en cours.");
-  const r = await lancerDemandesFiches(projectId, uuids);
-  if (r.lancees === 0) return ERR(r.erreurs[0] ?? "Aucune fiche n'a pu être lancée.");
-  return { ok: true, ...r };
 }
 
 /** Stops the creation: what is running is cancelled (nothing already written is undone). */

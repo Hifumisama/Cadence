@@ -18,7 +18,6 @@ import { editionImposee } from "../assets/asset-state";
 import { liaisonOuDefaut, type Liaison } from "../clips/clip-link";
 import { sansEtatDeFin } from "../clips/intent";
 import { nombreDeScenesVise, traitementDeScene, type TraitementScene } from "./treatment";
-import { constatsImmobilite, nomsPersonnagesDeLEntree } from "./stillness";
 import { choisirReferencesPlan, type ChoixReferencesPlan } from "../h3ir/references-clip-db";
 import { construireEntreeReferencesPlan, SKILL_REFERENCES_PLAN } from "./references-clip";
 import type { BriefContenu, ContexteUtilise, PlaceScene, Position } from "./types";
@@ -488,62 +487,6 @@ export async function entreeScenarioScene(
       scene: sceneDeScenarioScene(sc, t, i, toutes.length),
       scenePrecedente: avant ? { titre: avant.titre, etatSortie: avant.traitement?.etatSortie ?? "" } : null,
       sceneSuivante: apres ? { titre: apres.titre, etatEntree: apres.traitement?.etatEntree ?? "" } : null,
-      consigne,
-      ...(options.retour ? { retourUtilisateur: options.retour } : {}),
-    },
-  };
-}
-
-/** The `relecture-scenario` input for ONE episode (FRICTIONS 2026-10-19): everything the screenplay has written — scenes (ambiance), clips in order
- * with their link, their duration and their COMPLETE description (intent, lines of dialogue; the old "État en fin de plan" removed), the registry, the author's words — so that
- * the model keeps the state of the world consistent from start to finish. Clips are cited by HANDLE ("P07", the rank at that moment, never stored: F03);
- * `planUuids` (in order) is kept in the task's options: the worker checks at the end that the episode has not moved between the read and the reply.
- * Null if there is nothing to review (no clip) or if the episode is not in the project. */
-export async function entreeRelecture(
-  db: Db,
-  projectId: number,
-  episodeId: number,
-  consigne: string,
-  options: { retour?: string } = {},
-): Promise<(EntreeSkill & { planUuids: string[] }) | null> {
-  const c = await contexteEpisode(db, projectId, episodeId);
-  if (!c || c.lesPlans.length === 0) return null;
-  const liaisons = new Map((await db.select({ uuid: plans.uuid, liaison: plans.liaison }).from(plans).where(eq(plans.episodeId, episodeId))).map((l) => [l.uuid, liaisonOuDefaut(l.liaison)]));
-  const paroles = await parolesDuProjet(db, projectId);
-  const poignee = (i: number) => `P${String(i + 1).padStart(2, "0")}`;
-  const titreScene = new Map(c.lesScenes.map((s) => [s.id, s.titre]));
-  const lesPlans = c.lesPlans.map((p, i) => ({
-    plan: poignee(i),
-    scene: p.sceneId != null ? (titreScene.get(p.sceneId) ?? "") : "",
-    titre: p.titre,
-    liaison: liaisons.get(p.uuid) ?? "suite",
-    dureeSecondes: p.dureeGenerationSecondes,
-    description: p.description,
-  }));
-  const contexte: ContexteUtilise[] = [
-    { type: "episode", libelle: `Épisode ${c.ep.numero} · ${c.ep.titre}`, ref: String(c.ep.id) },
-    { type: "plan", libelle: `${lesPlans.length} plan${lesPlans.length > 1 ? "s" : ""} relu${lesPlans.length > 1 ? "s" : ""} : intentions et répliques` },
-    { type: "registre", libelle: `Registre : ${c.registre.length} asset${c.registre.length > 1 ? "s" : ""} (noms existants)` },
-    ...c.contexteBrief,
-    ...(paroles.length ? [{ type: "brief" as const, libelle: `Paroles de l'auteur (${paroles.length} message${paroles.length > 1 ? "s" : ""} de sa conception)` }] : []),
-  ];
-  const duree = (c.extrait as { dureeEpisodeSecondes?: number } | null)?.dureeEpisodeSecondes;
-  // Measured by the code (lib/agents/stillness.ts): still plans, empty plans, duplicated sentences. The skill must handle each one.
-  const signalements = constatsImmobilite(lesPlans, nomsPersonnagesDeLEntree({ briefExtrait: c.extrait })).map((x) => x.message);
-  return {
-    skill: "relecture-scenario",
-    contexte,
-    planUuids: c.lesPlans.map((p) => p.uuid),
-    entree: {
-      episode: { titre: c.ep.titre, resume: c.ep.resume },
-      briefEpisode: briefDeEpisode(c.brief, c.ep.titre, c.ep.numero),
-      briefExtrait: c.extrait,
-      ...(paroles.length ? { parolesDeLAuteur: paroles } : {}),
-      scenes: c.lesScenes.map((s) => ({ titre: s.titre, fonction: s.fonction ?? "", ambiance: (s.ambiance ?? "").trim() })),
-      plans: lesPlans,
-      ...(signalements.length ? { signalements } : {}),
-      ...(typeof duree === "number" && duree > 0 ? { dureeCibleSecondes: duree } : {}),
-      registre: c.registre,
       consigne,
       ...(options.retour ? { retourUtilisateur: options.retour } : {}),
     },

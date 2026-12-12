@@ -1,5 +1,5 @@
 import { construireCode, slugifyCode } from "../assets/assetCode";
-import { ressemblant } from "./inventory";
+import { ressemblant } from "./similar-codes";
 import type { BriefContenu } from "./types";
 import { normaliserNuancier, normaliserPieces, nuancierEnTexte, piecesEnTexte, sansHex } from "./palette";
 import { readVisual } from "./sheet-values";

@@ -130,7 +130,7 @@ export function separerDescription(description: string): { narration: string; re
 
 /** A text between straight quotes « "…" » would be taken for text to display on screen (creativity.build): we use chevrons. Every text sent to
  * Open H3 IR or to H3 goes through it (intent, asset notes, English translation, retouched prompt): a compiled sheet of project 259 still read `becoming "wet"`. */
-export const sansGuillemetsDroits = (texte: string): string => texte.replace(/"([^"]*)"/g, "«$1»").replace(/"/g, "'");
+const sansGuillemetsDroits = (texte: string): string => texte.replace(/"([^"]*)"/g, "«$1»").replace(/"/g, "'");
 
 /** Same, but the spoken lines of a prompt (`<d>…</d>`) are left as they are: they are compared word for word with the wanted lines. */
 export const sansGuillemetsDroitsHorsRepliques = (texte: string): string =>

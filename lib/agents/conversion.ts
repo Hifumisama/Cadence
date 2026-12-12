@@ -1,7 +1,7 @@
 import { titreDansPrompt } from "../posters/posters";
 import { assemblerAffiche, type CompositionAffiche } from "../posters/composition";
 import { editionImposee } from "../assets/asset-state";
-import { PREFIXE_PAR_TYPE, TYPES_ASSET, slugifyCode } from "../assets/assetCode";
+import { PREFIXE_PAR_TYPE, slugifyCode } from "../assets/assetCode";
 import type { ChangementBrut } from "./changes";
 import { estLiaison } from "../clips/clip-link";
 import { CREATIVITE_TEMPS_FORT } from "../h3ir/settings";
@@ -151,7 +151,7 @@ const norme = (s: string) => s.trim().toLowerCase();
 
 /** The brief's duration is a FLOOR (user decision 2026-11-17: « 2 minutes » means at least 120 s; project 261 gave 94 s): nothing under it,
  * up to +20 % above it. */
-export const ECART_DUREE_PLAFOND = 0.2;
+const ECART_DUREE_PLAFOND = 0.2;
 
 /** The accepted total for a target duration: from the target itself to +20 %. Pure. */
 export const bornesDuree = (cibleSecondes: number): { bas: number; haut: number } => ({
@@ -547,10 +547,6 @@ export function codesEnVoixOff(personnages: { nom?: string; voix?: string }[], c
   const noms = personnages.filter((p) => typeof p.nom === "string" && voixOff.test(p.voix ?? "")).map((p) => slugifyCode(p.nom!));
   return new Set(codes.filter((c) => noms.includes(slugifyCode(c.includes("_") ? c.slice(c.indexOf("_") + 1) : c))));
 }
-
-/** Asset types a proposal can create. A "keyframe" (composite pose: several elements mixed in one
- * image) has been part of it since 2026-10-06; the voice is no longer an asset (a character field). */
-export const TYPES_MANQUANTS = new Set<string>(TYPES_ASSET);
 
 /** "PROP_lettre" (prop type) → suffix "lettre": the prefix the model wrote is removed, the final code
  * is rebuilt from the type (registry convention). */

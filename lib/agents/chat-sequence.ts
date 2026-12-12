@@ -73,7 +73,7 @@ export function messageValiderSequence(tempsFort: number | null): string {
 }
 
 /** The mark the strong moment carries in the sheet's `moments` (then the brief, the treatment, the scenes: scenario-scene keeps it in ONE fast plan). */
-export const MARQUE_TEMPS_FORT = " (temps fort)";
+const MARQUE_TEMPS_FORT = " (temps fort)";
 /** The mark anywhere in a moment's text (the model puts it before or after the full stop); removed, never kept in the text. */
 const MARQUE_RE = /\s*\(temps fort\)/i;
 export const sansMarqueTempsFort = (m: string): string => m.replace(new RegExp(MARQUE_RE.source, "gi"), "");

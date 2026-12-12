@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { agentConversations, agentRuns, assets, briefs, plans, projects, propositions } from "../../db/schema";
-import { horsAffiches } from "../../lib/assets/assets-visible";
 import { sortieVersBrief } from "../../lib/agents/brief";
 import { ecrireBrouillon } from "../../lib/agents/brief-db";
 import { entreeTour, messageBriefPret } from "../../lib/agents/brief-input";
@@ -56,11 +55,7 @@ import { enregistrerChangements } from "../../lib/agents/proposal-db";
 import type { PlaceScene, Position } from "../../lib/agents/types";
 import type { Tx } from "../../lib/clips/clip-order";
 import { planUuidDeCle } from "../../lib/agents/sheets";
-import { depuisRelecture, type EntreeRelecture, type SortieRelecture } from "../../lib/agents/review";
 import { scenes } from "../../db/schema";
-import { depuisInventaire, inventoryElements, type OptionsRunInventaire, type SortieInventaire } from "../../lib/agents/inventory";
-import { assetsACreer, ecrireReferencesDesTaches, phraseBilan } from "../../lib/agents/inventory-db";
-import { lireVueEpisode } from "../../lib/agents/view-operations/view-episode";
 import { PREFIXE_SANS_ECRITURE, contexteDepuisEntree, decisionsEffectives, raisonSansEcriture, type SortieIterationPlan } from "../../lib/agents/iteration-clip";
 import type { InfosExecution } from "./preparation";
 import { depuisChefOperateur, depuisRetouche } from "../../lib/h3ir/conversion";
@@ -287,10 +282,8 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   if (prop.lot) {
     if (run.skill === "prompt-asset") return postSousTacheRegistre(tx, run, prop, scope, json as SortiePromptAsset);
     if (run.skill === SKILL_H3IR) return postSousTacheFicheH3ir(tx, run, prop, scope, json as ResultatChefOperateur);
-    if (run.skill === "relecture-scenario") return postSousTacheRelecture(tx, run, prop, scope, json as SortieRelecture);
     if (run.skill === "traitement-episode") return postSousTacheTraitement(tx, run, prop, scope, json as SortieTraitement);
     if (run.skill === "scenario-scene") return postSousTacheScene(tx, run, prop, scope, json as SortieScenarioScene);
-    if (run.skill === "inventaire-assets") return postInventaire(tx, run, prop, scope, json as SortieInventaire); // a group of scenes of a long film
     return postSousTacheLot(tx, run, prop, scope, mergeEpisodeLines(json as SortieScenarioEpisode));
   }
 
@@ -360,14 +353,11 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
         }
       }
     }
-  } else if (run.skill === "inventaire-assets") {
-    // The assets the clips call for and that the registry does not have (creations without prompt, written afterwards), and each clip's references.
-    return postInventaire(tx, run, prop, scope, json as SortieInventaire);
   } else if (run.skill === SKILL_REFERENCES_PLAN) {
     // The choice of a clip's references (preparation, wave 4a): references written right away, or missing asset creations to apply first.
     return postReferencesPlan(tx, run, prop, scope, json as SortieReferencesPlan);
   } else if (run.skill === "iteration-plan") {
-    // Correction after viewing: DECISIONS (no change here), recompiled afterwards by Open H3 IR; or nothing (the diagnosis alone) with the reason.
+    // Correction after viewing: DECISIONS (no change here), rewritten afterwards by the director of photography; or nothing (the diagnosis alone) with the reason.
     if (prop.cibleId == null) throw new Error("Correction de plan sans plan.");
     return postIteration(tx, run, prop, scope, json as SortieIterationPlan, execution);
   } else {
@@ -375,70 +365,6 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   }
 
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts);
-  if (prop.conversationId != null) {
-    await tx.update(agentConversations).set({ etape: "proposition", updatedAt: new Date() }).where(eq(agentConversations.id, prop.conversationId));
-  }
-}
-
-/** Asset inventory (a single call, or a group of scenes of a long film): the asset creations become changes; the references of the
- * clips that cite only existing assets are written RIGHT AWAY (lib/agents/inventory-db.ts), the others at application, after the creations.
- * Group of a batch: its lines replace those it had posted (re-run), what the other groups propose is not re-proposed, then the next
- * group is posted (only once), with the assets already proposed; finally the batch decides its status. */
-async function postInventaire(
-  tx: Tx,
-  run: RunAgent,
-  prop: typeof propositions.$inferSelect,
-  scope: { type: "projet" | "episode" | "plan" | "asset"; cibleId: number | null },
-  sortie: SortieInventaire,
-) {
-  const cle = prop.lot ? run.cleSousTache : null;
-  if (prop.lot && !cle) throw new Error("Groupe d'inventaire sans clé de sous-tâche.");
-  const registre = await tx.select({ code: assets.code, type: assets.type, description: assets.description }).from(assets).where(and(eq(assets.projectId, prop.projectId), horsAffiches));
-  // The effects, objects and powers of the brief that the agent read (run input): a VFX is only accepted if it is drawn from one.
-  const elements = inventoryElements((run.entree as { brief?: unknown } | null)?.brief);
-  const autres = cle ? await assetsACreer(tx, prop.id, { saufSousTache: cle }) : [];
-  const bruts = depuisInventaire(sortie, registre.map((a) => ({ code: a.code, type: a.type, description: a.description ?? "" })), {
-    elements,
-    proposes: autres,
-  });
-  if (cle) {
-    const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
-    await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
-  } else {
-    await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts);
-  }
-  // The references: written now if they cite only existing assets; a proposed asset (not refused) makes them wait for the application.
-  const bilan = await ecrireReferencesDesTaches(tx, prop.projectId, [{ entree: run.entree, options: run.options, resultat: sortie }], await assetsACreer(tx, prop.id));
-
-  if (cle) {
-    const options = (run.options ?? {}) as OptionsRunInventaire;
-    const [suivant, ...reste] = options.suite ?? [];
-    const dejaPose = suivant ? (await runsDuLot(tx, prop.id)).some((r) => r.cle === suivant.cle) : true;
-    if (suivant && !dejaPose) {
-      const proposes = (await assetsACreer(tx, prop.id)).map((a) => ({ code: a.code, type: a.type, description: a.description }));
-      await creerRun(tx, {
-        skill: "inventaire-assets",
-        entree: { ...suivant.entree, ...(proposes.length ? { assetsDejaProposes: proposes } : {}) },
-        options: { plans: suivant.plans, suite: reste } satisfies OptionsRunInventaire,
-        but: "proposition",
-        projectId: prop.projectId,
-        conversationId: prop.conversationId,
-        propositionId: prop.id,
-        cleSousTache: suivant.cle,
-        libelleSousTache: suivant.libelle,
-      });
-    }
-    await finaliserLot(tx, prop.id, { runTermineId: run.id });
-    return;
-  }
-  // Nothing to add: the proposal says so (with the model's notes) rather than showing an empty list.
-  const phrase = phraseBilan(bilan);
-  if (bruts.length === 0 || phrase) {
-    const notes = (sortie.notes ?? "").trim();
-    const [p] = await tx.select({ resume: propositions.resume }).from(propositions).where(eq(propositions.id, prop.id));
-    const resume = bruts.length === 0 ? `Le registre suffit : aucun asset à ajouter.${notes ? ` ${notes}` : ""}` : (p?.resume ?? "");
-    await tx.update(propositions).set({ resume: [resume, phrase].filter(Boolean).join(" ") }).where(eq(propositions.id, prop.id));
-  }
   if (prop.conversationId != null) {
     await tx.update(agentConversations).set({ etape: "proposition", updatedAt: new Date() }).where(eq(agentConversations.id, prop.conversationId));
   }
@@ -528,31 +454,6 @@ async function postSousTacheScene(
     groupe: groupeEpisode(sc.episodeId),
     moments: writingMoments(run.entree),
   });
-  const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
-  await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
-  await finaliserLot(tx, prop.id, { runTermineId: run.id });
-}
-
-/** A sub-task of the « relectures » batch (one episode): the screenplay corrections are translated into clip changes (handles → uuid, on the episode as it is NOW)
- * that REPLACE those the sub-task had posted (re-run). The order of the clips must be the one the model read: otherwise a handle would target another clip,
- * the sub-task fails and is re-run. Then the batch decides its status. */
-async function postSousTacheRelecture(
-  tx: Tx,
-  run: RunAgent,
-  prop: typeof propositions.$inferSelect,
-  scope: { type: "projet" | "episode" | "plan" | "asset"; cibleId: number | null },
-  sortie: SortieRelecture,
-) {
-  const cle = run.cleSousTache;
-  const episodeId = episodeIdDeCle(cle);
-  if (!cle || episodeId == null) throw new Error(`Sous-tâche de relecture inconnue (« ${cle ?? "?"} »).`);
-  const vue = await lireVueEpisode(tx, prop.projectId, episodeId);
-  if (!vue) throw new Error("L'épisode relu n'existe plus.");
-  const luParLeModele = (run.options as { planUuids?: string[] } | null)?.planUuids;
-  if (luParLeModele && (luParLeModele.length !== vue.plans.length || luParLeModele.some((u, i) => vue.plans[i]?.uuid !== u))) {
-    throw new Error("Les plans de l'épisode ont changé (ajoutés, supprimés ou déplacés) pendant la relecture : relance-la.");
-  }
-  const { bruts } = depuisRelecture(sortie, vue, run.entree as EntreeRelecture, { groupe: groupeEpisode(episodeId) });
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
   await finaliserLot(tx, prop.id, { runTermineId: run.id });

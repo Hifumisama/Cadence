@@ -6,15 +6,6 @@ import { delegatedLooksLeftBlank, immobiliteDansNotes } from "../agents/sheet";
 import { normaliseSheetCard } from "../agents/sheet-card";
 import { readTurnCard, type SheetTurn } from "../agents/sheet-flow";
 import { contexteDepuisEntree, controlerSortieIterationPlan, type SortieIterationPlan } from "../agents/iteration-clip";
-import { problemesDeRelecture, type EntreeRelecture, type SortieRelecture } from "../agents/review";
-import {
-  contexteReferencesDepuisEntree,
-  controlerDescriptionsImmobiles,
-  controlerPersonnagesNommes,
-  controlerReferences,
-  nomsPersonnagesDuBrief,
-  type SortieInventaire,
-} from "../agents/inventory";
 import { corrigerCodesReferencesPlan, problemesReferencesPlan, SKILL_REFERENCES_PLAN, type EntreeSkillReferencesPlan, type SortieReferencesPlan } from "../agents/references-clip";
 
 /** SEMANTIC checks of a skill, applied to an output that already respects the schema: what the
@@ -40,28 +31,6 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
       controlerSortieIterationPlan(json as SortieIterationPlan, ctx)
         .filter((p) => p.niveau === "erreur")
         .map((p) => p.message);
-  }
-  if (skill === "relecture-scenario") {
-    // Minimal corrections, without a pointer to another clip, that keep the story, the author's words and the duration: one defect = one resend.
-    const e = (entree ?? {}) as EntreeRelecture;
-    if (!Array.isArray(e.plans)) return undefined;
-    return (json) => problemesDeRelecture(json as SortieRelecture, e).map((x) => x.message);
-  }
-  if (skill === "inventaire-assets") {
-    // Each clip's references (2026-11-09): known codes (registry, assets already proposed, assets of the answer), no sound, 6 images at most,
-    // one entry per clip. What the code fixes alone (duplicate, second set, second face, uncited keyframe) is only a warning.
-    // Also (2026-11-17, project 259): no stillness or pose word in a description, and a character named by a plan's intention is in its references.
-    return (json) => {
-      const sortie = json as SortieInventaire;
-      const ctx = contexteReferencesDepuisEntree(entree, sortie);
-      return [
-        ...controlerReferences(sortie, ctx)
-          .problemes.filter((p) => p.niveau === "erreur")
-          .map((p) => p.message),
-        ...controlerDescriptionsImmobiles(sortie),
-        ...controlerPersonnagesNommes(sortie, { ...ctx, nomsDuBrief: nomsPersonnagesDuBrief(entree) }),
-      ];
-    };
   }
   if (skill === "conversation-agent") {
     // The mini sheet card: missing when the turn calls for one, on another subject, or with nothing that could be validated: one resend.

@@ -10,10 +10,6 @@ const SORTIE_ATTENDUE: Record<string, number> = {
   "scenario-scene": 2500,
   "traitement-episode": 3000,
   "scenario-episode": 8000,
-  "relecture-scenario": 5000,
-  // 4000 → 6000 (2026-11-09): the inventory also returns a line of references per clip (≈ 30 tokens), i.e. ≈ 3000 more for 100 clips. The
-  // split of a long film into scene groups has its own estimate (lib/agents/inventory.ts, `estimerInventaire`).
-  "inventaire-assets": 6000,
   // 800 → 1000 (2026-11-08): a character is 150-220 words + the 4-view sentence (~35 words), ≈ 260-370 tokens; `reflexion` (2-4 lines of
   // French, ≈ 100-200), `raisonMethode` (≈ 30), the JSON keys (≈ 40), and `remarques` more frequent since the « incertain » / « déduit »
   // details of the brief (2-3 × ≈ 50): ≈ 530-790 tokens, 800 no longer had any margin.

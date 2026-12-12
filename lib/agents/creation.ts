@@ -155,14 +155,6 @@ export function statutEffectif(etapes: EtapeCreation[], stocke: StatutCreation):
   return etapes.every(estFinale) ? "termine" : stocke;
 }
 
-// --- after the creation: "Écrire les fiches" (one `fiche-plan` request per clip, outside the creation) -------------------------------------------
-
-/** The clips that "Écrire les fiches" launches: those without a sheet (or all if the author asks), never a clip whose request is already running
- * (it would be refused). The screenplay order is restored by `lancerDemandesFiches`. Pure. */
-export function plansAEcrire(plans: { uuid: string; aUneFiche: boolean; demandeEnCours: boolean }[], tous = false): string[] {
-  return plans.filter((p) => !p.demandeEnCours && (tous || !p.aUneFiche)).map((p) => p.uuid);
-}
-
 /** Whether a stored creation had the steps of today: an older, longer one does not tell how long a preparation lasts. Pure. */
 export const memesEtapes = (etapes: unknown): boolean => Array.isArray(etapes) && etapes.every((e) => CLES_CONNUES.has((e as { cle?: string } | null)?.cle ?? ""));
 

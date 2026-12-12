@@ -4,7 +4,6 @@
 /** Which card sent the message. */
 export const VIAS = ["sequence", "questions", "choix", "autres", "suite", "arret", "synopsis", "fiche", "fiche-autres", "fiche-plus-tard"] as const;
 export type ViaMessage = (typeof VIAS)[number];
-export const estVia = (v: unknown): v is ViaMessage => (VIAS as readonly unknown[]).includes(v);
 
 /** The discreet line shown instead of the bubble. `choisis`: the labels the user kept on a choice card (stored with the message); the
  * text then carries each option's description and colours in parentheses, which the line does not show. */

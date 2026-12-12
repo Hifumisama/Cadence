@@ -1,8 +1,7 @@
 import { construireCode, libelleAsset, TYPES_ASSET } from "../assets/assetCode";
 import { LIMITE_IMAGES_PLAN, type CandidatReference, type Doute, type ReferenceChoisie } from "../h3ir/references-clip";
-import { correspondances } from "./similar-codes";
+import { correspondances, ressemblant } from "./similar-codes";
 import { suffixeDeCode } from "./conversion";
-import { ressemblant } from "./inventory";
 
 /** The small `references-plan` skill (agents/skills/references-plan/): called ONLY when the code's rule (lib/h3ir/references-clip.ts) has a doubt,
  * it completes or corrects a clip's reference list and flags at most two missing assets. It never rewrites the intent. Wired by the

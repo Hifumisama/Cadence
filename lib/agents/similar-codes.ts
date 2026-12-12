@@ -30,3 +30,35 @@ export function correspondances(codesCites: string[], registre: string[]): Map<s
   }
   return sortie;
 }
+
+// --- an asset that resembles an existing one (moved from the removed inventory, 2026-12-12) ---
+
+export type AssetRegistre = { code: string; type: string; description?: string };
+
+const MOTS_VIDES = new Set(["le", "la", "les", "un", "une", "de", "du", "des", "d", "l", "et", "the", "of", "a", "an"]);
+
+/** The meaningful words of a code suffix ("lampe_huile" → lampe, huile): used to spot an asset
+ * that resembles an existing asset. */
+function mots(suffixe: string): string[] {
+  return suffixe
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((m) => m.length > 1 && !MOTS_VIDES.has(m));
+}
+
+/** The registry asset a proposed code resembles (same type, common words), or null. It is only a
+ * signal for the review: the semantic matching (lanterne / lampe) remains the model's, which sees the registry. */
+export function ressemblant(type: string, suffixe: string, registre: AssetRegistre[]): string | null {
+  const a = new Set(mots(suffixe));
+  if (a.size === 0) return null;
+  for (const r of registre) {
+    if (r.type !== type) continue;
+    const b = new Set(mots(r.code.includes("_") ? r.code.slice(r.code.indexOf("_") + 1) : r.code));
+    if (b.size === 0) continue;
+    const communs = [...a].filter((m) => b.has(m)).length;
+    if (communs > 0 && (communs === a.size || communs === b.size)) return r.code;
+  }
+  return null;
+}

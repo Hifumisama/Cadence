@@ -63,7 +63,7 @@ export type EntreeSynopsis = {
 type ChampFiche = { libelle: string; texte: string };
 
 /** Fragments written by the notes model (« Une trentaine d'années. », « Homme de taille moyenne ») joined into one readable sentence. */
-export function phrase(parties: string[]): string {
+function phrase(parties: string[]): string {
   const p = parties.map((x) => x.trim().replace(/[\s.;,]+$/, "")).filter(Boolean);
   if (!p.length) return "";
   const corps = p.map((x, i) => (i > 0 && /^\p{Lu}\p{Ll}/u.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(", ");

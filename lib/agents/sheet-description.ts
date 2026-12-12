@@ -46,8 +46,6 @@ export function descriptionEcrivable(asset: AssetADecrire | null, o: Partial<Opt
   return !!asset && asset.valide && !!asset.fichier && empreinteImage(asset) === o.empreinte && (asset.description ?? "") === o.description;
 }
 
-export type SortieDescription = { description: string; changements: string[] };
-
 /** The text to store, or null when there is nothing to write (empty, or identical to what is there). */
 export function descriptionAEcrire(sortie: { description?: unknown }, actuelle: string | null): string | null {
   const texte = typeof sortie.description === "string" ? sortie.description.trim() : "";

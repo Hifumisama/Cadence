@@ -22,7 +22,6 @@ export const CONSIGNE_SCENARIO = "Écris le scénario complet de cet épisode.";
 
 export const CONSIGNE_TRAITEMENT = "Découpe cet épisode en scènes : ce que chacune raconte, d'où elle part, où elle arrive.";
 
-export const CONSIGNE_RELECTURE = "Relis le scénario de cet épisode et rends les plus petites corrections qui le rendent cohérent.";
 
 export const CONSIGNE_REGISTRE = "Écris le prompt de génération de ce master (image de référence) à partir de sa description canonique.";
 

@@ -6,7 +6,6 @@ import type { ResultatApplication } from "./types";
 import { appliquerProposition } from "./proposal-db";
 import { SKILL_REFERENCES_PLAN } from "./references-clip";
 import { ecrireReferencesDuSkill } from "../h3ir/preparation-db";
-import { ecrireReferencesApresApplication } from "./inventory-db";
 import { ConversationRow } from "./service-conversation";
 
 // --- proposal ------------------------------------------------------------
@@ -64,8 +63,6 @@ export async function rafraichirStatut<T extends typeof propositions.$inferSelec
 export async function appliquerSelection(propositionUuid: string, options: Parameters<typeof appliquerProposition>[1] = {}): Promise<ResultatApplication> {
   const prop = await propositionParUuid(propositionUuid);
   if (!prop) return { ok: false, erreur: "Proposition introuvable." };
-  // Asset inventory: the clip references that cite an asset created by the proposal are written in the same transaction, AFTER the
-  // creations (lib/agents/inventory-db.ts). Those that cited only existing assets were already written by the post-processing.
   // Choice of a clip's references (preparation, wave 4a): the missing assets are created, then the skill's references (them included) are written onto the
   // clip in the same transaction.
   if (prop.skill === SKILL_REFERENCES_PLAN) {
@@ -74,16 +71,6 @@ export async function appliquerSelection(propositionUuid: string, options: Param
       ...options,
       dansTransaction: async (tx) => {
         await ecrireReferencesDuSkill(tx, prop.id, prop.runId);
-        if (suite) await suite(tx);
-      },
-    });
-  }
-  if (prop.skill === "inventaire-assets") {
-    const suite = options.dansTransaction;
-    return appliquerProposition(prop.id, {
-      ...options,
-      dansTransaction: async (tx) => {
-        await ecrireReferencesApresApplication(tx, prop.id);
         if (suite) await suite(tx);
       },
     });

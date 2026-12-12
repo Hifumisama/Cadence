@@ -7,12 +7,10 @@ import { planUuidDeCle } from "./sheets";
 import { agentRuns, assets, propositions, agentConversations } from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { SKILL_H3IR } from "../h3ir/result";
-import { entreePromptAsset, entreePromptAssetCandidat, entreeScenarioScene, entreeTraitement, entreeRelecture, entreeScenarioEpisode } from "./context";
-import { groupeInventaireDeCle } from "./inventory";
-import { assetsACreer } from "./inventory-db";
+import { entreePromptAsset, entreePromptAssetCandidat, entreeScenarioScene, entreeTraitement, entreeScenarioEpisode } from "./context";
 import { creerRun } from "./runs";
 import { propositionParUuid } from "./service-proposals";
-import { CONSIGNE_PROMPTS_CREES, CONSIGNE_REGISTRE, CONSIGNE_RELECTURE, CONSIGNE_SCENARIO, CONSIGNE_TRAITEMENT, ERR } from "./service-shared";
+import { CONSIGNE_PROMPTS_CREES, CONSIGNE_REGISTRE, CONSIGNE_SCENARIO, CONSIGNE_TRAITEMENT, ERR } from "./service-shared";
 import { candidatsDuProjet } from "./service-episodes";
 
 /** Re-runs ONE subtask of a batch (failed, cancelled, or to redo), with an optional
@@ -26,6 +24,8 @@ export async function relancerSousTache(propositionUuid: string, cle: string, re
   const sous = dernieresSousTaches(await runsDuLot(db, prop.id)).find((x) => x.run.cle === cle);
   if (!sous) return ERR("Sous-tâche introuvable.");
   if (estRunActif(sous.run)) return ERR("Cette sous-tâche est déjà en file ou en cours.");
+  // The asset inventory and the screenplay review were removed (2026-12-12): their old proposals are no longer re-run.
+  if (prop.skill === "inventaire-assets" || prop.skill === "relectures") return ERR("Cette étape a été retirée de l'application : plus de relance possible.");
   let cible: { skill: string; entree: object; options: { variante?: string; [cle: string]: unknown } | null };
   const codeAsset = codeDeCleAsset(cle);
   const planUuid = planUuidDeCle(cle);
@@ -45,13 +45,6 @@ export async function relancerSousTache(propositionUuid: string, cle: string, re
     const e = await entreePromptAssetCandidat(db, prop.projectId, cand, prop.consigne || CONSIGNE_REGISTRE, retour?.trim() || undefined);
     if (!e) return ERR("L'asset n'existe plus.");
     cible = { skill: "prompt-asset", entree: e.entree, options: e.variante ? { variante: e.variante } : null };
-  } else if (groupeInventaireDeCle(cle) != null && prop.skill === "inventaire-assets") {
-    // A scene group of a split inventory: the same input and the same options (clip handles, following groups), with the assets that
-    // the OTHER groups now propose.
-    const [ancien] = await db.select({ entree: agentRuns.entree, options: agentRuns.options }).from(agentRuns).where(eq(agentRuns.id, sous.run.id));
-    const autres = (await assetsACreer(db, prop.id, { saufSousTache: cle })).map((a) => ({ code: a.code, type: a.type, description: a.description }));
-    const entree = { ...((ancien?.entree as object | null) ?? {}), assetsDejaProposes: autres, ...(retour?.trim() ? { retourUtilisateur: retour.trim() } : {}) };
-    cible = { skill: "inventaire-assets", entree, options: (ancien?.options as { [cle: string]: unknown } | null) ?? null };
   } else {
     const sceneId = sceneIdDeCle(cle);
     const episodeId = episodeIdDeCle(cle);
@@ -66,11 +59,6 @@ export async function relancerSousTache(propositionUuid: string, cle: string, re
       const entree = await entreeTraitement(db, prop.projectId, episodeId, prop.consigne || CONSIGNE_TRAITEMENT, { retour: retour?.trim() || undefined });
       if (!entree) return ERR("L'épisode n'existe plus.");
       cible = { skill: "traitement-episode", entree: entree.entree, options: null };
-    } else if (prop.skill === "relectures") {
-      // Review: the episode as it is now (its clips may have changed since), with the free-form feedback.
-      const r = await entreeRelecture(db, prop.projectId, episodeId, prop.consigne || CONSIGNE_RELECTURE, { retour: retour?.trim() || undefined });
-      if (!r) return ERR("L'épisode n'existe plus ou n'a plus de plan.");
-      cible = { skill: "relecture-scenario", entree: r.entree, options: { planUuids: r.planUuids } };
     } else {
       const entree = await entreeScenarioEpisode(db, prop.projectId, episodeId, prop.consigne || CONSIGNE_SCENARIO, { retour: retour?.trim() || undefined });
       if (!entree) return ERR("L'épisode n'existe plus.");

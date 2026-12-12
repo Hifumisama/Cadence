@@ -4,7 +4,6 @@ import { compilerSchema } from "../llm/validation";
 import { SCHEMA_BRIEF } from "./brief";
 import { carteChangement } from "./chat-change";
 import { processInterviewNotes } from "../../worker/agents/postProcessing";
-import { depuisInventaire, inventoryElements } from "./inventory";
 import { candidatsRegistre, detailsDuBrief } from "./registry";
 import { FICHE_VIDE, appliquerNotes, delegatedLooksLeftBlank, detailsAPreciser, entreeNotes, essentielsManquants, ficheVersBrief, type Fiche } from "./sheet";
 import { checkSheetValues, dropStaleVisuals } from "./sheet-values";
@@ -222,17 +221,4 @@ test("brief corrigé à la main : un champ de la fiche modifié retire le visuel
   assert.deepEqual(dropStaleVisuals("personnages", list, [{ ...list[0]!, gestuelle: "autre" }]), [{ ...list[0]!, gestuelle: "autre" }]);
   const [edited] = dropStaleVisuals("personnages", list, [{ ...list[0]!, apparence: "chauve" }]) as { visuel?: unknown }[];
   assert.equal(edited!.visuel, undefined);
-});
-
-test("inventaire : un pouvoir de fiche validée autorise son VFX", () => {
-  const brief = written(base, eleve).contenu;
-  const output = {
-    assets: [
-      { code: "VFX_danse_des_lames", type: "vfx", parent: null, element: "Danse des lames", description: "Des lames de lumière", plans: [], raison: "" },
-      { code: "VFX_brume", type: "vfx", parent: null, element: "Brume", description: "Brume", plans: [], raison: "" },
-    ],
-    references: [],
-    notes: "",
-  } as Parameters<typeof depuisInventaire>[0];
-  assert.deepEqual(depuisInventaire(output, [], { elements: inventoryElements(brief) }).map((c) => c.cle?.endsWith("VFX_danse_des_lames")), [true]);
 });
