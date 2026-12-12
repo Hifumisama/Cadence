@@ -185,6 +185,15 @@ test("sous une mini fiche, rien d'autre ; la carte de changement reste prioritai
   assert.equal(visibleInterviewReply("Je remplis `carteFiche`.", true), "Voici la carte pour poursuivre.");
 });
 
+test("une carte de synopsis ou de séquence porte seule sa validation : pas de question ni de choix à côté (traces 852, 854, 990)", () => {
+  const questions = { sujet: "Le synopsis", questions: [{ question: "Le synopsis te convient tel quel ?", reponses: ["Oui, je valide", "Petit ajustement"] }] };
+  const choice = { multiple: false, options: [{ libelle: "A" }, { libelle: "Je te laisse décider" }] };
+  const cles = (m: object) => Object.keys(m).filter((k) => !["role", "content", "at"].includes(k));
+  assert.deepEqual(cles(turnMessage({ reponse: "Voici le synopsis.", synopsis: "x".repeat(60), questions }, choice, null)), ["synopsis"]);
+  assert.deepEqual(cles(turnMessage({ reponse: "Voici les moments.", sequence: { moments: ["a", "b"] }, questions }, choice, null)), ["sequence"]);
+  assert.deepEqual(cles(turnMessage({ reponse: "Une question.", questions }, choice, null)), ["questions"]);
+});
+
 test("une mini fiche en attente retient la clôture ; sa décision la libère, même si la fiche était déjà complète", () => {
   const complete: Fiche = {
     contenu: { arc: "A", genreTon: "T", personnages: [{ nom: "L", tenue: { coupe: "c", couleurs: "ocre", matieres: "lin" } }], moments: ["a", "b"], style: { nom: "s" }, rythme: "r", dureeEpisodeSecondes: 20, lieux: [{ nom: "X", aspect: { lumiere: "l", matieres: "bois", palette: "ocre" } }], musique: "aucune" },

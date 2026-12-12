@@ -208,8 +208,9 @@ export function visibleInterviewReply(response: string, hasCard: boolean): strin
 type TurnOutput = { reponse: string;choix?: unknown; sequence?: unknown; questions?: unknown; synopsis?: unknown; carteFiche?: unknown };
 
 /** The screenwriter's message as stored. Under a change card, the card is alone: the user decides the change first, and what the turn
- * also proposed (answer cards, questions, sequence, synopsis, mini sheet) is dropped. A mini sheet card is alone too. Each card is optional
- * and dropped when malformed. `sheet`: the mini sheet card as the conversation allows it (lib/agents/sheet-flow.ts). */
+ * also proposed (answer cards, questions, sequence, synopsis, mini sheet) is dropped. A mini sheet card is alone too. A synopsis or sequence
+ * card carries its own « Valider » and « Corriger »: questions or answer cards beside it would ask the same thing twice (traces 852, 854, 990),
+ * so they are dropped. Each card is optional and dropped when malformed. `sheet`: the mini sheet card as the conversation allows it (lib/agents/sheet-flow.ts). */
 export function turnMessage(
   sortie: TurnOutput,
   choix: ReturnType<typeof normaliserChoix>,
@@ -220,8 +221,9 @@ export function turnMessage(
   const alone = Boolean(changement || carteFiche);
   const sequence = alone ? null : normaliserSequence(sortie.sequence);
   const synopsis = alone ? null : normaliserSynopsis(sortie.synopsis);
-  const questions = alone ? null : normaliserQuestions(sortie.questions);
-  const cards = alone ? null : choix;
+  const proposal = Boolean(sequence || synopsis);
+  const questions = alone || proposal ? null : normaliserQuestions(sortie.questions);
+  const cards = alone || proposal ? null : choix;
   return {
     role: "assistant",
     content: visibleInterviewReply(sortie.reponse, Boolean(cards || sequence || synopsis || changement || questions || carteFiche)),

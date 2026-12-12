@@ -98,10 +98,20 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
   };
 
   let traceId: number | null = null;
-  const options = (run.options ?? {}) as { modele?: string; variante?: string; sansReflexion?: boolean };
+  const options = (run.options ?? {}) as { modele?: string; variante?: string; sansReflexion?: boolean; sansAppel?: boolean };
   const debut = Date.now();
 
   try {
+    // Notes after a card decision or a mini sheet button: the code has applied it, and the notes' output would be dropped
+    // (processInterviewNotes). Straight to the screenwriter's turn, without the call (9 calls of 35 on the traces, Codex audit 2026-12-13).
+    if (run.skill === "notes-entretien" && options.sansAppel) {
+      await db.transaction(async (tx) => {
+        await postTraiterRun(tx, run, {});
+        await tx.update(agentRuns).set({ statut: "termine", resultat: {}, progressionJetons: null, finishedAt: new Date() }).where(eq(agentRuns.id, run.id));
+      });
+      console.log(`[worker] Notes ${run.id} sans appel LLM : décision de carte, appliquée par le code`);
+      return true;
+    }
     // Input specific to the skill, built AT EXECUTION (assistant-realisateur: contact sheet of the render, real
     // duration measured); a failure here (render gone, ffmpeg missing) makes the task fail with its message.
     const prep = await preparerEntree(run, { planche: deps.planche });

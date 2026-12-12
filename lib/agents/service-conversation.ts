@@ -21,6 +21,7 @@ import { estCleSection, sectionsFigees, sousSchemaSection, SCHEMA_BRIEF } from "
 import { informationsFormat } from "../projects/design";
 import { valider } from "../llm/validation";
 import { ERR, refusSiTacheActive } from "./service-shared";
+import { isChangeDecision, isSheetAction } from "./card-messages";
 
 const MAX_MESSAGE = 20_000;
 
@@ -220,6 +221,8 @@ async function postUserMessage(conversationId: number, decide: Decide): Promise<
       skill: "notes-entretien",
       entree: await entreeNotesDuProjet(tx, conv.projectId, messages, await ficheCourante(tx, (await lire())!)), // re-read: `decide` may have written it
       but: "tour",
+      // A card decision or a mini sheet button says nothing new: the worker skips the call and posts the turn (worker/llm.ts).
+      ...(isChangeDecision(decided.message) || isSheetAction(decided.message) ? { options: { sansAppel: true } } : {}),
       projectId: conv.projectId,
       conversationId: conv.id,
     });
