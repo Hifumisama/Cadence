@@ -448,6 +448,8 @@ test("config : LLM_CORPS_<SKILL> prime sur LLM_CORPS, JSON invalide = erreur fra
   assert.deepEqual(corpsPourSkill("brief-projet", {}), { chat_template_kwargs: { enable_thinking: false } });
   // The concept artist (`concept-artist`) keeps its reasoning by default; a variable still decides.
   assert.equal(corpsPourSkill("concept-artist", {}), undefined);
+  assert.equal(corpsPourSkill("scenariste-scene", {}), undefined, "le scénariste raisonne par défaut");
+  assert.equal(corpsPourSkill("scenariste-episode", {}), undefined);
   assert.deepEqual(corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: thinking }), { chat_template_kwargs: { enable_thinking: false } });
   assert.deepEqual(corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: "{}" }), {});
   assert.throws(() => corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: "{pas du json" }), /LLM_CORPS_CONCEPT_ARTIST/);
@@ -459,6 +461,8 @@ test("config : LLM_MAX_TOKENS_<SKILL> prime sur LLM_MAX_TOKENS, valeurs absurdes
   assert.equal(maxTokensPourSkill("brief-projet", { LLM_MAX_TOKENS_CONCEPT_ARTIST: "32768", LLM_MAX_TOKENS: "8000" }), 8000);
   assert.equal(maxTokensPourSkill("brief-projet", {}), null);
   assert.equal(maxTokensPourSkill("concept-artist", {}), 24000, "le raisonnement compte dans le plafond");
+  assert.equal(maxTokensPourSkill("scenariste-episode", {}), 24000);
+  assert.equal(maxTokensPourSkill("scenariste-scene", {}), 24000);
   // A conversation turn has a low cap by default (a repetition loop fails fast), a variable exceeds it.
   assert.equal(maxTokensPourSkill("conversation-agent", {}), 5000);
   assert.equal(maxTokensPourSkill("conversation-agent", { LLM_MAX_TOKENS: "8000" }), 8000);
