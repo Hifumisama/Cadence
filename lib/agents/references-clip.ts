@@ -10,7 +10,7 @@ import { ressemblant } from "./inventory";
  * of the input, the correction of mis-copied codes and the checks that send the model back (lib/llm/checks.ts). Pure, tested. */
 
 export const SKILL_REFERENCES_PLAN = "references-plan";
-/** Classify and cite: little randomness (same setting as notes-entretien and traduction-intent), passed at call time by worker/llm.ts. */
+/** Classify and cite: little randomness (same setting as notes-entretien), passed at call time by worker/llm.ts. */
 export const TEMPERATURE_REFERENCES_PLAN = 0.1;
 export const MAX_MANQUANTS_PLAN = 2;
 /** A candidate's description in the input, cut: the skill must recognise the asset, not redraw it. */

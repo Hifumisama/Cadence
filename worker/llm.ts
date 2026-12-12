@@ -14,7 +14,8 @@ import { postTraiterRun, surEchecRun } from "./agents/postProcessing";
 import { preparerEntree, type DepsPreparation } from "./agents/preparation";
 import { controleurPourSkill } from "../lib/llm/checks";
 import { SKILL_REFERENCES_PLAN, TEMPERATURE_REFERENCES_PLAN } from "../lib/agents/references-clip";
-import { executerH3ir, SKILL_H3IR, SKILL_TRADUCTION, type DepsH3ir } from "./h3ir";
+import { executerH3ir, SKILL_H3IR, type DepsH3ir } from "./h3ir";
+import { SKILL_CHEF_OPERATEUR } from "../lib/h3ir/chef-operateur";
 
 // LLM task: a call to an agent skill placed in `agent_runs` (« llm » kind
 // of the worker). Same contract as the images: a request is never replayed on its own
@@ -104,13 +105,13 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
     // Input specific to the skill, built AT EXECUTION (iteration-plan: contact sheet of the render, real
     // duration measured); a failure here (render gone, ffmpeg missing) makes the task fail with its message.
     const prep = await preparerEntree(run, { planche: deps.planche });
-    // Open H3 IR (virtual skill `plan-h3ir`): brief → intent translation → Python compilation, instead of a skill call (worker/h3ir.ts).
+    // The clip sheet (virtual skill `plan-h3ir`): retouch and/or director of photography, instead of a single skill call (worker/h3ir.ts).
     // The current step is written in place of the text stream, which the tasks panel displays.
     const res = run.skill === SKILL_H3IR
       ? await (deps.executerH3ir ?? executerH3ir)(
           run,
           {
-            modele: options.modele ?? (await modeleEffectifPourSkill(SKILL_TRADUCTION)),
+            modele: options.modele ?? (await modeleEffectifPourSkill(SKILL_CHEF_OPERATEUR)),
             signal: abandon.signal,
             enregistrer: async (trace) => {
               traceId = await insererTrace(trace);

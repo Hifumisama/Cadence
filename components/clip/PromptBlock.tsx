@@ -128,7 +128,7 @@ export function PromptBloc({
       ) : null}
       <label className="tiny-note" style={{ display: "block", margin: "6px 0" }}>
         Note de l&rsquo;essai (facultatif){" "}
-        <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="par exemple : Open H3 IR, intent en anglais" style={{ width: "100%" }} />
+        <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="par exemple : chef opérateur, plan plus serré" style={{ width: "100%" }} />
       </label>
       <div className="fp-prompt-actions">
         <button type="button" className="btn btn-gold btn-sm" onClick={enregistrer} disabled={pending || !modifie}>
@@ -158,7 +158,7 @@ export function PromptBloc({
             {historique.map((v) => (
               <li key={v.id} className={v.texte === promptComplet ? "is-courante" : undefined}>
                 <span className="num">{v.quand}</span>
-                <span className="fp-historique-source">{v.source === "avant" ? "prompt remplacé" : v.texte === promptComplet ? "version actuelle" : v.source === "compilation" ? "compilation Open H3 IR" : "enregistrement"}</span>
+                <span className="fp-historique-source">{v.source === "avant" ? "prompt remplacé" : v.texte === promptComplet ? "version actuelle" : v.source === "compilation" ? "fiche écrite" : "enregistrement"}</span>
                 <button type="button" className="tm-lien" onClick={() => setTexte(v.texte)} disabled={v.texte === texte}>
                   Reprendre
                 </button>

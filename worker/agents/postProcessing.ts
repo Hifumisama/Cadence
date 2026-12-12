@@ -63,10 +63,10 @@ import { assetsACreer, ecrireReferencesDesTaches, phraseBilan } from "../../lib/
 import { lireVueEpisode } from "../../lib/agents/view-operations/view-episode";
 import { PREFIXE_SANS_ECRITURE, contexteDepuisEntree, decisionsEffectives, raisonSansEcriture, type SortieIterationPlan } from "../../lib/agents/iteration-clip";
 import type { InfosExecution } from "./preparation";
-import { depuisChefOperateur, depuisCompilationH3ir, depuisRetouche } from "../../lib/h3ir/conversion";
+import { depuisChefOperateur, depuisRetouche } from "../../lib/h3ir/conversion";
 import { estResultatChefOperateur, type ResultatChefOperateur } from "../../lib/h3ir/chef-operateur";
 import { estResultatRetouche } from "../../lib/h3ir/retouch";
-import { SKILL_H3IR, type ResultatH3ir } from "../../lib/h3ir/result";
+import { SKILL_H3IR } from "../../lib/h3ir/result";
 import { phraseSignature, signatureDuProjet } from "../../lib/styles/signature";
 import type { MessageConversation } from "../../lib/agents/types";
 import { normaliserChoix } from "../../lib/agents/choice";
@@ -286,7 +286,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   // Batch: this task is only a SUB-TASK (one episode) of a larger proposal.
   if (prop.lot) {
     if (run.skill === "prompt-asset") return postSousTacheRegistre(tx, run, prop, scope, json as SortiePromptAsset);
-    if (run.skill === SKILL_H3IR) return postSousTacheFicheH3ir(tx, run, prop, scope, json as ResultatH3ir | ResultatChefOperateur);
+    if (run.skill === SKILL_H3IR) return postSousTacheFicheH3ir(tx, run, prop, scope, json as ResultatChefOperateur);
     if (run.skill === "relecture-scenario") return postSousTacheRelecture(tx, run, prop, scope, json as SortieRelecture);
     if (run.skill === "traitement-episode") return postSousTacheTraitement(tx, run, prop, scope, json as SortieTraitement);
     if (run.skill === "scenario-scene") return postSousTacheScene(tx, run, prop, scope, json as SortieScenarioScene);
@@ -337,19 +337,17 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
       throw new Error(`Portée « ${prop.portee} » non prise en charge pour le skill scenario-episode.`);
     }
   } else if (run.skill === SKILL_H3IR) {
-    // The sheet of ONE clip compiled by Open H3 IR (worker/h3ir.ts): a sheet alone, with no asset to create; it is written without review (lib/tasks/requests-*.ts).
+    // The sheet of ONE clip (worker/h3ir.ts): a sheet alone, with no asset to create; it is written without review (lib/tasks/requests-*.ts).
     if (prop.cibleId == null) throw new Error("Proposition de fiche sans plan.");
     const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre }).from(plans).where(eq(plans.id, prop.cibleId));
     if (!plan) throw new Error("Le plan visé n'existe plus.");
-    // « Partir de cet essai »: the attempt's prompt was retouched (worker/h3ir.ts) instead of being recompiled; the rest is the same (description, duration written with the sheet).
-    // The director of photography (ADR 0002, optional engine) wrote the whole prompt in place of the compilation.
-    bruts = estResultatRetouche(json)
-      ? depuisRetouche(json, plan)
-      : estResultatChefOperateur(json)
-        ? depuisChefOperateur(json, plan, { signature: await signatureVideo(tx, prop.projectId) })
-        : depuisCompilationH3ir(json as ResultatH3ir, plan, { signature: await signatureVideo(tx, prop.projectId) });
-    // Recompilation from « Itérer » (lib/agents/service-clips.ts, genererReecriturePlan): the compiled decisions (description, duration, clip settings) are written
-    // with the sheet, in the same application; the references follow the compilation's manifest.
+    // « Partir de cet essai »: the attempt's prompt was retouched (worker/h3ir.ts); otherwise the director of photography wrote the whole prompt (ADR 0002).
+    // The rest is the same (description, duration written with the sheet).
+    if (estResultatRetouche(json)) bruts = depuisRetouche(json, plan);
+    else if (estResultatChefOperateur(json)) bruts = depuisChefOperateur(json, plan, { signature: await signatureVideo(tx, prop.projectId) });
+    else throw new Error("Résultat de fiche inconnu (l'ancien compilateur Open H3 IR a été retiré) : relancer la fiche.");
+    // Rewrite from « Itérer » (lib/agents/service-clips.ts, genererReecriturePlan): the decisions (description, duration, clip settings) are written
+    // with the sheet, in the same application; the references follow the sheet.
     const o = (run.options ?? {}) as { descriptionNouvelle?: unknown; dureeNouvelle?: unknown; reglagesNouveaux?: { creativite?: unknown; styleCamera?: unknown } | null };
     const nouvelle = typeof o.descriptionNouvelle === "string" ? o.descriptionNouvelle.trim() : "";
     const duree = typeof o.dureeNouvelle === "number" && Number.isInteger(o.dureeNouvelle) ? o.dureeNouvelle : null;
@@ -602,14 +600,14 @@ async function signatureVideo(tx: Tx, projectId: number): Promise<string> {
   return phraseSignature(signatureDuProjet(projet));
 }
 
-/** An Open H3 IR sub-task of a sheets batch (a compilable clip, lib/h3ir/engine.ts): its compiled sheet, filed under its episode and its scene,
+/** A clip sheet sub-task of a sheets batch (a clip whose references are ready, lib/h3ir/engine.ts): its sheet, filed under its episode and its scene,
  * with no asset to create. Same rule as the other batches: its changes REPLACE those it had posted (re-run), then the batch decides its status. */
 async function postSousTacheFicheH3ir(
   tx: Tx,
   run: RunAgent,
   prop: typeof propositions.$inferSelect,
   scope: { type: "projet" | "episode" | "plan" | "asset"; cibleId: number | null },
-  res: ResultatH3ir | ResultatChefOperateur,
+  res: ResultatChefOperateur,
 ) {
   const cle = run.cleSousTache;
   const planUuid = planUuidDeCle(cle);
@@ -618,7 +616,8 @@ async function postSousTacheFicheH3ir(
   if (!plan) throw new Error("Le plan visé n'existe plus.");
   const [scene] = plan.sceneId != null ? await tx.select({ titre: scenes.titre }).from(scenes).where(eq(scenes.id, plan.sceneId)) : [];
   const opts = { groupe: groupeEpisode(plan.episodeId), sousGroupe: scene?.titre ?? null, signature: await signatureVideo(tx, prop.projectId) };
-  const bruts = estResultatChefOperateur(res) ? depuisChefOperateur(res, plan, opts) : depuisCompilationH3ir(res, plan, opts);
+  if (!estResultatChefOperateur(res)) throw new Error("Résultat de fiche inconnu (l'ancien compilateur Open H3 IR a été retiré) : relancer la fiche.");
+  const bruts = depuisChefOperateur(res, plan, opts);
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
   await finaliserLot(tx, prop.id, { runTermineId: run.id });
@@ -682,7 +681,7 @@ async function postIteration(
     execution.dureeReelleSecondes != null
       ? [{ type: "plan" as const, libelle: `Rendu mesuré : ${String(execution.dureeReelleSecondes).replace(".", ",")} s pour ${voulue} s voulues · ${execution.nbVignettes ?? "?"} vignettes regardées` }]
       : [];
-  const resume = raison ? `${PREFIXE_SANS_ECRITURE} ${raison}` : decisionsEffectives(sortie, ctx) ? "Décisions de l'agent : la fiche est recompilée par Open H3 IR avec elles, puis tout s'écrit ensemble." : "";
+  const resume = raison ? `${PREFIXE_SANS_ECRITURE} ${raison}` : decisionsEffectives(sortie, ctx) ? "Décisions de l'agent : le chef opérateur réécrit la fiche avec elles, puis tout s'écrit ensemble." : "";
   const maj = {
     ...(resume ? { resume } : {}),
     ...(mesure.length ? { contexte: [...((prop.contexte as unknown[]) ?? []), ...mesure] } : {}),

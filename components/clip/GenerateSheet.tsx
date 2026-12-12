@@ -101,7 +101,7 @@ export function GenererFiche({
           void lancer();
         }}
         disabled={envoi || enCours}
-        title="Open H3 IR compile la fiche en arrière-plan. S'il manque des références ou leurs images, elles sont d'abord choisies et générées (deux assets au plus sont créés). Tu la relis ensuite dans la page du plan"
+        title="Le chef opérateur écrit la fiche en arrière-plan. S'il manque des références ou leurs images, elles sont d'abord choisies et générées (deux assets au plus sont créés). Tu la relis ensuite dans la page du plan"
       >
         {envoi ? "…" : enCours ? "Fiche en cours d'écriture…" : libelle}
       </button>

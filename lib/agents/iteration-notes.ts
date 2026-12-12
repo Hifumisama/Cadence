@@ -17,6 +17,6 @@ export function notesDecisions(a: DecisionsAffichees | null): string[] {
     notes.push(`Références : ${[...a.referencesAjoutees.map((c) => `+ ${c}`), ...a.referencesRetirees.map((c) => `− ${c}`)].join(", ")}.`);
   }
   for (const r of a.reglages) notes.push(`${r.libelle} du plan : ${r.avant} → ${r.apres}.`);
-  if (a.manquants.length) notes.push(`${a.manquants.map((m) => m.code).join(", ")} créé${a.manquants.length > 1 ? "s" : ""} par l'itération, image générée et ajouté${a.manquants.length > 1 ? "s" : ""} aux références avant la recompilation.`);
+  if (a.manquants.length) notes.push(`${a.manquants.map((m) => m.code).join(", ")} créé${a.manquants.length > 1 ? "s" : ""} par l'itération, image générée et ajouté${a.manquants.length > 1 ? "s" : ""} aux références avant la réécriture.`);
   return notes;
 }

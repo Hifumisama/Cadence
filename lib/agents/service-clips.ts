@@ -118,9 +118,9 @@ export async function genererFiches(
   if (portee === "plan") {
     const plan = choisis[0]!;
     const attente = attenteDe(plan.uuid);
-    if (attente) return ERR(`Open H3 IR ne peut pas encore compiler ce plan : ${attente}. « Générer la fiche » prépare d'abord ses références et leurs images.`);
-    const contexte: ContexteUtilise[] = [{ type: "plan", libelle: `Plan · ${plan.titre} (Open H3 IR)`, ref: plan.uuid }];
-    const propId = await nouvelleProposition(conv, { skill: SKILL_H3IR, consigne: "Fiche de plan compilée par Open H3 IR.", contexte });
+    if (attente) return ERR(`Le chef opérateur ne peut pas encore écrire ce plan : ${attente}. « Générer la fiche » prépare d'abord ses références et leurs images.`);
+    const contexte: ContexteUtilise[] = [{ type: "plan", libelle: `Plan · ${plan.titre} (chef opérateur)`, ref: plan.uuid }];
+    const propId = await nouvelleProposition(conv, { skill: SKILL_H3IR, consigne: "Fiche de plan écrite par le chef opérateur.", contexte });
     const run = await creerRun(db, { skill: SKILL_H3IR, entree: entreeH3ir(plan.uuid), but: "proposition", projectId: conv.projectId, conversationId: conv.id, propositionId: propId, options: null, demandeId: options.demandeId });
     await db.update(propositions).set({ runId: run.id }).where(eq(propositions.id, propId));
     const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
@@ -131,10 +131,10 @@ export async function genererFiches(
   const plusieursEpisodes = new Set(choisis.map((p) => p.episodeId)).size > 1;
   const sousTaches = choisis.filter((p) => !attenteDe(p.uuid));
   if (sousTaches.length === 0) {
-    return ERR(nonPrets.length ? `Aucun plan prêt à compiler : ${nonPrets.length} plan${nonPrets.length > 1 ? "s attendent" : " attend"} ses références ou leurs images (« Générer la fiche » les prépare).` : "Aucun plan lisible.");
+    return ERR(nonPrets.length ? `Aucun plan prêt à écrire : ${nonPrets.length} plan${nonPrets.length > 1 ? "s attendent" : " attend"} ses références ou leurs images (« Générer la fiche » les prépare).` : "Aucun plan lisible.");
   }
   const contexte: ContexteUtilise[] = [
-    { type: "plan" as const, libelle: `${sousTaches.length} fiche${sousTaches.length > 1 ? "s" : ""} de plan à compiler avec Open H3 IR, une par une` },
+    { type: "plan" as const, libelle: `${sousTaches.length} fiche${sousTaches.length > 1 ? "s" : ""} de plan à écrire par le chef opérateur, une par une` },
     ...(nonPrets.length ? [{ type: "plan" as const, libelle: `${nonPrets.length} laissé${nonPrets.length > 1 ? "s" : ""} de côté (références ou images à préparer d'abord)` }] : []),
   ];
   const propId = await nouvelleProposition(conv, { skill: "fiches", consigne, contexte, lot: true });
@@ -148,7 +148,7 @@ export async function genererFiches(
       propositionId: propId,
       options: null,
       cleSousTache: cleSousTachePlan(p.uuid),
-      libelleSousTache: `${plusieursEpisodes ? `${p.episodeLibelle} · ` : ""}Plan ${String(p.rang).padStart(2, "0")} · ${p.titre} (Open H3 IR)`,
+      libelleSousTache: `${plusieursEpisodes ? `${p.episodeLibelle} · ` : ""}Plan ${String(p.rang).padStart(2, "0")} · ${p.titre} (chef opérateur)`,
     });
   }
   const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
@@ -254,14 +254,14 @@ export async function genererReecriturePlan(
 ): Promise<Resultat<{ propositionUuid: string; runUuid: string }>> {
   const conv = await conversationParUuid(conversationUuid);
   if (!conv) return ERR("Conversation introuvable.");
-  if (conv.portee !== "plan" || conv.cibleId == null) return ERR("La recompilation d'un plan se demande depuis la page d'un plan.");
+  if (conv.portee !== "plan" || conv.cibleId == null) return ERR("La réécriture d'un plan se demande depuis la page d'un plan.");
   const dec = options.decisions ?? {};
   const description = (dec.description ?? "").trim() || null;
   const duree = Number.isInteger(dec.dureeSecondes) && dec.dureeSecondes! >= DUREE_GENERATION_MIN && dec.dureeSecondes! <= DUREE_GENERATION_MAX ? dec.dureeSecondes! : null;
   const references = dec.references && dec.references.ajouter.length + dec.references.retirer.length > 0 ? { ajouter: [...dec.references.ajouter], retirer: [...dec.references.retirer] } : null;
   const creativite = dec.reglages?.creativite && estCreativite(dec.reglages.creativite) ? dec.reglages.creativite : null;
   const reglagesPlan = creativite ? { creativite } : null;
-  if (!description && duree == null && !references && !reglagesPlan) return ERR("L'agent n'a rien décidé de changer : rien à recompiler.");
+  if (!description && duree == null && !references && !reglagesPlan) return ERR("L'agent n'a rien décidé de changer : rien à réécrire.");
   { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur ce plan."); if (refus) return refus; }
   const [p] = await db.select({ uuid: plans.uuid }).from(plans).where(eq(plans.id, conv.cibleId));
   if (!p) return ERR("Plan introuvable.");
@@ -269,8 +269,8 @@ export async function genererReecriturePlan(
   if (!finales) return ERR("Plan introuvable.");
   if (finales.inconnus.length) return ERR(`Références inconnues du registre : ${finales.inconnus.join(", ")}. Rien n'a été écrit.`);
   if (finales.pasDesImages.length) return ERR(`Ces assets ne sont pas des images : ${finales.pasDesImages.join(", ")}. Rien n'a été écrit.`);
-  if (finales.codes.length === 0) return ERR("Le plan n'aurait plus aucune image de référence : Open H3 IR ne peut pas le compiler. Rien n'a été écrit.");
-  if (finales.sansImage.length) return ERR(`En attente d'images : ${finales.sansImage.join(", ")} (la recompilation part quand elles existent) ; rien n'a été écrit.`);
+  if (finales.codes.length === 0) return ERR("Le plan n'aurait plus aucune image de référence : le chef opérateur ne peut pas l'écrire. Rien n'a été écrit.");
+  if (finales.sansImage.length) return ERR(`En attente d'images : ${finales.sansImage.join(", ")} (la réécriture part quand elles existent) ; rien n'a été écrit.`);
 
   // Starting from an attempt: retouch its prompt when the decisions only touch the description (lib/h3ir/retouch.ts, `preparerDepart`).
   const [essai] =
@@ -302,7 +302,7 @@ export async function genererReecriturePlan(
     ...(reglagesPlan ? { reglagesPlan } : {}),
     ...(retouche ? { retouche } : {}),
   };
-  const contexte: ContexteUtilise[] = [{ type: "plan", libelle: "Décisions de l'agent d'itération, recompilées par Open H3 IR (écrites avec la fiche)", ref: p.uuid }];
+  const contexte: ContexteUtilise[] = [{ type: "plan", libelle: "Décisions de l'agent d'itération, reprises par le chef opérateur (écrites avec la fiche)", ref: p.uuid }];
   const propId = await nouvelleProposition(conv, { skill: SKILL_H3IR, consigne: options.consigne.trim(), contexte });
   const run = await creerRun(db, {
     skill: SKILL_H3IR,

@@ -157,7 +157,7 @@ export function briefDepuisPlan(entree: EntreeBrief, options: OptionsBrief = {})
 
   // --- Visual references: at least one, all with their file, 6 at most ---
   const visuelles = entree.references.filter((r) => r.type !== "audio").sort((a, b) => a.slot - b.slot);
-  if (visuelles.length === 0) return refuser("Le plan n'a aucune image de référence : Open H3 IR passerait en mode texte seul. Ajoute au moins une référence.");
+  if (visuelles.length === 0) return refuser("Le plan n'a aucune image de référence : H3 passerait en mode texte seul. Ajoute au moins une référence.");
   const sansFichier = visuelles.filter((r) => !r.chemin);
   if (sansFichier.length > 0) {
     return refuser(`Ces références n'ont pas encore de fichier : ${sansFichier.map((r) => r.label?.trim() || r.code).join(", ")}. Crée leurs images d'abord.`);
@@ -168,7 +168,7 @@ export function briefDepuisPlan(entree: EntreeBrief, options: OptionsBrief = {})
 
   // --- Description: narration and lines ---
   const { narration, repliques } = separerDescription(entree.plan.description ?? "");
-  if (!narration) return refuser("Le plan n'a pas de description (hors répliques) : il n'y a rien à raconter à Open H3 IR.");
+  if (!narration) return refuser("Le plan n'a pas de description (hors répliques) : il n'y a rien à raconter au chef opérateur.");
 
   const langue = entree.langueDialogues === LANGUE_AUTO || !entree.langueDialogues ? "French" : entree.langueDialogues;
   if (repliques.length > 0 && langue !== entree.langueDialogues) avertissements.push("La langue des dialogues est « Auto » : « French » est envoyé.");

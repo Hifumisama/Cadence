@@ -3,7 +3,7 @@
  * - « État en fin de plan : … » is no longer written (2026-11-08): it was the link between clips of the old link; a `suite` now extends the
  *   previous render through its latent (Motion Context, lib/renders/video-steps.ts). Clips written before keep this line in the database: `sansEtatDeFin` removes it
  *   on reading (display, skill inputs). No migration is needed.
- * - « Consigne de l'auteur : … » remains STORED (traduction-intent reads it) but is not displayed: when the narrative respects it, it duplicates it.
+ * - « Consigne de l'auteur : … » remains STORED (the clip brief, hence the director of photography, reads it) but is not displayed: when the narrative respects it, it duplicates it.
  *   `intentAffichee` hides it. */
 
 /** The start of the end-state line (old format), wherever it begins: at the start of a line or at the end of a paragraph (« Il frappe. État en fin de plan : … »). */

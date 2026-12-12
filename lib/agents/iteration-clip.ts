@@ -213,7 +213,7 @@ export function controlerSortieIterationPlan(sortie: SortieIterationPlan, ctx: C
   // An image added without a file: the recompilation will be refused ("images manquantes") until it is generated. Flagged, not re-prompted (the
   // right asset may simply be waiting for its image).
   const sansImage = d.references.ajouter.filter((c) => (ctx.registre ?? []).find((a) => a.code === c)?.image === false);
-  if (sansImage.length) problemes.push({ niveau: "alerte", regle: "ajout-sans-image", message: `${sansImage.join(", ")} n'${sansImage.length > 1 ? "ont" : "a"} pas encore d'image : la fiche ne sera recompilée qu'une fois ${sansImage.length > 1 ? "leurs images générées" : "son image générée"}.` });
+  if (sansImage.length) problemes.push({ niveau: "alerte", regle: "ajout-sans-image", message: `${sansImage.join(", ")} n'${sansImage.length > 1 ? "ont" : "a"} pas encore d'image : la fiche ne sera réécrite qu'une fois ${sansImage.length > 1 ? "leurs images générées" : "son image générée"}.` });
 
   if (d.manquants.length > MAX_MANQUANTS_ITERATION) {
     problemes.push({ niveau: "erreur", regle: "trop-de-manquants", message: `decisions.manquants : ${d.manquants.length} assets suggérés, ${MAX_MANQUANTS_ITERATION} au plus ; garde les plus utiles à la consigne.` });

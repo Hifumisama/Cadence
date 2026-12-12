@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { lireApresFiche } from "../agents/sheets";
 import type { BriefH3ir } from "./brief";
-import { entreeChefOperateur, estResultatChefOperateur, moteurFiche, sectionsPropres, verifierChefOperateur, type ResultatChefOperateur } from "./chef-operateur";
+import { entreeChefOperateur, estResultatChefOperateur, sectionsPropres, verifierChefOperateur, type ResultatChefOperateur } from "./chef-operateur";
 import { depuisChefOperateur } from "./conversion";
 import type { SectionsPrompt } from "./retouch";
 
@@ -32,12 +33,6 @@ const bonnes = (): SectionsPrompt => ({
   non_diegetic_music: "Strings.",
 });
 const ATTENDU = { nbImages: 2, repliques: [{ texte: "Encore une fois !" }], dureeSecondes: 8 };
-
-test("moteurFiche : le chef opérateur par défaut, Open H3 IR en repli sur demande", () => {
-  assert.equal(moteurFiche({}), "chef-operateur");
-  assert.equal(moteurFiche({ CADENCE_MOTEUR_FICHE: " H3IR " }), "h3ir");
-  assert.equal(moteurFiche({ CADENCE_MOTEUR_FICHE: "autre" }), "chef-operateur");
-});
 
 test("entreeChefOperateur : images dans l'ordre du brief, temps fort, voisins coupés, musique du film", () => {
   const { entree, images } = entreeChefOperateur(BRIEF, LIENS, CTX);
@@ -108,6 +103,9 @@ test("depuisChefOperateur : fiche avec signature, références dans l'ordre donn
   assert.match(ch!.libelle, /chef opérateur/);
   assert.ok(ch!.avertissements!.some((a) => /Plan dense/.test(a.texte)));
   assert.ok(ch!.avertissements!.some((a) => /2 essais/.test(a.texte)));
+  // The flag survives the storage of the proposal (the applier keeps the old prompt in the history).
+  assert.equal(lireApresFiche(JSON.parse(JSON.stringify(apres))).moteur, "h3ir");
+  assert.equal(lireApresFiche({ ...apres, moteur: "autre" }).moteur, undefined);
 });
 
 test("verifierChefOperateur : ordre, langue et locuteur des répliques (revue Codex)", () => {

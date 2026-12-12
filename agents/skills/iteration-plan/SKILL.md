@@ -1,13 +1,13 @@
 ---
 name: iteration-plan
-description: Analyse the user's instruction on a rendered video plan, diagnose the cause, and decide the smallest change to the plan's sources of truth (intent, duration, reference images, and whether the plan is a temps fort); the video prompt is then recompiled from them by the application.
+description: Analyse the user's instruction on a rendered video plan, diagnose the cause, and decide the smallest change to the plan's sources of truth (intent, duration, reference images, and whether the plan is a temps fort); the video prompt is then rewritten from them by the director of photography.
 metadata:
   language: instructions in English; output language per field (see "Output language")
 ---
 
 # iteration-plan — decide what changes after viewing a plan
 
-A video render of the plan came back and the user watched it: something does not match the intention. You **diagnose** the cause and **decide** what changes on the plan. You do **not** write the video prompt: the application recompiles it (Open H3 IR) from what you decide, every time, and writes your decisions together with the new prompt. The previous attempt stays available to the user.
+A video render of the plan came back and the user watched it: something does not match the intention. You **diagnose** the cause and **decide** what changes on the plan. You do **not** write the video prompt: the director of photography rewrites it from what you decide, every time, and writes your decisions together with the new prompt. The previous attempt stays available to the user.
 
 The plan has only these sources of truth, and your decisions change only them:
 
@@ -41,7 +41,7 @@ Pick **one cause**, then the **smallest lever that treats it**, in this order:
    - A request about a precise camera move ("travelling avant", "plan fixe") is NOT answered here: it goes in the intent.
    - Give a value only when it differs from the current one (`reglages.creativite.actuelle`); otherwise `null`.
 2. **References** (`references`) — a character drifts, a place is not recognized, a prop disappears (an image is missing), or a state/pose is imposed (an image is excessive):
-   - `ajouter`: registry codes only (search `registre`: it almost always exists, sometimes under another name), image assets only, six images at most in total. An asset with `image: false` has no image yet: the recompilation will wait for it; say so in `verification`.
+   - `ajouter`: registry codes only (search `registre`: it almost always exists, sometimes under another name), image assets only, six images at most in total. An asset with `image: false` has no image yet: the rewrite will wait for it; say so in `verification`.
    - `retirer`: codes of the current image references. At least one image must remain.
 3. **Duration** (`dureeSecondes`) — only when the instruction asks for it, or when the plan is too short for what it must hold. 4 to 10; if the request goes beyond 10, give 10 and say so in `verification`.
 4. **The intent** (`nouvelleDescription`) — when what happens must change (an action, a position, a side, an ending, a line on the user's request), or when the correction has no other lever.
@@ -66,7 +66,7 @@ Keep the joins. When `plan.liaison` is `suite`, the plan opens where the previou
 
 ## Missing assets
 
-When the cause is a missing image and **no** registry asset fits, suggest it in `manquants` (**two at most**): proposed code, type, French description, reason; `parent` = the base subject's code when it is a state of an existing character, creature, set or prop (same type as the subject). Do not put it in `references.ajouter`: the application creates it, generates its image and adds it to the plan's references before recompiling. Its type is one of `personnage`, `decor`, `prop`, `keyframe`, `oth` (never a sound, a voice or an effect), its code is the type prefix (`CHAR_`, `DEC_`, `PROP_`, `KEY_`, `OTH_`) + lowercase words joined by `_`, and every image counts toward the six images of the plan.
+When the cause is a missing image and **no** registry asset fits, suggest it in `manquants` (**two at most**): proposed code, type, French description, reason; `parent` = the base subject's code when it is a state of an existing character, creature, set or prop (same type as the subject). Do not put it in `references.ajouter`: the application creates it, generates its image and adds it to the plan's references before the rewrite. Its type is one of `personnage`, `decor`, `prop`, `keyframe`, `oth` (never a sound, a voice or an effect), its code is the type prefix (`CHAR_`, `DEC_`, `PROP_`, `KEY_`, `OTH_`) + lowercase words joined by `_`, and every image counts toward the six images of the plan.
 
 ## Method and stop
 

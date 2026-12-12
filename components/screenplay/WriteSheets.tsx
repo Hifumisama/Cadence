@@ -93,7 +93,7 @@ export function EcrireFiches({
           <>
             <p className="tiny-note">
               La fiche de chaque plan coché s&rsquo;écrit en arrière-plan, dans l&rsquo;ordre du scénario : ses références sont choisies s&rsquo;il n&rsquo;en a pas (deux assets au plus créés), leurs
-              images générées, puis Open H3 IR compile la fiche. Tu les relis ensuite dans la page de chaque plan.
+              images générées, puis le chef opérateur écrit la fiche. Tu les relis ensuite dans la page de chaque plan.
             </p>
             <ul className="sc-fiches-liste">
               {lignes.map(({ plan, scene }) => {

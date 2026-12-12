@@ -114,7 +114,7 @@ export function PlanScenarioPanel({
   };
 
   if (!brouillon && !editionOuverte) {
-    // The displayed intent: without the « Consigne de l'auteur » (it duplicates the narrative when the author respects it; traduction-intent always reads it from the database) nor the old « État en fin de plan ».
+    // The displayed intent: without the « Consigne de l'auteur » (it duplicates the narrative when the author respects it; the clip brief always reads it from the database) nor the old « État en fin de plan ».
     const intent = intentAffichee(initial.description);
     const horsBornes = dureeGeneration != null && (dureeGeneration < DUREE_GENERATION_MIN || dureeGeneration > DUREE_GENERATION_MAX);
     return (

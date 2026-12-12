@@ -5,18 +5,11 @@ import { sansGuillemetsDroitsHorsRepliques, type BriefH3ir, type LienFichier } f
 import { canon, parolesDesSections, type SectionsPrompt } from "./retouch";
 
 /** The director of photography (skill `chef-operateur`, ADR 0002): writes a clip's whole H3 prompt from what is decided (the clip's story, its reference
- * images, its lines, its neighbours, the film), in place of the intent translation + Open H3 IR compilation. The default engine since the blind
- * benches of 2026-12-11 (11 clips out of 11, ADR 0002); Open H3 IR stays as a fallback with `CADENCE_MOTEUR_FICHE=h3ir` (or a task's `moteur`).
- * This file is PURE: the skill's input, the checks of its output (facts only: sections, labels, lines word for word, shot timing). */
+ * images, its lines, its neighbours, the film). It won the blind benches of 2026-12-11 against the Open H3 IR compiler (11 clips out of 11, ADR 0002),
+ * which was then removed (2026-12-12). This file is PURE: the skill's input, the checks of its output (facts only: sections, labels, lines word for word,
+ * shot timing). */
 
 export const SKILL_CHEF_OPERATEUR = "chef-operateur";
-
-export type MoteurFiche = "h3ir" | "chef-operateur";
-
-/** The sheet engine of the configuration: the director of photography unless `CADENCE_MOTEUR_FICHE=h3ir` (fallback). */
-export function moteurFiche(env: Record<string, string | undefined> = process.env): MoteurFiche {
-  return env.CADENCE_MOTEUR_FICHE?.trim().toLowerCase() === "h3ir" ? "h3ir" : "chef-operateur";
-}
 
 /** What the brief does not carry and the director of photography needs: the clip's link, its neighbours, the film. */
 export type ContexteChefOperateur = {

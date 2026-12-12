@@ -23,11 +23,9 @@ const SORTIE_ATTENDUE: Record<string, number> = {
   // cut at 160 characters) is counted by its JSON size like the others.
   "references-plan": 400,
   "retouche-prompt": 3000, // the six sections of the prompt, copied back (what does not change is rendered identically)
-  "plan-h3ir": 1500, // the translation of the intent; the compiler, for its part, is counted separately (JETONS_COMPILATEUR_H3IR)
+  // The director of photography with reasoning: 2.7 to 17.2 k output tokens on the bench of 2026-12-11 (worker/h3ir.ts).
+  "plan-h3ir": 12_000,
 };
-/** Open H3 IR (`plan-h3ir`): the Python compiler makes its own calls to the server (image analysis, clip plan, prose), which the translation skill does not
- * count. Estimate to refine on the traces; added to that of the translation to reserve the room for a whole task. */
-export const JETONS_COMPILATEUR_H3IR = 12_000;
 const SORTIE_PAR_DEFAUT = 2000;
 
 /** Tokens a call will occupy in the context: the skill (instructions, examples), the input, the expected output. */

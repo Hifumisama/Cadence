@@ -1,7 +1,6 @@
 import { chargerBriefPlan, type SurchargeBrief } from "../lib/h3ir/brief-clip";
-import { sansGuillemetsDroits, sansGuillemetsDroitsHorsRepliques, type ResultatBrief } from "../lib/h3ir/brief";
-import { compilerAvecRelances, ErreurCompilation, reglagesH3ir, type EnveloppeH3ir, type LanceurPython, type ResultatCompilation } from "../lib/h3ir/compiler";
-import { SKILL_H3IR, SKILL_TRADUCTION, type CompilationReduite, type EntreeH3ir, type ResultatH3ir } from "../lib/h3ir/result";
+import { sansGuillemetsDroitsHorsRepliques, type ResultatBrief } from "../lib/h3ir/brief";
+import { SKILL_H3IR, type EntreeH3ir } from "../lib/h3ir/result";
 import { executerSkill, type OptionsExecution } from "../lib/llm/execute";
 import { messageRetouche, passagesChanges, SKILL_RETOUCHE, verifierRetouche, type EntreeRetouche, type ResultatRetouche, type SortieRetouche } from "../lib/h3ir/retouch";
 import { ORDRE_SECTIONS } from "../lib/clips/prompt";
@@ -9,7 +8,6 @@ import {
   entreeChefOperateur,
   messageAvecDefauts,
   messageChefOperateur,
-  moteurFiche,
   sectionsPropres,
   SKILL_CHEF_OPERATEUR,
   verifierChefOperateur,
@@ -19,16 +17,16 @@ import {
 } from "../lib/h3ir/chef-operateur";
 import { chargerContexteChefOperateur } from "../lib/h3ir/chef-operateur-db";
 
-/** The « clip sheet » task with the Open H3 IR compiler (virtual skill `plan-h3ir`, no folder under agents/skills): launched by `traiterTacheLlm`
- * in place of `executerSkill`. Three steps, under the same GPU lock as an ordinary LLM call:
- *  1. the clip's brief (lib/h3ir/brief-clip.ts): refused → the run fails with the reason, nothing is written;
- *  2. the intent is translated into English by the skill `traduction-intent` (once, not at each retry);
- *  3. the compilation, with seed retries (lib/h3ir/compiler.ts).
- * The result is what is stored in `agent_runs.resultat` (BriefIn sent, original and translated intent, reduced envelope, attempts); the conversion into
- * a sheet is done separately (worker/agents/postProcessing.ts, lib/h3ir/conversion.ts). */
+/** The « clip sheet » task (virtual skill `plan-h3ir`, historical name, no folder under agents/skills): launched by `traiterTacheLlm` in place of
+ * `executerSkill`, under the same GPU lock as an ordinary LLM call:
+ *  1. « partir de cet essai »: the attempt's prompt is retouched (skill `retouche-prompt`); a « refonte » goes on to step 2;
+ *  2. the clip's brief (lib/h3ir/brief-clip.ts): refused → the run fails with the reason, nothing is written;
+ *  3. the director of photography (skill `chef-operateur`) writes the whole prompt.
+ * The result is what is stored in `agent_runs.resultat`; the conversion into a sheet is done separately (worker/agents/postProcessing.ts,
+ * lib/h3ir/conversion.ts). */
 
-export { SKILL_H3IR, SKILL_TRADUCTION };
-export type { CompilationReduite, EntreeH3ir, ResultatH3ir };
+export { SKILL_H3IR };
+export type { EntreeH3ir };
 
 export type DepsH3ir = {
   executer?: typeof executerSkill;
@@ -38,8 +36,6 @@ export type DepsH3ir = {
     options: { shots?: number | null; creativity?: string | null },
     surcharge?: SurchargeBrief,
   ) => Promise<ResultatBrief | null>;
-  lancer?: LanceurPython;
-  env?: Record<string, string | undefined>;
   /** The director of photography's context (lib/h3ir/chef-operateur-db.ts). */
   contexteChef?: (projectId: number, planUuid: string) => Promise<ContexteChefOperateur | null>;
 };
@@ -63,7 +59,6 @@ export function lireEntreeH3ir(entree: unknown): EntreeH3ir {
   const r = e.reglagesPlan;
   const reglagesPlan = r && typeof r.creativite === "string" ? { creativite: r.creativite } : null;
   const retouche = lireRetouche(e.retouche);
-  const moteur = e.moteur === "chef-operateur" || e.moteur === "h3ir" ? e.moteur : null;
   return {
     planUuid: e.planUuid,
     shots: e.shots ?? null,
@@ -73,7 +68,6 @@ export function lireEntreeH3ir(entree: unknown): EntreeH3ir {
     ...(references && references.ajouter.length + references.retirer.length > 0 ? { references } : {}),
     ...(reglagesPlan ? { reglagesPlan } : {}),
     ...(retouche ? { retouche } : {}),
-    ...(moteur ? { moteur } : {}),
   };
 }
 
@@ -86,8 +80,8 @@ function lireRetouche(v: unknown): EntreeRetouche | null {
 }
 
 /** « Partir de cet essai »: the instruction is played on the attempt's prompt (skill `retouche-prompt`). Two attempts (the second receives the defects of the first);
- * `null` when the skill judges that everything must be redone: the compilation then takes over. A retouch that stays invalid fails with its defects: better to say so
- * than to recompile silently and lose the render we start from. */
+ * `refonte` when the skill judges that everything must be redone: the director of photography then takes over. A retouch that stays invalid fails with its defects: better to say so
+ * than to rewrite silently and lose the render we start from. */
 async function retoucherPrompt(
   e: EntreeRetouche,
   run: { projectId: number; planUuid: string },
@@ -128,37 +122,23 @@ async function retoucherPrompt(
   throw new Error(`La retouche du prompt de l'essai n°${e.numeroRendu} n'est pas valable : ${defauts.join(" ; ")}. Rien n'a été écrit.`);
 }
 
-/** Reduces the envelope: the whole prompt is redundant (the sections rebuild it), the rest serves the sheet and understanding a failure. */
-export function reduireEnveloppe(e: EnveloppeH3ir): CompilationReduite {
-  return {
-    status: e.status ?? null,
-    source: e.source ?? null,
-    mode: e.ir?.mode ?? null,
-    promptTokens: e.ir?.prompt_tokens ?? null,
-    sections: e.ir?.sections ?? {},
-    manifest: e.ir?.manifest ?? [],
-    diagnostics: e.ir?.diagnostics ?? [],
-    dureeEffectiveSecondes: e.ir?.target?.effective_seconds ?? null,
-  };
-}
-
 export async function executerH3ir(
   run: { projectId: number | null; entree: unknown },
   options: OptionsH3ir,
   deps: DepsH3ir = {},
-): Promise<{ json: ResultatH3ir | ResultatRetouche | ResultatChefOperateur; modele: string; usage: { entree: number; sortie: number } }> {
+): Promise<{ json: ResultatRetouche | ResultatChefOperateur; modele: string; usage: { entree: number; sortie: number } }> {
   if (run.projectId == null) throw new Error("Tâche Open H3 IR sans projet.");
   const entree = lireEntreeH3ir(run.entree);
   const executer = deps.executer ?? executerSkill;
   const charger = deps.charger ?? chargerBriefPlan;
 
-  // Starting from an attempt: we retouch its prompt. Only a « refonte » (or the absence of a prompt) leaves room for the compilation.
+  // Starting from an attempt: we retouch its prompt. Only a « refonte » leaves room for the director of photography.
   let usageRetouche = { entree: 0, sortie: 0 };
   if (entree.retouche) {
     const r = await retoucherPrompt(entree.retouche, { projectId: run.projectId, planUuid: entree.planUuid }, options, executer);
     if ("resultat" in r) return { json: r.resultat, modele: r.modele, usage: r.usage };
     usageRetouche = r.usage;
-    options.surEtape?.(`Le prompt de l'essai ne se retouche pas (${r.refonte}) : recompilation.`);
+    options.surEtape?.(`Le prompt de l'essai ne se retouche pas (${r.refonte}) : le chef opérateur reprend le plan.`);
   }
 
   options.surEtape?.("Préparation du brief…");
@@ -176,60 +156,9 @@ export async function executerH3ir(
   if (!r.brief) throw new Error(r.refus ?? "Le brief Open H3 IR est refusé.");
   const brief = r.brief;
 
-  // The director of photography writes the whole prompt instead of the translation + compilation (ADR 0002: the default engine; `h3ir` = fallback).
-  if ((entree.moteur ?? moteurFiche(deps.env ?? process.env)) === "chef-operateur") {
-    const c = await ecrireAvecChefOperateur({ projectId: run.projectId, planUuid: entree.planUuid }, { ...r, brief }, options, executer, deps.contexteChef ?? chargerContexteChefOperateur);
-    return { ...c, usage: { entree: c.usage.entree + usageRetouche.entree, sortie: c.usage.sortie + usageRetouche.sortie } };
-  }
-
-  // The config is read BEFORE the LLM: a missing Python fails straight away, without having taken the GPU for nothing.
-  const reglages = reglagesH3ir(options.modele, deps.env ?? process.env);
-
-  options.surEtape?.("Traduction de l'intent en anglais…");
-  const intentFrancais = brief.intent;
-  const traduction = await executer(SKILL_TRADUCTION, intentFrancais, {
-    projectId: run.projectId,
-    modele: options.modele,
-    temperature: 0.1,
-    signal: options.signal,
-    enregistrer: options.enregistrer,
-  });
-  const intentAnglais = nettoyerIntent((traduction.json as { intent?: unknown }).intent);
-  if (!intentAnglais) throw new ErreurCompilation("La traduction de l'intent est vide.");
-
-  const compilation: ResultatCompilation = await compilerAvecRelances(
-    { ...brief, intent: intentAnglais },
-    {
-      reglages,
-      signal: options.signal,
-      lancer: deps.lancer,
-      surTentative: (n, sur) => options.surEtape?.(`Compilation Open H3 IR (essai ${n}/${sur})… une à deux minutes par essai.`),
-    },
-  );
-
-  return {
-    json: {
-      moteur: "h3ir",
-      planUuid: entree.planUuid,
-      brief: { ...brief, intent: intentAnglais, seed: compilation.seedUtilisee },
-      intentFrancais,
-      intentAnglais,
-      liens: r.liens,
-      avertissements: r.avertissements,
-      compilation: reduireEnveloppe(compilation.enveloppe),
-      fichiers: compilation.fichiers,
-      tentatives: compilation.tentatives,
-      seedUtilisee: compilation.seedUtilisee,
-      modeleTraduction: traduction.modele,
-    },
-    modele: traduction.modele,
-    usage: { entree: traduction.usage.entree + usageRetouche.entree, sortie: traduction.usage.sortie + usageRetouche.sortie },
-  };
-}
-
-/** The translated text, ready for the compiler: a straight quote would be read there as text to display on screen. */
-export function nettoyerIntent(brut: unknown): string {
-  return typeof brut === "string" ? sansGuillemetsDroits(brut).trim() : "";
+  // The director of photography writes the whole prompt (ADR 0002; the Open H3 IR compiler was removed on 2026-12-12).
+  const c = await ecrireAvecChefOperateur({ projectId: run.projectId, planUuid: entree.planUuid }, { ...r, brief }, options, executer, deps.contexteChef ?? chargerContexteChefOperateur);
+  return { ...c, usage: { entree: c.usage.entree + usageRetouche.entree, sortie: c.usage.sortie + usageRetouche.sortie } };
 }
 
 /** The director of photography (skill `chef-operateur`): the whole prompt of the clip from its brief and context. Two attempts, the second receives the

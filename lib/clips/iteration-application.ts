@@ -39,7 +39,7 @@ export async function appliquerIterationEtGenererCore(
   if (decision.action === "attendre") return { ok: false, erreur: "L'agent n'a pas encore fini de répondre." };
   if (decision.action === "echec") return { ok: false, erreur: decision.erreur };
   if (decision.action === "rien") return { ok: false, erreur: decision.message };
-  if (decision.action === "reecrire") return { ok: false, erreur: "Cette correction se recompile par Open H3 IR : relance-la depuis « Itérer »." };
+  if (decision.action === "reecrire") return { ok: false, erreur: "Cette correction se réécrit par le chef opérateur : relance-la depuis « Itérer »." };
 
   const enFile = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.planId, planId), inArray(jobs.statut, ["en_attente", "en_cours"]))).limit(1);
   if (enFile.length > 0) return { ok: false, erreur: "Un essai est déjà en file ou en cours sur ce plan : rien n'a été appliqué." };

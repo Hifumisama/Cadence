@@ -39,8 +39,8 @@ import { prochaineGenerationEnAttente, traiterGenerationImage } from "./images";
 import { preparerRaccord } from "./continuity";
 import { decharger, llmJoignable } from "./llamaSwap";
 import { echouerAppelsEnAttente, prochaineTacheLlmEnAttente, traiterTacheLlm } from "./llm";
-import { SKILL_H3IR, SKILL_TRADUCTION } from "./h3ir";
-import { JETONS_COMPILATEUR_H3IR } from "../lib/llm/budget-context";
+import { SKILL_H3IR } from "./h3ir";
+import { SKILL_CHEF_OPERATEUR } from "../lib/h3ir/chef-operateur";
 import { attenteDepassee, effacerSonde, noterSonde } from "./availability";
 import { piloterCreations } from "../lib/agents/creation-db";
 import { projetEnCreation } from "./creation";
@@ -398,8 +398,8 @@ async function traiterProchaineTache(voie: Voie): Promise<boolean> {
   ]);
   // Parallel calls share the server's context: it is only taken if it fits next to those in flight (lib/llm/budget-context.ts).
   // The room is reserved right away (no `await` between the test and the reservation) and returned at the end of the turn, whatever it is.
-  // `plan-h3ir` (Open H3 IR) has no skill folder: we count that of its translation (the Python compiler adds its own calls, see JETONS_COMPILATEUR_H3IR).
-  const run = runBrut && budgetContexte.reserver(runBrut.id, estimerContexte(runBrut.skill, chargerSkill(runBrut.skill === SKILL_H3IR ? SKILL_TRADUCTION : runBrut.skill).jetonsEstimes + (runBrut.skill === SKILL_H3IR ? JETONS_COMPILATEUR_H3IR : 0), runBrut.entree)) ? runBrut : null;
+  // `plan-h3ir` (the clip sheet) has no skill folder: we count that of the director of photography, who writes it.
+  const run = runBrut && budgetContexte.reserver(runBrut.id, estimerContexte(runBrut.skill, chargerSkill(runBrut.skill === SKILL_H3IR ? SKILL_CHEF_OPERATEUR : runBrut.skill).jetonsEstimes, runBrut.entree)) ? runBrut : null;
   let parti = false; // the call was actually sent: its context stays in the server's cache
   try {
 
