@@ -1,11 +1,11 @@
 import { decouperSections, ORDRE_SECTIONS, validerPromptColle, type NomSection } from "../clips/prompt";
 import { normaliserReplique, separerDescription } from "./brief";
 
-/** « Partir de cet essai »: the directive plays on the PROMPT of the attempt (`jobs.prompt_utilise`), not on a recompilation. The skill `retouche-prompt`
- * (agents/skills/retouche-prompt) makes the smallest retouch of it; this file, PURE, prepares its input and checks its output (labels, lines word for word,
+/** « Partir de cet essai »: the directive plays on the PROMPT of the attempt (`jobs.prompt_utilise`), not on a recompilation. The skill `chef-operateur-retouche`
+ * (agents/skills/chef-operateur-retouche) makes the smallest retouch of it; this file, PURE, prepares its input and checks its output (labels, lines word for word,
  * extent of the retouch). The worker calls it from worker/h3ir.ts; if the skill judges that everything must be redone (`refonte`), the Open H3 IR compilation takes over. */
 
-export const SKILL_RETOUCHE = "retouche-prompt";
+export const SKILL_RETOUCHE = "chef-operateur-retouche";
 
 export type SectionsPrompt = Record<NomSection, string>;
 

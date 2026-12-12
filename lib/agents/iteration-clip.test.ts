@@ -67,7 +67,7 @@ const erreurs = (s: SortieIterationPlan, c = ctx()) => controlerSortieIterationP
 const alertes = (s: SortieIterationPlan, c = ctx()) => controlerSortieIterationPlan(s, c).filter((x) => x.niveau === "alerte").map((x) => x.regle);
 
 test("le schéma de sortie accepte des décisions types (réglage, intent, références, durée, manquants) et refuse l'ancien contrat", () => {
-  const schema = chargerSkill("iteration-plan").schema;
+  const schema = chargerSkill("assistant-realisateur").schema;
   const v = valider(schema, sortie({ entreeLexique: { symptome: "caméra posée", cause: "créativité sobre", formulationQuiTient: "creativity bold" } }));
   assert.ok(v.ok, v.ok ? "" : v.erreurs.join(" ; "));
   const tout = sortie({}, {
@@ -89,16 +89,16 @@ test("le schéma de sortie accepte des décisions types (réglage, intent, réf�
 });
 
 test("le schéma liste exactement les valeurs de réglage de lib/h3ir/settings.ts", () => {
-  const brut = JSON.parse(readFileSync(join(process.cwd(), "agents/skills/iteration-plan/assets/sortie.schema.json"), "utf-8"));
+  const brut = JSON.parse(readFileSync(join(process.cwd(), "agents/skills/assistant-realisateur/assets/sortie.schema.json"), "utf-8"));
   const r = brut.properties.decisions.properties.reglages.properties;
   assert.deepEqual(r.creativite.enum.filter((v: unknown) => v !== null), [...CREATIVITES]);
   assert.equal("styleMiseEnScene" in r, false, "le style de mise en scène n'existe plus (ADR 0001)");
 });
 
 test("le skill est générique (aucun nom de projet) et lit sa propre copie du lexique", () => {
-  const s = chargerSkill("iteration-plan");
-  assert.ok(s.fichiers.some((f) => f.endsWith("iteration-plan/references/guide-lexique-diagnostic.md")));
-  assert.ok(!s.fichiers.some((f) => f.endsWith("h3-lexique-corrections.md")), "iteration-plan lit sa copie du lexique, pas l'original");
+  const s = chargerSkill("assistant-realisateur");
+  assert.ok(s.fichiers.some((f) => f.endsWith("assistant-realisateur/references/guide-lexique-diagnostic.md")));
+  assert.ok(!s.fichiers.some((f) => f.endsWith("h3-lexique-corrections.md")), "assistant-realisateur lit sa copie du lexique, pas l'original");
   assert.ok(!/avatar|katara|aang/i.test(s.systeme));
 });
 
@@ -261,7 +261,7 @@ test("le contrôleur du worker lit l'entrée du skill (références, registre av
   assert.equal(c.dureeReelleSecondes, 6.04);
   assert.deepEqual(c.reglages, { creativite: "extreme" });
   assert.equal(c.registre!.find((a) => a.code === "PROP_lampe")!.image, false);
-  const controler = controleurPourSkill("iteration-plan", entree)!;
+  const controler = controleurPourSkill("assistant-realisateur", entree)!;
   assert.deepEqual(controler(sortie({}, { reglages: { creativite: "balanced" } })), []);
   assert.deepEqual(controler(sortie({ confiance: "faible" }, { references: { ajouter: ["PROP_lampe"], retirer: [] } })), [], "une alerte ne renvoie pas");
   const msgs = controler(sortie({}, { references: { ajouter: ["PROP_inventee"], retirer: [] } }));

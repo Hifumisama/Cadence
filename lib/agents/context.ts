@@ -118,7 +118,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
   // A character or set state is an edit of its parent's image (forced by the code, lib/assets/asset-state.ts): the skill writes an edit.
   const methode = parent && editionImposee(asset) ? "edition" : asset.methodeGeneration;
   return {
-    skill: "prompt-asset",
+    skill: "concept-artist",
     variante: variantePromptAsset({ methodeGeneration: methode }),
     contexte: ctx,
     entree: {
@@ -138,7 +138,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
   };
 }
 
-/** The `prompt-asset` input for a REGISTRY asset (step 2): an existing asset goes through
+/** The `concept-artist` input for a REGISTRY asset (step 2): an existing asset goes through
  * `entreePromptAsset` (its description, its parent, its clips); an asset to create gets the same shape,
  * built from the brief's description. A master is always a generation: we only
  * load its guide. */
@@ -164,7 +164,7 @@ export async function entreePromptAssetCandidat(
   const details = detailsDuBrief(contenu, cand);
   const couleurs = couleursValidees(contenu, cand);
   return {
-    skill: "prompt-asset",
+    skill: "concept-artist",
     variante: "generation",
     contexte: [
       { type: "asset", libelle: `${cand.code} · description issue du brief`, ref: cand.code },
@@ -352,7 +352,7 @@ export async function entreeScenarioEpisode(
   ];
   const sceneVue = (s: typeof sceneAvant) => (s ? { titre: s.titre, fonction: s.fonction ?? "", ambiance: (s.ambiance ?? "").trim() } : null);
   return {
-    skill: "scenario-episode",
+    skill: "scenariste-episode",
     contexte,
     sceneVoisineId: options.place ? null : (voisinAvant?.sceneId ?? voisinApres?.sceneId ?? null),
     entree: {
@@ -420,7 +420,7 @@ export async function entreeTraitement(
   };
 }
 
-/** The `scene` of the `scenario-scene` input: the scene and its treatment (`i`: its rank from 0, `n`: the episode's scene count). Pure, tested. */
+/** The `scene` of the `scenariste-scene` input: the scene and its treatment (`i`: its rank from 0, `n`: the episode's scene count). Pure, tested. */
 export function sceneDeScenarioScene(sc: { titre: string; fonction: string | null; ambiance: string | null }, t: TraitementScene, i: number, n: number) {
   return {
     titre: sc.titre,
@@ -437,7 +437,7 @@ export function sceneDeScenarioScene(sc: { titre: string; fonction: string | nul
   };
 }
 
-/** The `scenario-scene` input (step E): ONE scene of an episode, written from its treatment. The start of the input (episode, brief, registry, the author's words,
+/** The `scenariste-scene` input (step E): ONE scene of an episode, written from its treatment. The start of the input (episode, brief, registry, the author's words,
  * the episode's treatment) is the same for all scenes: it goes into the cache. The scene and its neighbours (PLANNED entry and exit states: the scenes
  * are written in parallel, none reads the other's text) come after. Null if the scene is not in the project or has no treatment. */
 export async function entreeScenarioScene(
@@ -474,7 +474,7 @@ export async function entreeScenarioScene(
     ...(paroles.length ? [{ type: "brief" as const, libelle: `Paroles de l'auteur (${paroles.length} message${paroles.length > 1 ? "s" : ""} de sa conception)` }] : []),
   ];
   return {
-    skill: "scenario-scene",
+    skill: "scenariste-scene",
     contexte,
     episodeId: sc.episodeId,
     entree: {
@@ -508,7 +508,7 @@ export async function entreeCorrectionPlan(db: Db, projectId: number, planUuid: 
     ...c.contexteBrief,
   ];
   return {
-    skill: "scenario-episode",
+    skill: "scenariste-episode",
     contexte,
     plan: { uuid: p.uuid, titre: p.titre, episodeId: p.episodeId },
     entree: {
@@ -524,7 +524,7 @@ export async function entreeCorrectionPlan(db: Db, projectId: number, planUuid: 
   };
 }
 
-/** The input of the small `references-plan` skill for a clip, with the code's choice (`choix`): the caller posts the task ONLY if `choix.suffit` is false
+/** The input of the small `accessoiriste` skill for a clip, with the code's choice (`choix`): the caller posts the task ONLY if `choix.suffit` is false
  * (otherwise the code's references are enough). Posted by a clip's preparation (lib/agents/service-clips.ts, `genererReferencesPlan`). `assetsProposesParLeLot`:
  * the assets an ongoing inventory is about to create (the skill may cite them, never propose them again). `null` if the clip is not in this project. */
 export async function entreeReferencesPlan(
@@ -587,7 +587,7 @@ async function historiqueDuPlan(db: Db, projectId: number, planId: number) {
     .select({ id: propositions.id, createdAt: propositions.createdAt, appliedAt: propositions.appliedAt, statut: propositions.statut, consigne: propositions.consigne, resultat: agentRuns.resultat, entree: agentRuns.entree, demandeId: agentRuns.demandeId })
     .from(propositions)
     .leftJoin(agentRuns, eq(agentRuns.id, propositions.runId))
-    .where(and(eq(propositions.projectId, projectId), eq(propositions.skill, "iteration-plan"), eq(propositions.portee, "plan"), eq(propositions.cibleId, planId)));
+    .where(and(eq(propositions.projectId, projectId), eq(propositions.skill, "assistant-realisateur"), eq(propositions.portee, "plan"), eq(propositions.cibleId, planId)));
   const demandesIds = [...new Set(lues.map((p) => p.demandeId).filter((d): d is number => d != null))];
   const recompilees = demandesIds.length
     ? await db
@@ -616,8 +616,8 @@ async function historiqueDuPlan(db: Db, projectId: number, planId: number) {
   );
 }
 
-/** The `iteration-plan` input for ONE clip that has a render (routing by clip state, 2026-10-02: without a render, no
- * blind correction). See agents/skills/iteration-plan/SKILL.md, "Ce que tu reçois":
+/** The `assistant-realisateur` input for ONE clip that has a render (routing by clip state, 2026-10-02: without a render, no
+ * blind correction). See agents/skills/assistant-realisateur/SKILL.md, "Ce que tu reçois":
  * - `plan` (title, intent, wanted duration, fps), `promptActuel` (the six STORED sections, labels included);
  * - `references`: each label of the clip → asset, role, retention;
  * - `retourVisionnage` (required), `historique`;
@@ -705,7 +705,7 @@ export async function entreeIterationPlan(
     ...(apres ? [{ type: "plan" as const, libelle: `Plan suivant · ${apres.titre} (lecture seule, pour le raccord)`, ref: apres.uuid }] : []),
   ];
   return {
-    skill: "iteration-plan",
+    skill: "assistant-realisateur",
     contexte,
     plan: { id: p.id, uuid: p.uuid, titre: p.titre },
     entree: {

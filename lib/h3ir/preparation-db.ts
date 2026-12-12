@@ -116,7 +116,7 @@ export async function registreCodesTypes(d: Db, projectId: number): Promise<{ co
   return d.select({ code: assets.code, type: assets.type }).from(assets).where(and(eq(assets.projectId, projectId), horsAffiches));
 }
 
-/** At APPLICATION of a `references-plan` proposal (in its transaction, after the missing ones are created): the skill's references, created assets
+/** At APPLICATION of a `accessoiriste` proposal (in its transaction, after the missing ones are created): the skill's references, created assets
  * included, are written onto the clip (`remplacer` if the request asked for it). Never the `plans` table. */
 export async function ecrireReferencesDuSkill(d: Db, propositionId: number, runId: number | null): Promise<void> {
   if (runId == null) return;

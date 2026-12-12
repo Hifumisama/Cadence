@@ -8,7 +8,7 @@ import { entreePromptAffiche, promptPasseAffiche } from "./poster";
 import { entreePromptAsset, type EntreeSkill } from "./context";
 import type { Db } from "./appliers/common";
 
-/** An attempt launched from an asset's sheet (2026-10-15): the user writes an INSTRUCTION in French; the `prompt-asset` skill translates it
+/** An attempt launched from an asset's sheet (2026-10-15): the user writes an INSTRUCTION in French; the `concept-artist` skill translates it
  * into a prompt for the model (MiniMax H3 Image: a generation without a base image, an edit with one); the attempt then enters the image queue. Like the clap
  * poster (lib/agents/poster-clap.ts), this is an LLM task whose result starts the generation, without going through a proposal to review. */
 
@@ -35,7 +35,7 @@ export async function entreeEssaiAsset(
   },
 ): Promise<EntreeSkill | null> {
   const methode = methodeDEssai(p.images.length > 0);
-  // A presentation poster: the `prompt-asset` skill in its `affiche` variant, with the forced method. Starting from a poster already
+  // A presentation poster: the `concept-artist` skill in its `affiche` variant, with the forced method. Starting from a poster already
   // made (a base image), it is a retouch: an ordinary edit prompt, without the composition fields.
   const [asset] = await db.select({ type: assets.type }).from(assets).where(and(eq(assets.id, assetId), eq(assets.projectId, projectId)));
   if (asset?.type === TYPE_AFFICHE) {

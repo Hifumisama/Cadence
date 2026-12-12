@@ -1,11 +1,11 @@
 ---
-name: iteration-plan
+name: assistant-realisateur
 description: Analyse the user's instruction on a rendered video plan, diagnose the cause, and decide the smallest change to the plan's sources of truth (intent, duration, reference images, and whether the plan is a temps fort); the video prompt is then rewritten from them by the director of photography.
 metadata:
   language: instructions in English; output language per field (see "Output language")
 ---
 
-# iteration-plan — decide what changes after viewing a plan
+# assistant-realisateur — decide what changes after viewing a plan
 
 A video render of the plan came back and the user watched it: something does not match the intention. You **diagnose** the cause and **decide** what changes on the plan. You do **not** write the video prompt: the director of photography rewrites it from what you decide, every time, and writes your decisions together with the new prompt. The previous attempt stays available to the user.
 

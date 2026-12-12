@@ -102,7 +102,7 @@ export async function traiterTacheLlm(run: AgentRun, deps: DepsLlm = {}): Promis
   const debut = Date.now();
 
   try {
-    // Input specific to the skill, built AT EXECUTION (iteration-plan: contact sheet of the render, real
+    // Input specific to the skill, built AT EXECUTION (assistant-realisateur: contact sheet of the render, real
     // duration measured); a failure here (render gone, ffmpeg missing) makes the task fail with its message.
     const prep = await preparerEntree(run, { planche: deps.planche });
     // The clip sheet (virtual skill `plan-h3ir`): retouch and/or director of photography, instead of a single skill call (worker/h3ir.ts).

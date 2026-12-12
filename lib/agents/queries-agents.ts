@@ -300,7 +300,7 @@ async function versVueProposition(brute: typeof propositions.$inferSelect): Prom
   }
   // Correction after viewing: the diagnosis lives in the task's result (it exists even without a write).
   let diagnostic: VueProposition["diagnostic"] = null;
-  if (p.skill === "iteration-plan" && p.runId != null) {
+  if (p.skill === "assistant-realisateur" && p.runId != null) {
     const [run] = await db.select({ resultat: agentRuns.resultat, entree: agentRuns.entree }).from(agentRuns).where(eq(agentRuns.id, p.runId));
     diagnostic = diagnosticIteration(run?.resultat ?? null, run?.entree);
   }

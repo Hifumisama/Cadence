@@ -17,7 +17,7 @@ import { nouvelleProposition } from "./service-proposals";
 async function entreePourConversation(conv: ConversationRow, consigne: string, position?: Position, retour?: string, sceneId?: number, place?: PlaceScene): Promise<{ entree: EntreeSkill; options: Record<string, unknown> } | { erreur: string }> {
   const cibleId = conv.cibleId;
   if (conv.portee === "asset" && cibleId != null) {
-    // A project's or episode's poster is a hidden asset: the `prompt-asset` skill, `affiche` variant, same review path.
+    // A project's or episode's poster is a hidden asset: the `concept-artist` skill, `affiche` variant, same review path.
     const [cibleAsset] = await db.select({ type: assets.type }).from(assets).where(and(eq(assets.id, cibleId), eq(assets.projectId, conv.projectId)));
     if (cibleAsset?.type === TYPE_AFFICHE) {
       const a = await entreePromptAffiche(db, conv.projectId, cibleId, consigne, retour);

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of the iteration-plan agent: a diagnosis and the decisions on the plan's sources of truth (the video prompt is recompiled from them)",
+  "title": "Output of the assistant-realisateur agent: a diagnosis and the decisions on the plan's sources of truth (the video prompt is recompiled from them)",
   "type": "object",
   "additionalProperties": false,
   "required": [

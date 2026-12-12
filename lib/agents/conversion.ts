@@ -13,7 +13,7 @@ import type { Avertissement, PlaceScene, Position } from "./types";
  * call to the model. Pure, tested. The enrichment (current state, overwrite, scope) comes
  * afterwards, from the appliers. */
 
-// --- prompt-asset -----------------------------------------------------------
+// --- concept-artist -----------------------------------------------------------
 
 export type SortiePromptAsset = {
   promptGeneration: string;
@@ -44,7 +44,7 @@ export function depuisPromptAsset(sortie: SortiePromptAsset, asset: AssetCourant
   // A character or set state starts from its parent's image, whatever the skill recommends.
   const imposee = editionImposee(asset);
   const methode = imposee ? "edition" : sortie.methode;
-  // A character or a set is a reference sheet that the model designs entirely (agents/skills/prompt-asset): its prompt is kept as written.
+  // A character or a set is a reference sheet that the model designs entirely (agents/skills/concept-artist): its prompt is kept as written.
   const apres: Record<string, unknown> = { promptGeneration: sortie.promptGeneration };
   if (methode !== (asset.methodeGeneration ?? "generation")) apres.methodeGeneration = methode;
   const avertissements = avertissementsRemarques(sortie.remarques ?? []);
@@ -110,7 +110,7 @@ const liaisonDe = (p: { liaison?: string }): { liaison?: string } => (estLiaison
  * (the user may have set it by hand: a new screenplay never clears it). */
 const tempsFortDe = (p: { tempsFort?: boolean }): { creativite?: string } => (p.tempsFort === true ? { creativite: CREATIVITE_TEMPS_FORT } : {});
 
-// --- scenario-episode -------------------------------------------------------
+// --- scenariste-episode -------------------------------------------------------
 
 export type SortieScenarioEpisode = {
   episode: { titre: string; resume: string };
@@ -131,7 +131,7 @@ export type SortieScenarioEpisode = {
       /** Link with the previous clip (lib/clips/clip-link.ts): absent from an older screenplay, in which case the clip's link does not change. */
       liaison?: string;
       dureeSecondes: number;
-      /** The clip that carries the film's strong moment (skill `scenario-scene`): compiled at the far end of every choice. Absent = a normal clip. */
+      /** The clip that carries the film's strong moment (skill `scenariste-scene`): compiled at the far end of every choice. Absent = a normal clip. */
       tempsFort?: boolean;
     }[];
   }[];
@@ -331,7 +331,7 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
   return changements;
 }
 
-// --- traitement-episode and scenario-scene (step E: a feature film's screenplay, scene by scene) ---------------------
+// --- traitement-episode and scenariste-scene (step E: a feature film's screenplay, scene by scene) ---------------------
 
 export type SortieTraitement = {
   scenes: {
@@ -522,7 +522,7 @@ export function depuisSceneAInserer(
 }
 
 /** A single clip to correct (scope `plan`): its description and duration, from the output of the
- * `scenario-episode` skill restricted to this clip. */
+ * `scenariste-episode` skill restricted to this clip. */
 export function depuisCorrectionPlan(sortie: SortieScenarioEpisode, plan: { uuid: string; titre: string }): ChangementBrut[] {
   const p = sortie.scenes[0]?.plans[0];
   if (!p) return [];
@@ -557,7 +557,7 @@ export function suffixeDeCode(code: string): string {
 }
 
 
-// --- prompt-asset, affiche variant (presentation poster of a project or an episode) ---------------
+// --- concept-artist, affiche variant (presentation poster of a project or an episode) ---------------
 
 /** Same output as `SortiePromptAsset` (`remarques` as `{type, message}`); a remark as a plain string (old format) is still read. */
 export type SortiePromptAffiche = {

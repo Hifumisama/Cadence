@@ -31,7 +31,7 @@ export async function lancerDemandeIteration(
   const iterations = await db
     .select({ id: demandes.id, statut: demandes.statut, cibleId: demandes.cibleId })
     .from(demandes)
-    .where(and(eq(demandes.type, "iteration-plan"), inArray(demandes.statut, ["en_cours", "en_attente"])));
+    .where(and(eq(demandes.type, "assistant-realisateur"), inArray(demandes.statut, ["en_cours", "en_attente"])));
   const dejaSurCePlan = iterations.find((d) => d.cibleId === conv.cibleId);
   if (dejaSurCePlan) {
     return ERR(
@@ -47,7 +47,7 @@ export async function lancerDemandeIteration(
       .insert(demandes)
       .values({
         projectId: conv.projectId,
-        type: "iteration-plan",
+        type: "assistant-realisateur",
         cibleType: "plan",
         cibleId: conv.cibleId,
         statut: "en_attente",
@@ -62,7 +62,7 @@ export async function lancerDemandeIteration(
   try {
     const [d] = await db
       .insert(demandes)
-      .values({ projectId: conv.projectId, type: "iteration-plan", cibleType: "plan", cibleId: conv.cibleId, etapes: etapesIterationPlan(), contexte })
+      .values({ projectId: conv.projectId, type: "assistant-realisateur", cibleType: "plan", cibleId: conv.cibleId, etapes: etapesIterationPlan(), contexte })
       .returning({ id: demandes.id, uuid: demandes.uuid });
     demande = d!;
   } catch {
@@ -84,7 +84,7 @@ export async function modifierConsigneIteration(demandeId: number, texte: string
   if (!t) return ERR("Écris d'abord ce que tu veux changer.");
   if (t.length > MAX_CONSIGNE) return ERR(`Ta consigne est trop longue (${MAX_CONSIGNE} caractères au plus).`);
   const [d] = await db.select().from(demandes).where(eq(demandes.id, demandeId));
-  if (!d || d.type !== "iteration-plan") return ERR("Cette itération n'existe plus.");
+  if (!d || d.type !== "assistant-realisateur") return ERR("Cette itération n'existe plus.");
   if (d.statut !== "en_attente") return ERR("Cette itération a déjà démarré : sa consigne est partie à l'agent, elle n'est plus modifiable.");
   // The condition on the status closes the window where the pilot starts it between the read and the write.
   const r = await db
@@ -101,7 +101,7 @@ export async function iterationDuPlan(planId: number): Promise<{ demandeId: numb
   const [d] = await db
     .select()
     .from(demandes)
-    .where(and(eq(demandes.type, "iteration-plan"), eq(demandes.cibleType, "plan"), eq(demandes.cibleId, planId), inArray(demandes.statut, ["en_cours", "en_attente"])))
+    .where(and(eq(demandes.type, "assistant-realisateur"), eq(demandes.cibleType, "plan"), eq(demandes.cibleId, planId), inArray(demandes.statut, ["en_cours", "en_attente"])))
     .orderBy(asc(demandes.statut), desc(demandes.id)) // « en_attente » before « en_cours » alphabetically: only one can be in progress, we prefer that one if both exist
     .limit(2);
   if (!d) return null;
@@ -113,7 +113,7 @@ export async function iterationEnAttenteDuPlan(planId: number): Promise<{ demand
   const [d] = await db
     .select()
     .from(demandes)
-    .where(and(eq(demandes.type, "iteration-plan"), eq(demandes.cibleType, "plan"), eq(demandes.cibleId, planId), eq(demandes.statut, "en_attente")))
+    .where(and(eq(demandes.type, "assistant-realisateur"), eq(demandes.cibleType, "plan"), eq(demandes.cibleId, planId), eq(demandes.statut, "en_attente")))
     .limit(1);
   return d ? { demandeId: d.id, consigne: lireContexte(d).consigne } : null;
 }
@@ -125,7 +125,7 @@ export async function deplacerIterationEnAttente(demandeId: number, sens: -1 | 1
     const file = await tx
       .select({ id: demandes.id, createdAt: demandes.createdAt })
       .from(demandes)
-      .where(and(eq(demandes.type, "iteration-plan"), eq(demandes.statut, "en_attente")))
+      .where(and(eq(demandes.type, "assistant-realisateur"), eq(demandes.statut, "en_attente")))
       .orderBy(asc(demandes.createdAt), asc(demandes.id));
     const i = file.findIndex((x) => x.id === demandeId);
     if (i < 0) return ERR("Cette itération a déjà démarré ou n'est plus en file.");
@@ -143,9 +143,9 @@ export async function deplacerIterationEnAttente(demandeId: number, sens: -1 | 1
 /** Starts the oldest waiting iteration when none is in progress any more: this is where the agent's task is posted, with the
  * instruction as it IS AT THIS MOMENT (editable until then). A failure (plan without a render…) ends it in error without blocking the following ones. */
 export async function demarrerProchaineIteration(): Promise<boolean> {
-  const [enCours] = await db.select({ id: demandes.id }).from(demandes).where(and(eq(demandes.type, "iteration-plan"), eq(demandes.statut, "en_cours"))).limit(1);
+  const [enCours] = await db.select({ id: demandes.id }).from(demandes).where(and(eq(demandes.type, "assistant-realisateur"), eq(demandes.statut, "en_cours"))).limit(1);
   if (enCours) return false;
-  const file = await db.select().from(demandes).where(and(eq(demandes.type, "iteration-plan"), eq(demandes.statut, "en_attente"))).orderBy(asc(demandes.createdAt), asc(demandes.id));
+  const file = await db.select().from(demandes).where(and(eq(demandes.type, "assistant-realisateur"), eq(demandes.statut, "en_attente"))).orderBy(asc(demandes.createdAt), asc(demandes.id));
   if (file.length === 0) return false;
   // Arrival order, except that a clip in « suite » starts again from its predecessor's render: if it is also queued, it goes after it (lib/clips/chains.ts).
   const plansEnFile = await db.select({ id: plans.id, episodeId: plans.episodeId, ordre: plans.ordre, liaison: plans.liaison }).from(plans).where(inArray(plans.episodeId, db.select({ e: plans.episodeId }).from(plans).where(inArray(plans.id, file.map((f) => f.cibleId)))));

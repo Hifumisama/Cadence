@@ -9,7 +9,7 @@ import { estCreativite } from "../h3ir/settings";
  * the service and the tests. See docs/FRICTIONS.md, "Étape 3 branchée" (2026-10-02).
  *
  * A sheet is written in full (Open H3 IR: the six sections AND the references, "régénérer = tout
- * régénérer") or in part (iteration-plan, lib/agents/iteration-clip.ts: only the corrected sections,
+ * régénérer") or in part (assistant-realisateur, lib/agents/iteration-clip.ts: only the corrected sections,
  * without touching the others or the references). */
 
 // --- batch subtasks ---------------------------------------------------------
@@ -35,13 +35,13 @@ type SectionsFiche = Partial<Record<NomSection, string>>;
 /** A clip's image reference (a `plan_refs` row). `asset` = registry code. */
 export type RefFiche = { type: "picture"; slot: number; asset: string; role?: string | null; retention?: string | null };
 
-/** A passage replaced by a correction after viewing (iteration-plan): DISPLAY only (the review
+/** A passage replaced by a correction after viewing (assistant-realisateur): DISPLAY only (the review
  * shows "before → after" instead of the whole section). The applier only reads `sections`. */
 type PassageFiche = { section: string; avant: string; apres: string };
 
 /** `apres` of a `fiche` change. Absent field = not touched (partial write). `refs` present =
  * the clip's picture references are REPLACED by this list (videos stay).
- * `passages` (iteration-plan): the replacements that produced `sections`, for the review; never written. */
+ * `passages` (assistant-realisateur): the replacements that produced `sections`, for the review; never written. */
 export type ApresFiche = {
   sections?: SectionsFiche;
   refs?: RefFiche[];

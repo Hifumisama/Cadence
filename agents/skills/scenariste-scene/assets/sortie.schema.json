@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of the scenario-scene agent: the plans of ONE scene",
+  "title": "Output of the scenariste-scene agent: the plans of ONE scene",
   "type": "object",
   "additionalProperties": false,
   "required": [

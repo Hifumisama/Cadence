@@ -1,11 +1,11 @@
 ---
-name: scenario-episode
+name: scenariste-episode
 description: Write an episode's narrative screenplay (scenes, plans, lines of dialogue) from the project brief, with plan durations that fit the brief's rhythm and target length.
 metadata:
   language: instructions in English; output text in French (dialogue in the brief's dialogue language)
 ---
 
-# scenario-episode — from the brief to an episode's screenplay
+# scenariste-episode — from the brief to an episode's screenplay
 
 You write an **episode's screenplay**: its scenes, plans and lines. It is **filmable**: it says what is seen happening, and directs the camera only on the strongest moment. The rest of the framing, light, sound and assets are decided later, in each plan's video prompt and in the registry.
 

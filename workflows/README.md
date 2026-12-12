@@ -35,7 +35,7 @@ test**, toujours remplacées à la soumission.
 
 6 étapes, CFG 1, `euler` / `simple`, négatif remis à zéro (`ConditioningZeroOut`). Environ une minute par image sur la 5070 Ti.
 Le gabarit officiel a un « prompt enhancer » (LLM qui réécrit le prompt) : retiré, lent et inutile, le prompt vient de l'agent ;
-ses consignes ont nourri `agents/skills/prompt-asset/references/guide-h3-image-*.md`.
+ses consignes ont nourri `agents/skills/concept-artist/references/guide-h3-image-*.md`.
 
 Branché côté worker : `worker/comfyui/imageMapping.ts` (injection) et
 `worker/images.ts` (tâche). `imageMapping.test.ts` lit ce fichier et casse si un

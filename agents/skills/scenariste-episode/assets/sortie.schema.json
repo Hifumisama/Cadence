@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of the scenario-episode agent: an episode's screenplay",
+  "title": "Output of the scenariste-episode agent: an episode's screenplay",
   "type": "object",
   "additionalProperties": false,
   "required": [

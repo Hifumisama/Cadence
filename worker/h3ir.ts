@@ -19,7 +19,7 @@ import { chargerContexteChefOperateur } from "../lib/h3ir/chef-operateur-db";
 
 /** The « clip sheet » task (virtual skill `plan-h3ir`, historical name, no folder under agents/skills): launched by `traiterTacheLlm` in place of
  * `executerSkill`, under the same GPU lock as an ordinary LLM call:
- *  1. « partir de cet essai »: the attempt's prompt is retouched (skill `retouche-prompt`); a « refonte » goes on to step 2;
+ *  1. « partir de cet essai »: the attempt's prompt is retouched (skill `chef-operateur-retouche`); a « refonte » goes on to step 2;
  *  2. the clip's brief (lib/h3ir/brief-clip.ts): refused → the run fails with the reason, nothing is written;
  *  3. the director of photography (skill `chef-operateur`) writes the whole prompt.
  * The result is what is stored in `agent_runs.resultat`; the conversion into a sheet is done separately (worker/agents/postProcessing.ts,
@@ -79,7 +79,7 @@ function lireRetouche(v: unknown): EntreeRetouche | null {
   return { numeroRendu: r.numeroRendu, consigne: r.consigne, sections, repliques, descriptionApres: r.descriptionApres, ...(typeof r.descriptionAvant === "string" && r.descriptionAvant.trim() ? { descriptionAvant: r.descriptionAvant } : {}) };
 }
 
-/** « Partir de cet essai »: the instruction is played on the attempt's prompt (skill `retouche-prompt`). Two attempts (the second receives the defects of the first);
+/** « Partir de cet essai »: the instruction is played on the attempt's prompt (skill `chef-operateur-retouche`). Two attempts (the second receives the defects of the first);
  * `refonte` when the skill judges that everything must be redone: the director of photography then takes over. A retouch that stays invalid fails with its defects: better to say so
  * than to rewrite silently and lose the render we start from. */
 async function retoucherPrompt(

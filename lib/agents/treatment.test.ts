@@ -86,7 +86,7 @@ test("traitement : les moments du brief se répartissent sur les scènes, et la 
   assert.deepEqual((ch[0]!.apres as { traitement: { moments?: string[] } }).traitement.moments, ["m1"], "les moments de la scène sont stockés avec son traitement");
 });
 
-test("entrées en aval : le brief extrait porte les moments (traitement), la scène reçoit les siens (scenario-scene)", async () => {
+test("entrées en aval : le brief extrait porte les moments (traitement), la scène reçoit les siens (scenariste-scene)", async () => {
   const { extraitsBrief, sceneDeScenarioScene } = await import("./context");
   const { briefVide } = await import("./brief");
   const brief = { ...briefVide("T"), moments: ["La danseuse tourne.", "La tache monte pendant qu'elle danse."] };

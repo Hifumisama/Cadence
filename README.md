@@ -87,7 +87,7 @@ OpenAI (llama.cpp derrière llama-swap, Ollama, LM Studio…). Aucune clé API.
 
 Variables (voir `.env.example`) : `LLM_FOURNISSEUR=local`, `LLM_LOCAL_URL` (URL du
 serveur), `LLM_LOCAL_MODELE` (défaut `gemma4-26b-A4B`), `LLM_MODELE_<SKILL>` pour un
-modèle propre à un skill (ex. `LLM_MODELE_PROMPT_ASSET`), `LLM_TIMEOUT_MS` (défaut 10 min),
+modèle propre à un skill (ex. `LLM_MODELE_CONCEPT_ARTIST`), `LLM_TIMEOUT_MS` (défaut 10 min),
 `LLM_FLUX=0` pour désactiver le flux SSE.
 
 Essai d'un skill (un vrai appel : il occupe le GPU du serveur LLM, donc pas pendant
@@ -96,7 +96,7 @@ une génération ComfyUI) :
 ```
 npm run llm:try -- --skills                # skills et taille de leur prompt
 npm run llm:try -- conversation-agent --entree entree.json
-npm run llm:try -- prompt-asset --entree plan.json [--modele qwen3.6-35b-A3B] [--sans-trace]
+npm run llm:try -- concept-artist --entree plan.json [--modele qwen3.6-35b-A3B] [--sans-trace]
 ```
 
 Chaque exécution laisse une ligne dans `agent_traces` (statut, jetons, durée, sortie
@@ -109,8 +109,8 @@ il change de domaine). Pour en poser un sans interface (le worker doit tourner,
 `npm run dev:all`) :
 
 ```
-npm run llm:task -- iteration-plan --entree entree.json --projet 5 --suivre   # suit jusqu'à la fin
-npm run llm:task -- prompt-asset --entree plan.json --modele qwen3.6-35b-A3B
+npm run llm:task -- assistant-realisateur --entree entree.json --projet 5 --suivre   # suit jusqu'à la fin
+npm run llm:task -- concept-artist --entree plan.json --modele qwen3.6-35b-A3B
 ```
 
 La tâche apparaît dans le panneau du header (jetons reçus, annulation) ; son résultat

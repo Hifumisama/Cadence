@@ -72,7 +72,7 @@ export function messageValiderSequence(tempsFort: number | null): string {
   return tempsFort ? `Je valide la séquence telle quelle (temps fort : moment ${tempsFort}).` : MESSAGE_VALIDER_SEQUENCE;
 }
 
-/** The mark the strong moment carries in the sheet's `moments` (then the brief, the treatment, the scenes: scenario-scene keeps it in ONE fast plan). */
+/** The mark the strong moment carries in the sheet's `moments` (then the brief, the treatment, the scenes: scenariste-scene keeps it in ONE fast plan). */
 const MARQUE_TEMPS_FORT = " (temps fort)";
 /** The mark anywhere in a moment's text (the model puts it before or after the full stop); removed, never kept in the text. */
 const MARQUE_RE = /\s*\(temps fort\)/i;

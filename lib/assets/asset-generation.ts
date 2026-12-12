@@ -1,6 +1,6 @@
 
 
-/** An attempt launched from the sheet first waits for its French instruction to be translated into a prompt (LLM task, skill `prompt-asset`):
+/** An attempt launched from the sheet first waits for its French instruction to be translated into a prompt (LLM task, skill `concept-artist`):
  * it only enters the image queue afterwards. */
 export const STATUT_TRADUCTION = "traduction";
 

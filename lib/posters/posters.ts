@@ -120,7 +120,7 @@ export function avecTitreDansImage(prompt: string, titre: string, actif: boolean
 
 /** The proposed prompt: a template filled with what the project knows about itself. The style clause is not included (the
  * workflow adds it separately). No label (« Story: ») nor quoted title outside the « title in the image » case:
- * the model would draw the words it is given. The summary is in French, so only the agent (skill `prompt-asset`, `affiche` variant)
+ * the model would draw the words it is given. The summary is in French, so only the agent (skill `concept-artist`, `affiche` variant)
  * writes a real prompt; this template is only the starting point. */
 export function promptAffiche(entree: { cible: CibleAffiche; titre: string; resume?: string | null; genreTon?: string | null; titreDansImage?: boolean }): string {
   const resume = (entree.resume ?? "").trim().replace(/\s+/g, " ");

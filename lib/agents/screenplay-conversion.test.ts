@@ -11,7 +11,7 @@ test("les skills restent génériques : aucun nom du projet de test", () => {
 });
 
 test("les skills d'écriture du scénario ne demandent plus de genre de scène", () => {
-  for (const nom of ["scenario-scene", "scenario-episode", "traitement-episode"]) {
+  for (const nom of ["scenariste-scene", "scenariste-episode", "traitement-episode"]) {
     const s = chargerSkill(nom);
     assert.ok(!/`genre`|scene\.genre|scene's genre/.test(s.systeme), `${nom} parle encore du genre de scène`);
     assert.ok(!JSON.stringify(s.schema).includes('"genre"'), `${nom} : le schéma de sortie porte encore un genre`);

@@ -1,7 +1,7 @@
 import { bornesDuree } from "./conversion";
 import { aUnEtatDeFin, recitDe } from "../clips/intent";
 
-/** Checks the total duration of an episode screenplay (skill `scenario-episode`). The model does not add up reliably
+/** Checks the total duration of an episode screenplay (skill `scenariste-episode`). The model does not add up reliably
  * (×2 discrepancies found in testing): it is the code that counts, and that sends back the exact total. A single re-prompt
  * (see lib/llm/checks.ts); if the gap persists, the review's duration warning takes over. */
 
@@ -86,7 +86,7 @@ const formeEtat = (s: string | null | undefined) =>
     .replace(/[\s.…;,!]+$/, "")
     .trim();
 
-/** The first plan's `liaison` of a scene (skill `scenario-scene`, bug S4 of project 259). The treatment COPIES the previous scene's `etatSortie`
+/** The first plan's `liaison` of a scene (skill `scenariste-scene`, bug S4 of project 259). The treatment COPIES the previous scene's `etatSortie`
  * into `etatEntree` when the story goes on without a break (traitement-episode, rule 4): only that exact copy (normalised) is taken as « same place,
  * same moment », never a resemblance. Then a first plan in `coupe` is an error; and without a previous scene, a `suite` is one. Pure. */
 export function controlerLiaisonPremierPlan(
@@ -109,7 +109,7 @@ export function controlerLiaisonPremierPlan(
   return [];
 }
 
-/** `scenario-scene` writes a plan as a screenplay: actions and lines in order, each line in a box of its own (written inside a free text, the model
+/** `scenariste-scene` writes a plan as a screenplay: actions and lines in order, each line in a box of its own (written inside a free text, the model
  * dropped lines in one draw out of three). They become the description, one per line, a line of speech as `NOM : « texte »`, the only form the rest
  * of the app reads. An output without the list is left as it is. Pure. */
 export function mergeSceneLines<P extends { description?: string; deroulement?: { type?: string; locuteur?: string; texte?: string }[] }, S extends { plans?: P[] }>(sortie: S): S {
@@ -131,7 +131,7 @@ export function mergeSceneLines<P extends { description?: string; deroulement?: 
   } as S;
 }
 
-/** `mergeSceneLines` over the scenes of a `scenario-episode` output. Pure. */
+/** `mergeSceneLines` over the scenes of a `scenariste-episode` output. Pure. */
 export function mergeEpisodeLines<S>(sortie: S): S {
   const s = sortie as { scenes?: { plans?: { description?: string }[] }[] };
   return { ...s, scenes: s.scenes?.map((scene) => mergeSceneLines(scene)) } as S;

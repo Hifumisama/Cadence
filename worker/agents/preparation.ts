@@ -12,7 +12,7 @@ import { SKILL_DESCRIPTION } from "../../lib/agents/sheet-description";
 
 
 /** « Préparer l'entrée » of an LLM task, AT THE MOMENT of execution (worker/llm.ts), specific to each skill. By
- * default the stored input (agent_runs.entree) goes as is. For `iteration-plan`, the stored input only carries a DESCRIPTOR of the render
+ * default the stored input (agent_runs.entree) goes as is. For `assistant-realisateur`, the stored input only carries a DESCRIPTOR of the render
  * (`planche`: job, path relative to MEDIA_ROOT, thumbnail cap): never images in the database. Here, we rebuild the contact sheet (ffprobe + ffmpeg),
  * we measure the real duration of the file, and we produce the `MessageLlm[]` (text + thumbnails). A missing render or an absent ffmpeg: the task
  * FAILS with a clear message, never an empty contact sheet nor a contact sheet promised then absent. The contact sheet is only requested on an
@@ -47,7 +47,7 @@ type DescripteurPlanche = { jobId?: number; cheminSortie?: string; maxVignettes?
 const arrondi = (n: number) => Math.round(n * 100) / 100;
 
 export async function preparerEntree(run: RunAgent, deps: DepsPreparation = {}): Promise<EntreePreparee> {
-  if (run.skill === "iteration-plan") return preparerIteration(run, deps);
+  if (run.skill === "assistant-realisateur") return preparerIteration(run, deps);
   if (run.skill === SKILL_DESCRIPTION) return preparerDescription(run);
   return { entree: run.entree as string | object, controle: run.entree };
 }
@@ -60,7 +60,7 @@ async function preparerIteration(run: RunAgent, deps: DepsPreparation): Promise<
   // Without a descriptor: the contact sheet was not requested (never automatic, 2026-10-12). The agent works from the instruction and the current
   // sheet: the stored input goes as is, without `rendu` nor measured duration (the real-duration guards are then irrelevant).
   if (!d) return { entree: stockee, controle: pourLeControle(stockee) };
-  if (!d.cheminSortie) throw new Error("Entrée d'iteration-plan : descripteur de planche sans chemin de rendu. Relance l'analyse depuis la page du plan.");
+  if (!d.cheminSortie) throw new Error("Entrée d'assistant-realisateur : descripteur de planche sans chemin de rendu. Relance l'analyse depuis la page du plan.");
   const chemin = resolve(MEDIA_ROOT, d.cheminSortie);
   let planche: Planche;
   try {
@@ -96,11 +96,11 @@ async function preparerIteration(run: RunAgent, deps: DepsPreparation): Promise<
 /** Longest side of the sheet sent to the model: enough to read the small studies, light enough for the prompt. */
 const COTE_MAX_PLANCHE = 1568;
 
-/** `description-planche`: the stored input only names the asset's file; here we read it and send it with the text. A missing file or ffmpeg fails
+/** `scripte-planche`: the stored input only names the asset's file; here we read it and send it with the text. A missing file or ffmpeg fails
  * the task with a clear message. */
 async function preparerDescription(run: RunAgent): Promise<EntreePreparee> {
   const { planche, ...texte } = (run.entree ?? {}) as { planche?: { fichier?: string } } & Record<string, unknown>;
-  if (!planche?.fichier) throw new Error("Entrée de description-planche : fichier de la planche absent.");
+  if (!planche?.fichier) throw new Error("Entrée de scripte-planche : fichier de la planche absent.");
   const chemin = resolve(MEDIA_ROOT, cheminAssetMedia(planche.fichier));
   if (!existsSync(chemin)) throw new Error(`La planche est introuvable sur le stockage (${chemin}).`);
   const { ffmpeg } = binaires();

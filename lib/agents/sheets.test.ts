@@ -75,7 +75,7 @@ test("verifierFiche : aucune écriture ne laisse un label orphelin (partielle co
     sections: { subject_definitions: "<Subject 1> is Maya from <Picture 1>.", detailed_description: "[Shot 1] <Subject 1> waits." },
     refs: [{ type: "picture", slot: 1, asset: "CHAR_maya" }],
   });
-  // partial (iteration-plan): a rewritten section that cites an existing reference → accepted
+  // partial (assistant-realisateur): a rewritten section that cites an existing reference → accepted
   assert.equal(verifierFiche({ sections: { detailed_description: "[Shot 1] <Subject 1> runs, from <Picture 1>." } }, etat), null);
   // …that cites <Picture 3>, absent → refused
   assert.match(verifierFiche({ sections: { detailed_description: "[Shot 1] <Picture 3> appears." } }, etat) ?? "", /sans référence.*Picture 3/);

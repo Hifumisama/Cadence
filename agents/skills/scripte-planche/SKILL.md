@@ -1,11 +1,11 @@
 ---
-name: description-planche
+name: scripte-planche
 description: Read a reference sheet that the author has just validated and rewrite the asset's canonical description so that it says what the validated image shows; the description then anchors every video prompt.
 metadata:
   language: instructions in English; output in French
 ---
 
-# description-planche — make the description match the validated sheet
+# scripte-planche — make the description match the validated sheet
 
 The author validated the **reference sheet** of a character or a set. The image is now what the whole film will use as this subject's identity, and the **canonical description** (French) is the text that goes with it in every video prompt. If they differ, the video model is told one thing and shown another. You **rewrite the description so that it says what the image shows**.
 

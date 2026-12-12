@@ -172,7 +172,7 @@ export async function figerEtLancer(
 }
 
 /** « Itérer » (and « Appliquer et générer » after an analysis): the END of the indivisible transaction instruction → the agent rewrites →
- * application → generation, without confirmation (decision 2026-10-12, docs/FRICTIONS.md). The `iteration-plan` proposal is read here (never
+ * application → generation, without confirmation (decision 2026-10-12, docs/FRICTIONS.md). The `assistant-realisateur` proposal is read here (never
  * trusted on the client's word), its decision (`decisionIteration`) recomputed, then the correction is applied AND the attempt created in ONE
  * transaction: if either fails, nothing is written. The changes that pass the checks are applied, the rest is kept as notes on
  * the attempt (`jobs.alertes_iteration`). The replaced prompt stays in the previous attempt (« Repartir de là »). The only stops, without writing anything:

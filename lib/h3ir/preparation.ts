@@ -9,11 +9,11 @@ import { LIMITE_IMAGES_PLAN } from "./references-clip";
 /** PREPARE A CLIP THEN COMPILE IT (step 5 of Open H3 IR wired in, wave 4a, 2026-11-09). Open H3 IR is the only producer of the video prompts, including
  * for a new clip: before compilation, each clip goes through
  *   1. REFERENCES: a clip that already has reference images (inventory, by hand) keeps them (unless `rechoisir`); otherwise the CODE chooses them
- *      (lib/h3ir/references-clip.ts) and writes them when it has no doubt; only in case of doubt, an LLM task `references-plan` (one per clip)
+ *      (lib/h3ir/references-clip.ts) and writes them when it has no doubt; only in case of doubt, an LLM task `accessoiriste` (one per clip)
  *      completes the list and flags at most two missing assets. In screenplay order: a clip waits for the previous clip to have finished this step
  *      (the set continuation reads its references);
  *   2. ASSETS: the missing ones (2 at most) are created by default, with a valid code and parent;
- *   3. PROMPTS: the references without an image and without a prompt receive their prompt (`prompt-asset`, LLM tasks);
+ *   3. PROMPTS: the references without an image and without a prompt receive their prompt (`concept-artist`, LLM tasks);
  *   4. IMAGES: their images go into the queue (GPU), adopted automatically; the request stays « en attente d'images » as long as a reference has no file.
  *      An image in failure stops the request, naming the asset;
  *   5. COMPILATION: translation of the intent, then the Open H3 IR compiler (LLM task `plan-h3ir`), sheet saved without review.
@@ -103,7 +103,7 @@ export function retenirManquants(
   return { retenus, existants, ecartes };
 }
 
-/** What is done with the output of the `references-plan` skill: its references (miscopied codes matched, only images from the registry, without duplicates),
+/** What is done with the output of the `accessoiriste` skill: its references (miscopied codes matched, only images from the registry, without duplicates),
  * then its missing ones retained (`retenirManquants`, in the room that remains). Replayed AFTER the creation of the missing ones, the same output returns
  * their codes as references (`existants`): this is how the application writes the full list. Pure. */
 export function decisionSortieReferencesPlan(

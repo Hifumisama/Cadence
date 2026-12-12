@@ -5,7 +5,7 @@ import { declarerRefDansLePrompt, retirerRefDuPlan, roleDeLaRef } from "../clips
 import { MAX_REFS } from "../clips/clip-checks";
 
 /** Writes a clip's reference IMAGES (`plan_refs`, type `picture`, slots 1..n in the given order), chosen before the sheet (asset inventory,
- * 2026-11-09) or later (small `references-plan` skill). This is NOT the writing of a sheet (lib/agents/appliers/sheet.ts):
+ * 2026-11-09) or later (small `accessoiriste` skill). This is NOT the writing of a sheet (lib/agents/appliers/sheet.ts):
  * - the clip's status does not move (a draft stays a draft: the sheet, for its part, moves it to « en attente »); the `plans` table is never written;
  * - the references already set (by hand, or by a sheet) are never overwritten: nothing is written if the clip already has a reference image,
  *   unless `remplacer: true` (the old ones are then cleanly removed, prompt included); the clip's sounds and videos are not touched;

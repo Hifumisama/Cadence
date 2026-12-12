@@ -6,7 +6,7 @@ import { ROLE_PAR_TYPE, estVoixOff, separerDescription, trouverPersonnage } from
 
 /** The choice of a clip's references (step 5 of Open H3 IR, docs/PLAN_INTEGRATION_OPEN_H3_IR.md): which registry assets a new clip sends to the
  * compiler. The code decides alone when the description is explicit; otherwise it returns its DOUBTS, and only that case calls the small skill
- * `references-plan` (lib/agents/references-clip.ts), which completes or corrects the list. Pure: no database or disk access (lib/h3ir/references-clip-db.ts loads).
+ * `accessoiriste` (lib/agents/references-clip.ts), which completes or corrects the list. Pure: no database or disk access (lib/h3ir/references-clip-db.ts loads).
  *
  * Rules, in order:
  *  1. a code cited as-is in the description (`CHAR_x`, `PROP_y`…) is taken by default (a miscopied code is matched by `correspondances`);

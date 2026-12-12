@@ -155,7 +155,7 @@ export async function genererFiches(
   return { ok: true, propositionUuid: prop!.uuid, nbSousTaches: sousTaches.length, nonPrets };
 }
 
-/** Posts a clip's `references-plan` task (ONE per clip, only when the code's choice has a doubt: the caller has checked), in the conversation
+/** Posts a clip's `accessoiriste` task (ONE per clip, only when the code's choice has a doubt: the caller has checked), in the conversation
  * of the CLIP. Its output (worker/agents/postProcessing.ts) writes the references right away, or, if missing assets must be created, makes them creations
  * that the request applies (the references are then written in the same transaction). `rechoisir`: replace references already set. */
 export async function genererReferencesPlan(
@@ -209,7 +209,7 @@ export async function creerAssetsManquants(
   return { ok: true, propositionUuid: prop?.uuid ?? null, crees };
 }
 
-// --- correction after viewing (iteration-plan) -------------------------------------
+// --- correction after viewing (assistant-realisateur) -------------------------------------
 
 const MAX_RETOUR_VISIONNAGE = 4000;
 
@@ -233,8 +233,8 @@ export async function genererIteration(
   if (!p) return ERR("Plan introuvable.");
   const e = await entreeIterationPlan(db, conv.projectId, p.uuid, retour, options.renduId ?? null, options.planche === true);
   if ("erreur" in e) return ERR(e.erreur);
-  const propId = await nouvelleProposition(conv, { skill: "iteration-plan", consigne: retour, contexte: e.contexte });
-  const run = await creerRun(db, { skill: "iteration-plan", entree: e.entree, but: "proposition", projectId: conv.projectId, conversationId: conv.id, propositionId: propId, demandeId: options.demandeId });
+  const propId = await nouvelleProposition(conv, { skill: "assistant-realisateur", consigne: retour, contexte: e.contexte });
+  const run = await creerRun(db, { skill: "assistant-realisateur", entree: e.entree, but: "proposition", projectId: conv.projectId, conversationId: conv.id, propositionId: propId, demandeId: options.demandeId });
   await db.update(propositions).set({ runId: run.id }).where(eq(propositions.id, propId));
   const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
   return { ok: true, propositionUuid: prop!.uuid, runUuid: run.uuid };
@@ -249,7 +249,7 @@ export async function genererIteration(
 export async function genererReecriturePlan(
   conversationUuid: string,
   /** `depuisNumero`: the attempt the user started from. When the decisions only touch the description, the instruction is played on THAT attempt's PROMPT
-   * (skill `retouche-prompt`, worker/h3ir.ts) instead of a recompilation; the skill may answer "refonte", and the compilation then takes over. */
+   * (skill `chef-operateur-retouche`, worker/h3ir.ts) instead of a recompilation; the skill may answer "refonte", and the compilation then takes over. */
   options: { consigne: string; decisions: DecisionsIteration; demandeId?: number; depuisNumero?: number | null },
 ): Promise<Resultat<{ propositionUuid: string; runUuid: string }>> {
   const conv = await conversationParUuid(conversationUuid);

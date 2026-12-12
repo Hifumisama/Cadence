@@ -3,12 +3,12 @@ import { LIMITE_IMAGES_PLAN, type CandidatReference, type Doute, type ReferenceC
 import { correspondances, ressemblant } from "./similar-codes";
 import { suffixeDeCode } from "./conversion";
 
-/** The small `references-plan` skill (agents/skills/references-plan/): called ONLY when the code's rule (lib/h3ir/references-clip.ts) has a doubt,
+/** The small `accessoiriste` skill (agents/skills/accessoiriste/): called ONLY when the code's rule (lib/h3ir/references-clip.ts) has a doubt,
  * it completes or corrects a clip's reference list and flags at most two missing assets. It never rewrites the intent. Wired by the
  * clip's preparation (lib/h3ir/preparation.ts): its output writes the `plan_refs` and creates the missing assets (worker/agents/postProcessing.ts). Here: the shape
  * of the input, the correction of mis-copied codes and the checks that send the model back (lib/llm/checks.ts). Pure, tested. */
 
-export const SKILL_REFERENCES_PLAN = "references-plan";
+export const SKILL_REFERENCES_PLAN = "accessoiriste";
 /** Classify and cite: little randomness (same setting as notes-entretien), passed at call time by worker/llm.ts. */
 export const TEMPERATURE_REFERENCES_PLAN = 0.1;
 export const MAX_MANQUANTS_PLAN = 2;

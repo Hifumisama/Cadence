@@ -138,7 +138,7 @@ test("squelette d'un projet vide : brief (qui porte la clause de style), un épi
 
 // --- conversion of skill outputs --------------------------------------------
 
-test("prompt-asset → un changement d'asset : prompt, méthode si elle diffère, remarques en info", () => {
+test("concept-artist → un changement d'asset : prompt, méthode si elle diffère, remarques en info", () => {
   const sortie = { methode: "edition" as const, raisonMethode: "Même sujet, autre cadrage.", promptGeneration: "Crop tighter.", remarques: [{ type: "dependance-parent", message: "Le parent n'a pas d'image." }] };
   const [ch] = depuisPromptAsset(sortie, { id: 4, code: "CHAR_maya_gp", type: "personnage", methodeGeneration: "generation" });
   assert.equal(ch!.cibleType, "asset");
@@ -147,7 +147,7 @@ test("prompt-asset → un changement d'asset : prompt, méthode si elle diffère
   assert.ok(ch!.avertissements!.some((w) => w.texte.includes("dependance-parent")));
 });
 
-test("prompt-asset → l'état d'un personnage ou d'un décor est toujours une édition de son parent (projet 259)", () => {
+test("concept-artist → l'état d'un personnage ou d'un décor est toujours une édition de son parent (projet 259)", () => {
   // Trace 1767: the skill chose "generation" for the ashen dancer (a large change); the code imposes the edit.
   const sortie = { methode: "generation" as const, raisonMethode: "Changement radical de tenue.", promptGeneration: "A young woman in a black funeral dress.", remarques: [] };
   const [etat] = depuisPromptAsset(sortie, { id: 955, code: "CHAR_la_danseuse_cendree", type: "personnage", methodeGeneration: null, deriveDeId: 953 });
@@ -172,7 +172,7 @@ const scenario: SortieScenarioEpisode = {
   notes: "",
 };
 
-test("scenario-episode → épisode, scènes, plans : l'existant est modifié, le reste créé", () => {
+test("scenariste-episode → épisode, scènes, plans : l'existant est modifié, le reste créé", () => {
   const ep = { id: 2, titre: "Le sel", resume: "ancien", scenes: [], plans: [{ uuid: "u-regard", titre: "Regard", sceneId: null }] };
   const s = depuisScenarioEpisode(scenario, ep);
   assert.deepEqual(s.map((x) => `${x.cibleType}:${x.operation}`), ["episode:modifier", "scene:creer", "plan:creer", "plan:modifier"]);
@@ -259,7 +259,7 @@ test("prompt-affiche : une modification de l'asset d'affiche, avec la ligne de t
   const a2 = sansImage!.apres as { promptGeneration: string; methodeGeneration?: string };
   assert.equal(a2.methodeGeneration, undefined);
   assert.match(a2.promptGeneration, /No text, no lettering/);
-  // remarks aligned with prompt-asset: {type, message}
+  // remarks aligned with concept-artist: {type, message}
   const [typees] = depuisPromptAffiche({ ...sortie, remarques: [{ type: "description-vague", message: "Résumé court." }] }, { id: 7, promptGeneration: "A.", methodeGeneration: null }, { titre: "Rubis", nbImages: 0 });
   assert.ok(typees!.avertissements!.some((a) => a.texte === "description-vague : Résumé court."));
 });

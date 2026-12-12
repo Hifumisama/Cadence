@@ -59,7 +59,7 @@ export async function lancerPromptFiche(db: Db, projectId: number, cible: SheetT
   if (!e) return;
   if (dernier?.statut === "en_attente") await db.update(agentRuns).set({ statut: "annulee", finishedAt: new Date() }).where(and(eq(agentRuns.id, dernier.id), eq(agentRuns.statut, "en_attente")));
   const options: OptionsPromptFiche = { cible, nom, code: cand.code, signature, description: cand.description, variante: e.variante };
-  await creerRun(db, { skill: "prompt-asset", entree: e.entree, but: BUT_PROMPT_FICHE, projectId, conversationId: null, options, libelleSousTache: cand.libelle });
+  await creerRun(db, { skill: "concept-artist", entree: e.entree, but: BUT_PROMPT_FICHE, projectId, conversationId: null, options, libelleSousTache: cand.libelle });
 }
 
 /** Skill return (called by the worker, in its transaction): if the sheet still says what the task was given, the asset is created (or

@@ -92,7 +92,7 @@ test("notes : deux écritures d'une fiche validée n'en font qu'une, et elle ne 
   }
 });
 
-test("prompt-asset : ni hex ni repère dans l'entrée ciblée comme dans l'extrait ; les pouvoirs passent (le concept artist décide de les montrer)", () => {
+test("concept-artist : ni hex ni repère dans l'entrée ciblée comme dans l'extrait ; les pouvoirs passent (le concept artist décide de les montrer)", () => {
   const brief = ficheVersBrief(validated().fiche, "T").contenu;
   brief.lieux = [{ nom: "La grotte", description: "Roche #223344", aspect: { nuancier: [{ nom: "Ocre", hex: "#c8862f" }] } }];
   const { extrait } = extraitsBrief(brief);

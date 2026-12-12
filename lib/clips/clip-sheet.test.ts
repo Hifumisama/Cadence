@@ -192,7 +192,7 @@ test("decisionIteration : un asset suggéré par l'agent devient une NOTE de l'e
   assert.deepEqual(d.action === "appliquer" ? d.notes : [], ["L'agent suggère de créer CHAR_dragon_ombre, DEC_cave_nuit (non créés) : crée-le, génère son image, puis itère de nouveau."]);
 });
 
-test("decisionIteration : une proposition iteration-plan (aucun changement) avec des DÉCISIONS devient « reecrire » (recompilation), avec leurs notes", () => {
+test("decisionIteration : une proposition assistant-realisateur (aucun changement) avec des DÉCISIONS devient « reecrire » (recompilation), avec leurs notes", () => {
   const decisions = { description: "Mai réessaie, puis le feu prend.", reglages: { creativite: "bold" } };
   const affichage = { intent: { avant: "Mai essaie.", apres: "Mai réessaie, puis le feu prend." }, duree: null, referencesAjoutees: [], referencesRetirees: [], reglages: [{ libelle: "Créativité", avant: "Équilibrée", apres: "Audacieuse" }], manquants: [] };
   const d = decisionIteration(prop({ groupes: [], resume: "Décisions de l'agent : la fiche est recompilée.", diagnostic: { confiance: "faible", dureeCoherente: true, abandon: null, decisions, affichage } }));

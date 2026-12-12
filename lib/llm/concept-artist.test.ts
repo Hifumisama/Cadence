@@ -4,34 +4,34 @@ import { chargerSkill, listerSkills, variantesDuGuide } from "./skills";
 import { VARIANTE_AFFICHE, variantePromptAsset } from "./variants";
 import { valider } from "./validation";
 
-// The prompt-asset skill serves asset images and posters: one guide per method (MiniMax H3 Image: generation, edition), loaded according to the variant.
+// The concept-artist skill serves asset images and posters: one guide per method (MiniMax H3 Image: generation, edition), loaded according to the variant.
 
 const image = { reflexion: "Brouillon.", methode: "generation", raisonMethode: "Pas de parent.", promptGeneration: "A weathered stone lighthouse at dusk.", remarques: [] };
 const guidesDe = (s: ReturnType<typeof chargerSkill>) => s.fichiers.filter((f) => f.includes("/guide-")).map((f) => f.split("/").pop());
 
-test("prompt-asset : sans variante, tous les guides s'assemblent, dans l'ordre alphabétique", () => {
-  const s = chargerSkill("prompt-asset");
+test("concept-artist : sans variante, tous les guides s'assemblent, dans l'ordre alphabétique", () => {
+  const s = chargerSkill("concept-artist");
   assert.deepEqual(guidesDe(s), ["guide-h3-image-edition.md", "guide-h3-image-generation.md"]);
   assert.deepEqual(s.guidesIgnores, []);
   assert.ok(!s.systeme.includes("Stable Audio"), "plus de son");
   assert.ok(!s.systeme.includes("<!-- variantes"), "la déclaration de variantes est retirée du prompt");
 });
 
-test("prompt-asset : chaque variante ne charge que ses guides", () => {
-  const gen = chargerSkill("prompt-asset", undefined, { variante: "generation" });
+test("concept-artist : chaque variante ne charge que ses guides", () => {
+  const gen = chargerSkill("concept-artist", undefined, { variante: "generation" });
   assert.deepEqual(guidesDe(gen), ["guide-h3-image-generation.md"]);
-  const edi = chargerSkill("prompt-asset", undefined, { variante: "edition" });
+  const edi = chargerSkill("concept-artist", undefined, { variante: "edition" });
   assert.deepEqual(guidesDe(edi), ["guide-h3-image-edition.md"]);
-  const img = chargerSkill("prompt-asset", undefined, { variante: "image" });
+  const img = chargerSkill("concept-artist", undefined, { variante: "image" });
   assert.deepEqual(guidesDe(img), ["guide-h3-image-edition.md", "guide-h3-image-generation.md"]);
   assert.ok(gen.jetonsEstimes < img.jetonsEstimes, "une méthode fixée charge un seul guide : prompt plus léger");
   assert.equal(img.guidesIgnores.length, 0);
-  const affiche = chargerSkill("prompt-asset", undefined, { variante: VARIANTE_AFFICHE });
+  const affiche = chargerSkill("concept-artist", undefined, { variante: VARIANTE_AFFICHE });
   assert.deepEqual(guidesDe(affiche), ["guide-h3-image-edition.md", "guide-h3-image-generation.md"], "l'affiche charge les deux guides d'image");
   assert.ok(affiche.systeme.includes("A POSTER (variant `affiche`)"));
 });
 
-test("prompt-asset : l'ancien skill prompt-affiche n'existe plus (fusionné en variante)", () => {
+test("concept-artist : l'ancien skill prompt-affiche n'existe plus (fusionné en variante)", () => {
   assert.ok(!listerSkills().includes("prompt-affiche"));
   assert.throws(() => chargerSkill("prompt-affiche"), /introuvable/);
 });
@@ -48,12 +48,12 @@ test("variantesDuGuide : lit la première ligne, tolère les espaces, ignore l'a
   assert.equal(variantesDuGuide("# Titre\n<!-- variantes: a -->"), null, "seule la première ligne compte");
 });
 
-test("prompt-asset : une sortie d'image sans durée reste valide", () => {
-  assert.deepEqual(valider(chargerSkill("prompt-asset").schema, image), { ok: true });
+test("concept-artist : une sortie d'image sans durée reste valide", () => {
+  assert.deepEqual(valider(chargerSkill("concept-artist").schema, image), { ok: true });
 });
 
-test("prompt-asset : le schéma exige ses champs, borne les sources à six et n'a plus de durée", () => {
-  const { schema } = chargerSkill("prompt-asset");
+test("concept-artist : le schéma exige ses champs, borne les sources à six et n'a plus de durée", () => {
+  const { schema } = chargerSkill("concept-artist");
   const s = schema as { required: string[]; properties: Record<string, unknown> };
   assert.deepEqual([...s.required].sort(), ["promptGeneration", "raisonMethode", "reflexion", "methode", "remarques"].sort());
   assert.ok(!("dureeSecondes" in s.properties));
@@ -63,8 +63,8 @@ test("prompt-asset : le schéma exige ses champs, borne les sources à six et n'
   assert.equal(valider(schema, { ...image, dureeSecondes: 4 }).ok, false, "une durée n'existe plus");
 });
 
-test("prompt-asset : l'affiche a son propre contrat de sortie, des champs que le code assemble", () => {
-  const s = chargerSkill("prompt-asset", undefined, { variante: VARIANTE_AFFICHE });
+test("concept-artist : l'affiche a son propre contrat de sortie, des champs que le code assemble", () => {
+  const s = chargerSkill("concept-artist", undefined, { variante: VARIANTE_AFFICHE });
   assert.ok((s.schema as { required: string[] }).required.includes("affiche"));
   const affiche = { scene: "A roof at dusk.", lettrage: "red capitals", accroche: "Trop tard." };
   assert.deepEqual(valider(s.schema, { reflexion: "B.", methode: "generation", raisonMethode: "Sans image.", affiche, remarques: [] }), { ok: true });

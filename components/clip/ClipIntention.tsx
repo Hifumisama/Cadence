@@ -37,7 +37,7 @@ const message = (phase: Exclude<Phase, "repos">, vision: Vision, etape: string |
 
 /** The « Qu'est-ce qu'on change ? » block: the directive in natural language is the iteration loop.
  *
- * « Itérer » is ONE indivisible transaction, with no confirmation at all (docs/FRICTIONS.md, 2026-10-12): (1) the `iteration-plan` agent analyses the
+ * « Itérer » is ONE indivisible transaction, with no confirmation at all (docs/FRICTIONS.md, 2026-10-12): (1) the `assistant-realisateur` agent analyses the
  * directive and DECIDES (intent, duration, references, settings: `DecisionsIteration`, shown here), then the sheet is recompiled by Open H3 IR with these
  * decisions (2026-11-09), (2) the application of the compiled sheet, which writes the decisions with it, (3) a preview with the
  * resulting prompt, which keeps the directive, the base attempt and what the agent or the checks reported (`decisionIteration`: notes, never

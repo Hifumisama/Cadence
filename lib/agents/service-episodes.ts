@@ -34,7 +34,7 @@ async function episodesPourScenarios(projectId: number): Promise<EpisodePourScen
 }
 
 /** "Écrire les scénarios" from the project: a BATCH proposal, one subtask
- * (a `scenario-episode` task) per chosen episode, run one after the other in the queue. By
+ * (a `scenariste-episode` task) per chosen episode, run one after the other in the queue. By
  * default, the EMPTY episodes; `episodeIds` chooses (and allows rewriting an episode that has
  * content: its changes then go into an overwrite section, unticked). An isolated failure does not
  * lose the rest (re-runnable). */
@@ -60,23 +60,23 @@ export async function genererScenarios(
   const consigne = (options.consigne ?? "").trim() || CONSIGNE_SCENARIO;
   // An episode whose treatment is written (scenes, each with its treatment, no clip) is written SCENE BY SCENE: one subtask per scene,
   // in parallel. The others are written in one piece, as before.
-  type SousTache = { cle: string; libelle: string; skill: "scenario-episode" | "scenario-scene"; entree: object };
+  type SousTache = { cle: string; libelle: string; skill: "scenariste-episode" | "scenariste-scene"; entree: object };
   const sousTaches: SousTache[] = [];
   for (const e of choisis) {
     const lesScenes = await scenesATraiter(e.id);
     if (lesScenes.length > 0) {
       for (const sc of lesScenes) {
         const entree = await entreeScenarioScene(db, conv.projectId, sc.id, consigne);
-        if (entree) sousTaches.push({ cle: cleSousTacheScene(sc.id), libelle: `Scène ${sc.rang} · ${sc.titre}`, skill: "scenario-scene", entree: entree.entree });
+        if (entree) sousTaches.push({ cle: cleSousTacheScene(sc.id), libelle: `Scène ${sc.rang} · ${sc.titre}`, skill: "scenariste-scene", entree: entree.entree });
       }
       continue;
     }
     const entree = await entreeScenarioEpisode(db, conv.projectId, e.id, consigne);
-    if (entree) sousTaches.push({ cle: cleSousTacheEpisode(e.id), libelle: `Épisode ${e.numero} · ${e.titre}`, skill: "scenario-episode", entree: entree.entree });
+    if (entree) sousTaches.push({ cle: cleSousTacheEpisode(e.id), libelle: `Épisode ${e.numero} · ${e.titre}`, skill: "scenariste-episode", entree: entree.entree });
   }
   if (sousTaches.length === 0) return ERR("Aucun épisode lisible.");
 
-  const nbScenes = sousTaches.filter((t) => t.skill === "scenario-scene").length;
+  const nbScenes = sousTaches.filter((t) => t.skill === "scenariste-scene").length;
   const contexte = [
     { type: "brief" as const, libelle: `Brief du projet (${brief.statut})`, ref: "*" },
     { type: "episode" as const, libelle: nbScenes > 0 ? `${nbScenes} scène${nbScenes > 1 ? "s" : ""} à écrire, en parallèle` : `${sousTaches.length} épisode${sousTaches.length > 1 ? "s" : ""} à écrire, un par un` },
@@ -167,7 +167,7 @@ export async function candidatsDuProjet(projectId: number): Promise<CandidatRegi
   return candidatsRegistre(brief.contenu, existants);
 }
 
-/** Step 2: "créer le registre d'assets" — ONE batch of `prompt-asset` subtasks, one per master of the
+/** Step 2: "créer le registre d'assets" — ONE batch of `concept-artist` subtasks, one per master of the
  * brief (character, place, object, effect), one after the other. Each subtask creates the asset if it does not exist
  * (brief description + prompt) or writes the prompt of an existing asset. From the project or a
  * season (changes to existing assets only go through the project scope: the lock
@@ -210,7 +210,7 @@ export async function genererRegistre(
   const propId = await nouvelleProposition(conv, { skill: "registre", consigne, contexte, lot: true });
   for (const { c, e } of sousTaches) {
     await creerRun(db, {
-      skill: "prompt-asset",
+      skill: "concept-artist",
       entree: e.entree,
       but: "proposition",
       projectId: conv.projectId,

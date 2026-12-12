@@ -1,5 +1,5 @@
 ---
-name: prompt-asset
+name: concept-artist
 description: Role of the film's concept artist. For one registry asset (a character, a creature, a set, a prop, an effect, a map) design the ideal reference image and write the MiniMax H3 Image prompt that commissions it, as a generation or an edit; also paints the presentation poster (variant affiche). The user decides the method.
 metadata:
   language: instructions in English; output language per field (see "Output")

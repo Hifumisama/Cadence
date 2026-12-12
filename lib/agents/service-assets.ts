@@ -13,7 +13,7 @@ import { assetsCreesSansPrompt } from "./service-clips";
 import { ConversationRow, conversationParUuid, ouvrirConversation } from "./service-conversation";
 
 /** After applying a sheet, an inventory or a choice of references: "Continuer: écrire les prompts des assets créés". A BATCH
- * `prompt-asset` (one subtask per asset created without a prompt, `asset:<code>`), posted in the PROJECT's conversation (the only scope where an existing asset
+ * `concept-artist` (one subtask per asset created without a prompt, `asset:<code>`), posted in the PROJECT's conversation (the only scope where an existing asset
  * is modified). Launched on the user's click, or by a project's creation. Refused if the project's conversation already has a running task or a
  * proposal awaiting review (it is not lost). A clip's preparation goes through `genererPromptsAssets` (detached batch). */
 export async function genererPromptsAssetsCrees(
@@ -47,7 +47,7 @@ export async function genererPromptsAssetsCrees(
 /** The proposals whose asset creations then wait for their prompts. */
 const SKILLS_CREANT_DES_ASSETS = ["fiches", "inventaire-assets", SKILL_REFERENCES_PLAN, SKILL_ASSETS_MANQUANTS];
 
-/** The image prompts of these assets (a clip's preparation, wave 4a): a DETACHED `prompt-asset` batch (without conversation: it neither replaces nor
+/** The image prompts of these assets (a clip's preparation, wave 4a): a DETACHED `concept-artist` batch (without conversation: it neither replaces nor
  * rejects the proposal under review in the project's conversation, and does not wait for it to be free). Its tasks carry the request (`demandeId`): the
  * request's line follows them in the panel, they go before background work. The request applies the batch itself. Only assets without a
  * prompt are taken. */
@@ -67,7 +67,7 @@ export async function genererPromptsAssets(
   return poserLotPrompts(projectId, aEcrire, { consigne: (options.consigne ?? "").trim() || CONSIGNE_PROMPTS_CREES, demandeId: options.demandeId });
 }
 
-/** The `prompt-asset` batch itself: attached to the project's conversation (`conv`, current proposal) or detached (`conv` absent). */
+/** The `concept-artist` batch itself: attached to the project's conversation (`conv`, current proposal) or detached (`conv` absent). */
 async function poserLotPrompts(
   projectId: number,
   aEcrire: { id: number; code: string }[],
@@ -88,7 +88,7 @@ async function poserLotPrompts(
   }
   for (const { code, e } of sousTaches) {
     await creerRun(db, {
-      skill: "prompt-asset",
+      skill: "concept-artist",
       entree: e.entree,
       but: "proposition",
       projectId,

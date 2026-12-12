@@ -145,7 +145,7 @@ export function consequencesSuppression(plan: PlanPourSuppression, supprime: Ess
 
 // --- « Itérer »: what to do with the agent's proposal ------------------------------------------------------------------------
 
-/** What the decision reads from an `iteration-plan` proposal (structural subset of `VueProposition`). */
+/** What the decision reads from an `assistant-realisateur` proposal (structural subset of `VueProposition`). */
 export type PropositionIteration = {
   statut: string;
   erreur: string | null;
@@ -193,7 +193,7 @@ export function decisionIteration(p: PropositionIteration | null): DecisionItera
   const creations = fiches.length > 0 ? tous.filter((c) => passe(c) && c.cibleType === "asset") : [];
   const appliquables = [...fiches, ...creations];
   const creationsLaissees = tous.filter((c) => passe(c) && !cestLaFiche(c) && c.cibleType !== "asset").length;
-  // An `iteration-plan` proposal carries no change (2026-11-09): its DECISIONS (diagnosis) are recompiled by Open H3 IR, except when
+  // An `assistant-realisateur` proposal carries no change (2026-11-09): its DECISIONS (diagnosis) are recompiled by Open H3 IR, except when
   // the post-processing said why nothing is written (measured incoherent real duration, abandonment…).
   const sansEcriture = (p.resume ?? "").startsWith(PREFIXE_SANS_ECRITURE);
   if (tous.length === 0 && p.diagnostic?.decisions && !sansEcriture) {

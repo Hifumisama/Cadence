@@ -58,7 +58,7 @@ export async function lancerDescriptionPlanche(db: Db, assetId: number): Promise
       libelleSousTache: asset.code,
     });
   } catch (e) {
-    console.error("[description-planche] tâche non posée :", e);
+    console.error("[scripte-planche] tâche non posée :", e);
   }
 }
 

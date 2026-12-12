@@ -24,7 +24,7 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
     const codes = [...ctx.candidats.map((c) => c.code), ...ctx.assetsProposesParLeLot.map((a) => a.code)];
     return (json) => problemesReferencesPlan(corrigerCodesReferencesPlan(json as SortieReferencesPlan, codes).sortie, ctx);
   }
-  if (skill === "iteration-plan") {
+  if (skill === "assistant-realisateur") {
     // The input is the one the worker sends (text, actual duration included), never the contact sheet of images.
     const ctx = contexteDepuisEntree(entree);
     return (json) =>
@@ -55,7 +55,7 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
     const moments = Array.isArray(e.briefExtrait?.moments) ? e.briefExtrait.moments.length : 0;
     return (json) => controlerTraitement(json as Parameters<typeof controlerTraitement>[0], e.nombreDeScenes!, moments);
   }
-  if (skill === "scenario-scene") {
+  if (skill === "scenariste-scene") {
     // Durations are brought back to the target by the code (ajusterDureesScene): only the structure of the descriptions is checked, as for an episode,
     // plus the plans where nothing moves (still character, empty set, duplicated sentences: lib/agents/stillness.ts, project 259). One resend only:
     // if they persist, the review receives the same findings as signals (`signalements`, context.ts).
@@ -76,7 +76,7 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
       ];
     };
   }
-  if (skill === "scenario-episode") {
+  if (skill === "scenariste-episode") {
     // Only a WHOLE episode screenplay is compared to the target duration (a clip to insert or correct is only a piece of it).
     const e = (entree ?? {}) as { portee?: { type?: string }; briefExtrait?: { dureeEpisodeSecondes?: number } | null; plansExistants?: unknown[] };
     if (e.portee?.type !== "episode" || (e.plansExistants?.length ?? 0) > 0) return undefined;

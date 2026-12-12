@@ -54,7 +54,7 @@ export function configLlm(env: Env = process.env): ConfigLlm {
   };
 }
 
-/** `prompt-asset` → `LLM_MODELE_PROMPT_ASSET`. */
+/** `concept-artist` → `LLM_MODELE_CONCEPT_ARTIST`. */
 export function nomVariableModele(skill: string): string {
   return `LLM_MODELE_${skill.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
 }
@@ -74,16 +74,16 @@ function suffixeSkill(skill: string): string {
 
 /** All skills go WITHOUT reasoning until a variable says otherwise. Measured on gemma-4 (2026-10-07): to translate a description into a prompt, reasoning
  * weighed ~90 % of the output tokens (1,500 tokens for a 130-token answer, 30 s instead of 1). Measured on Swift (traces 2026-10-26): one skill
- * produced ~26,000 characters of reasoning for 4,500 of output (110 s per clip), scenario-episode 151 s, relecture-scenario 131 s, and an
- * iteration-plan hit the 600 s timeout without returning anything. The flag is honoured by the server (`reasoning_budget`, on the other hand, is not).
+ * produced ~26,000 characters of reasoning for 4,500 of output (110 s per clip), scenariste-episode 151 s, relecture-scenario 131 s, and an
+ * assistant-realisateur hit the 600 s timeout without returning anything. The flag is honoured by the server (`reasoning_budget`, on the other hand, is not).
  * To restore a skill's reasoning: `LLM_CORPS_<SKILL>={}`. */
 export const CORPS_SANS_REFLEXION = { chat_template_kwargs: { enable_thinking: false } };
 
-/** Skills that are a CRAFT, not a translation: they keep the model's reasoning by default (2026-12-10). `prompt-asset` is the film's concept artist:
+/** Skills that are a CRAFT, not a translation: they keep the model's reasoning by default (2026-12-10). `concept-artist` is the film's concept artist:
  * without reasoning, the local model stays on the minimum (one view, a sentence per element: prompts of 1,500 characters, single-view images);
  * with it, it designs the page (5 to 7 KB prompts, studies chosen for the usage), at 60 to 170 s per image. `chef-operateur` (ADR 0002) stages a whole
  * clip the same way. `LLM_CORPS_<SKILL>` still takes over. */
-const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["prompt-asset", "chef-operateur"]);
+const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["concept-artist", "chef-operateur"]);
 
 /** Fields added to the request body for a skill: `LLM_CORPS_<SKILL>` otherwise `LLM_CORPS`, as JSON (`{}` to restore a skill's
  * reasoning), otherwise the default: reasoning cut.
@@ -109,9 +109,9 @@ export function corpsPourSkill(skill: string, env: Env = process.env): Record<st
 const MAX_TOKENS_PAR_DEFAUT_SKILL: Readonly<Record<string, number>> = {
   "conversation-agent": 5000,
   // ≤ 300 expected tokens (6 references, 2 missing): beyond 800, the small skill loops.
-  "references-plan": 800,
+  "accessoiriste": 800,
   // The concept artist reasons before writing (see SKILLS_AVEC_REFLEXION): its reasoning counts towards the cap.
-  "prompt-asset": 24000,
+  "concept-artist": 24000,
   // The director of photography (ADR 0002) also reasons before writing a whole H3 prompt.
   "chef-operateur": 24000,
 };

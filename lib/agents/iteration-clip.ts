@@ -290,7 +290,7 @@ export type CorrectionPassee = {
   renduDepuis: boolean;
 };
 
-/** The history from the clip's `iteration-plan` proposals (oldest first, the last `max`) and the end dates of its renders. A
+/** The history from the clip's `assistant-realisateur` proposals (oldest first, the last `max`) and the end dates of its renders. A
  * proposal with no diagnosis (failed, running) is not part of it. `appliedAt`: when its decisions were written (with the recompiled sheet,
  * whose proposal has been separate since 2026-11-09: the caller finds it by the request). */
 export function historiqueIteration(

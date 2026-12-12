@@ -2,8 +2,8 @@ import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { partieImageJpeg, type PartieContenu } from "../llm/types";
 
-/** Contact sheet of a video render, for the `iteration-plan` agent
- * (agents/skills/iteration-plan/SKILL.md): the REAL duration of the file, measured
+/** Contact sheet of a video render, for the `assistant-realisateur` agent
+ * (agents/skills/assistant-realisateur/SKILL.md): the REAL duration of the file, measured
  * by `ffprobe` (never estimated — docs/FRICTIONS.md, « Direction retenue pour
  * l'agent d'itération »), and one image per second extracted by `ffmpeg`.
  *

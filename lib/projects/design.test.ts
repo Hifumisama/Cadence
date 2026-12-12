@@ -87,7 +87,7 @@ test("lumière d'ambiance (moyenne des genres) et texte du brief : les genres se
   assert.equal(new Set(GENRES.map((g) => g.nom)).size, GENRES.length);
 });
 
-test("plansEstimes : mêmes plages que le skill scenario-episode", () => {
+test("plansEstimes : mêmes plages que le skill scenariste-episode", () => {
   assert.deepEqual(plansEstimes(120, "mesure"), { min: 13, max: 20, moyen: 16 });
   assert.deepEqual(plansEstimes(120, "rapide"), { min: 17, max: 24, moyen: 20 });
   assert.deepEqual(plansEstimes(30, "lent"), { min: 3, max: 4, moyen: 3 });

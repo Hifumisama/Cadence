@@ -112,7 +112,7 @@ async function appliquerToutCeQuiPasse(propositionUuid: string, confirmeEcraseme
   return a.ok ? { ok: true } : ERR(a.erreur);
 }
 
-/** Step `references`: keep the clip's own, write those from the code, or wait / apply the `references-plan` task (doubt). */
+/** Step `references`: keep the clip's own, write those from the code, or wait / apply the `accessoiriste` task (doubt). */
 async function avancerReferences(d: LigneDemande, ctx: ContexteFichePlan, etapes: EtapeDemande[]): Promise<boolean> {
   const prep: CtxPrep = ctx.preparation ?? {};
   const finir = async (crees: string[], note: string | null) => {

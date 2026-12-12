@@ -16,7 +16,7 @@ export type EntreeH3ir = {
   dureeSecondes?: number | null;
   references?: { ajouter: string[]; retirer: string[] } | null;
   reglagesPlan?: { creativite?: string | null } | null;
-  /** « Partir de cet essai »: retouch the prompt of this attempt (skill `retouche-prompt`); if the skill answers « refonte », the director of photography
+  /** « Partir de cet essai »: retouch the prompt of this attempt (skill `chef-operateur-retouche`); if the skill answers « refonte », the director of photography
    * writes the clip from the decisions above. */
   retouche?: EntreeRetouche | null;
 };

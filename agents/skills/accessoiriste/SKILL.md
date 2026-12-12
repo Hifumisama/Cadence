@@ -1,11 +1,11 @@
 ---
-name: references-plan
+name: accessoiriste
 description: Check and complete the reference images of ONE video plan from the asset registry, when the automatic choice has doubts; flag at most two missing assets. Never rewrites the plan.
 metadata:
   language: instructions in English; `pourquoi`, `description`, `raison` and `notes` in French
 ---
 
-# references-plan — which registry images go with this plan
+# accessoiriste — which registry images go with this plan
 
 A video model receives, for each plan, a short text and **up to 6 reference images** taken from the project's asset registry (characters, sets, props, effects). The images fix what things look like: without the right image, the model draws another face or another place. Code has already chosen what it could (`dejaChoisis`) and listed what it could not settle (`doutes`). You settle those doubts and return the **final list**. You do not write or change the plan text.
 

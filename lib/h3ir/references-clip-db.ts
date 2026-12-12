@@ -112,7 +112,7 @@ async function chargerDonneesReferencesPlan(db: Db, planId: number): Promise<Don
   };
 }
 
-/** The references the code chooses for a clip, its doubts (`suffit = false`: to be handed to the `references-plan` skill) and the comparison with the
+/** The references the code chooses for a clip, its doubts (`suffit = false`: to be handed to the `accessoiriste` skill) and the comparison with the
  * `plan_refs` actuelles. `null` si le plan n'existe pas. */
 export async function choisirReferencesPlan(db: Db, planId: number): Promise<ChoixReferencesPlan | null> {
   const d = await chargerDonneesReferencesPlan(db, planId);

@@ -5,7 +5,7 @@
 
 /** `agent_runs.but` (varchar(12)). */
 export const BUT_DESCRIPTION = "decrit-asset";
-export const SKILL_DESCRIPTION = "description-planche";
+export const SKILL_DESCRIPTION = "scripte-planche";
 
 /** Only the assets that are drawn as a reference sheet. */
 const TYPES_DECRITS = new Set(["personnage", "decor"]);

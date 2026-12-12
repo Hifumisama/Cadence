@@ -75,7 +75,7 @@ export async function promptPasseAffiche(db: Db, assetId: number, garde: (g: { p
   return essais.find(garde)?.prompt ?? "";
 }
 
-/** The `prompt-asset` skill input, `affiche` variant, for the poster asset of a project or an episode: title,
+/** The `concept-artist` skill input, `affiche` variant, for the poster asset of a project or an episode: title,
  * summary, tone, characters (with the rank of the image that shows them), what was made before. */
 export async function entreePromptAffiche(db: Db, projectId: number, assetId: number, consigne: string, retour?: string, images?: { rang: number; libelle: string }[]): Promise<EntreeSkill | null> {
   const [asset] = await db.select().from(assets).where(and(eq(assets.id, assetId), eq(assets.projectId, projectId)));
@@ -92,7 +92,7 @@ export async function entreePromptAffiche(db: Db, projectId: number, assetId: nu
   const precedente = await promptPasseAffiche(db, assetId, (g) => g.statut === "termine");
 
   return {
-    skill: "prompt-asset",
+    skill: "concept-artist",
     variante: VARIANTE_AFFICHE,
     contexte: [
       { type: "asset", libelle: `Affiche · ${contexteAffiche.titre}`, ref: asset.code },

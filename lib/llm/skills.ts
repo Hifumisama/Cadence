@@ -24,13 +24,13 @@ import { join, resolve } from "node:path";
  * line, `<!-- variantes: image, generation -->` (the line is removed from the prompt).
  * When the caller provides a `variante`, only the guides WITHOUT a declaration and those that name it are loaded; without a `variante`, all guides are loaded.
  * This avoids sending the model (especially a small local model) an audio guide to
- * write an image prompt. Example prompt-asset: `generation` (text-to-image),
+ * write an image prompt. Example concept-artist: `generation` (text-to-image),
  * `edition` (from images), `image` (the two image guides: the method is still to be recommended),
  * `affiche` (the presentation poster: the two image guides too). */
 
-/** Files read outside a skill's folder. None since 2026-11-09: `iteration-plan` reads its own copy of the lexicon, oriented to diagnosis
- * (agents/skills/iteration-plan/references/guide-lexique-diagnostic.md).
- * The poster is no longer a skill: it is the `affiche` variant of `prompt-asset`, which loads its image guides through the `variantes` declaration. */
+/** Files read outside a skill's folder. None since 2026-11-09: `assistant-realisateur` reads its own copy of the lexicon, oriented to diagnosis
+ * (agents/skills/assistant-realisateur/references/guide-lexique-diagnostic.md).
+ * The poster is no longer a skill: it is the `affiche` variant of `concept-artist`, which loads its image guides through the `variantes` declaration. */
 const FICHIERS_PARTAGES: Record<string, string[]> = {};
 
 export type OptionsChargement = {

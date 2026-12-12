@@ -38,13 +38,13 @@ export async function relancerSousTache(propositionUuid: string, cle: string, re
     const [a] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.projectId, prop.projectId), eq(assets.code, codeAsset)));
     const e = a ? await entreePromptAsset(db, prop.projectId, a.id, prop.consigne || CONSIGNE_PROMPTS_CREES, retour?.trim() || undefined) : null;
     if (!e) return ERR("L'asset n'existe plus.");
-    cible = { skill: "prompt-asset", entree: e.entree, options: e.variante ? { variante: e.variante } : null };
+    cible = { skill: "concept-artist", entree: e.entree, options: e.variante ? { variante: e.variante } : null };
   } else if (codeAsset) {
     const cand = (await candidatsDuProjet(prop.projectId)).find((c) => c.code === codeAsset);
     if (!cand) return ERR("Cet asset n'est plus décrit par le brief.");
     const e = await entreePromptAssetCandidat(db, prop.projectId, cand, prop.consigne || CONSIGNE_REGISTRE, retour?.trim() || undefined);
     if (!e) return ERR("L'asset n'existe plus.");
-    cible = { skill: "prompt-asset", entree: e.entree, options: e.variante ? { variante: e.variante } : null };
+    cible = { skill: "concept-artist", entree: e.entree, options: e.variante ? { variante: e.variante } : null };
   } else {
     const sceneId = sceneIdDeCle(cle);
     const episodeId = episodeIdDeCle(cle);
@@ -52,7 +52,7 @@ export async function relancerSousTache(propositionUuid: string, cle: string, re
       // A screenplay scene: its treatment as it is now, with the free-form feedback.
       const entree = await entreeScenarioScene(db, prop.projectId, sceneId, prop.consigne || CONSIGNE_SCENARIO, { retour: retour?.trim() || undefined });
       if (!entree) return ERR("La scène n'existe plus ou n'a plus de traitement.");
-      cible = { skill: "scenario-scene", entree: entree.entree, options: null };
+      cible = { skill: "scenariste-scene", entree: entree.entree, options: null };
     } else if (episodeId == null) {
       return ERR("Sous-tâche non relançable.");
     } else if (prop.skill === "traitements") {
@@ -62,7 +62,7 @@ export async function relancerSousTache(propositionUuid: string, cle: string, re
     } else {
       const entree = await entreeScenarioEpisode(db, prop.projectId, episodeId, prop.consigne || CONSIGNE_SCENARIO, { retour: retour?.trim() || undefined });
       if (!entree) return ERR("L'épisode n'existe plus.");
-      cible = { skill: "scenario-episode", entree: entree.entree, options: null };
+      cible = { skill: "scenariste-episode", entree: entree.entree, options: null };
     }
   }
 

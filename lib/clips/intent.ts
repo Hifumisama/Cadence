@@ -112,7 +112,7 @@ export const recitDe = (description: string): string => sansConsigneAuteur(sansE
 const LIGNE_REPLIQUE = /^[ \t  ]*[^:«»\n]{1,60}?[ \t  ]*:[ \t  ]*«[^\n]*»[ \t  ]*$/gm;
 
 /** Why a NEW description (written by an agent that corrects a clip) cannot replace the current one, or null if it can.
- * An agent sometimes renders only a piece (the single sentence it changed: an `iteration-plan` rendered, for a full description, its
+ * An agent sometimes renders only a piece (the single sentence it changed: an `assistant-realisateur` rendered, for a full description, its
  * 222 characters of old end state only); replacing it would erase the narrative, and the next correction would no longer see anything. Refused when:
  * - it no longer has a narrative (only dialogue lines, an instruction or the old end state);
  * - it is much shorter than the current narrative (less than 40%; 25% for a rewrite, which may legitimately simplify) AND keeps almost no words of it

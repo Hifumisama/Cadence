@@ -156,7 +156,7 @@ export const guillemetsSaufTexteAffiche = (texte: string): string =>
 
 export const estVoixOff = (nom: string) => slugifyCode(nom) === "voix_off";
 
-/** The registry character who bears this speaker name (label, otherwise code without prefix), or nothing. Shared with the choice of references (references-plan.ts). */
+/** The registry character who bears this speaker name (label, otherwise code without prefix), or nothing. Shared with the choice of references (accessoiriste.ts). */
 export function trouverPersonnage<T extends { code: string; label?: string | null }>(nom: string, personnages: T[]): T | undefined {
   const cle = slugifyCode(nom);
   if (!cle) return undefined;

@@ -687,7 +687,7 @@ export const creationsProjet = pgTable("creations_projet", {
 // A REQUEST (2026-10-17): a user gesture spanning several steps (iterating a clip: the agent reads the instruction, the
 // sheet is rewritten if needed, the render starts). ONE row in the queue and the panel, from click to result, instead of a chain of
 // tasks handing off to each other with gaps between them. It is only a pilot: the tasks (agent runs, video jobs, image
-// generations) keep their lanes and their GPU lock (see lib/tasks/requests.ts). `type`: iteration-plan | (to come) iteration-asset;
+// generations) keep their lanes and their GPU lock (see lib/tasks/requests.ts). `type`: assistant-realisateur | (to come) iteration-asset;
 // `statut`: en_cours | termine | echoue | annulee; only one request in progress per target (partial unique index).
 export const demandes = pgTable(
   "demandes",

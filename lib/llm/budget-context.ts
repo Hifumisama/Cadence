@@ -7,18 +7,18 @@
 
 /** Expected output per skill (tokens), a bit above what was measured on average. */
 const SORTIE_ATTENDUE: Record<string, number> = {
-  "scenario-scene": 2500,
+  "scenariste-scene": 2500,
   "traitement-episode": 3000,
-  "scenario-episode": 8000,
+  "scenariste-episode": 8000,
   // 800 → 1000 (2026-11-08): a character is 150-220 words + the 4-view sentence (~35 words), ≈ 260-370 tokens; `reflexion` (2-4 lines of
   // French, ≈ 100-200), `raisonMethode` (≈ 30), the JSON keys (≈ 40), and `remarques` more frequent since the « incertain » / « déduit »
   // details of the brief (2-3 × ≈ 50): ≈ 530-790 tokens, 800 no longer had any margin.
-  "prompt-asset": 1000,
-  "iteration-plan": 2000,
+  "concept-artist": 1000,
+  "assistant-realisateur": 2000,
   // A clip's reference choice when in doubt: 6 references and 2 missing at most, ≤ 300 tokens targeted; the input (summarised registry, descriptions
   // cut at 160 characters) is counted by its JSON size like the others.
-  "references-plan": 400,
-  "retouche-prompt": 3000, // the six sections of the prompt, copied back (what does not change is rendered identically)
+  "accessoiriste": 400,
+  "chef-operateur-retouche": 3000, // the six sections of the prompt, copied back (what does not change is rendered identically)
   // The director of photography with reasoning: 2.7 to 17.2 k output tokens on the bench of 2026-12-11 (worker/h3ir.ts).
   "plan-h3ir": 12_000,
 };

@@ -242,11 +242,11 @@ export const renommerEtape = (etapes: EtapeDemande[], cle: string, libelle: stri
 type ContextePreparation = {
   /** Re-choose the references even if the clip already has some (explicit request; never by default). */
   rechoisir?: boolean;
-  /** The `references-plan` task (only posted in case of doubt from the code). */
+  /** The `accessoiriste` task (only posted in case of doubt from the code). */
   referencesRunUuid?: string;
   /** The assets created for this clip (missing ones), by code. */
   assetsCrees?: string[];
-  /** The `prompt-asset` batch posted for the references without a prompt. */
+  /** The `concept-artist` batch posted for the references without a prompt. */
   promptsPropositionUuid?: string;
   /** The codes whose image generation was launched by this request. */
   imagesLancees?: string[];

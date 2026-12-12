@@ -18,7 +18,7 @@ import type { BriefContenu, PersonnageBrief } from "./types";
  * redone if what feeds it has changed (`signatureAffiche`): the story, the characters and their images, the places, the genre, the tone, the style, and the title (it
  * is WRITTEN into the image, as lettering built into the composition: a title corrected at the clap therefore redoes the poster).
  *
- * Two steps, carried by the worker: (1) a task of the `prompt-asset` skill, `affiche` variant (purpose "affiche") writes the prompt from the interview
+ * Two steps, carried by the worker: (1) a task of the `concept-artist` skill, `affiche` variant (purpose "affiche") writes the prompt from the interview
  * sheet; (2) on its return (`ecrireAfficheEtGenerer`, called by worker/agents/postProcessing.ts), the generation goes into the image queue
  * with automatic adoption, and its result becomes the project's poster (lib/assets/generation-adoption.ts). */
 
@@ -78,7 +78,7 @@ const decrire = (p: DonneesAffiche["personnages"][number]): string => [net(p.age
 /** The reference images of the clap poster, in the order the prompt cites them. */
 const referencesClap = (d: Pick<DonneesAffiche, "retenus">): PersonnageRetenu[] => (d.retenus ?? []).filter((p) => p.aImage && p.fichier);
 
-/** The `prompt-asset` skill input (`affiche` variant) for the project's poster. The characters that have an image are its references;
+/** The `concept-artist` skill input (`affiche` variant) for the project's poster. The characters that have an image are its references;
  * a story without a character is drawn from text. With images still to come, the poster is not launched (`afficheAttendLesPersonnages`). */
 export function entreeAfficheClap(d: DonneesAffiche): Record<string, unknown> {
   const references = referencesClap(d);
@@ -190,7 +190,7 @@ async function assurerAssetAffiche(db: Db, projectId: number, d: Pick<DonneesAff
 export async function lancerAfficheClap(db: Db, projectId: number, d: DonneesAffiche, signature: string): Promise<void> {
   await assurerAssetAffiche(db, projectId, d);
   await db.update(agentRuns).set({ statut: "annulee", finishedAt: new Date() }).where(and(eq(agentRuns.projectId, projectId), eq(agentRuns.but, "affiche"), eq(agentRuns.statut, "en_attente")));
-  await creerRun(db, { skill: "prompt-asset", entree: entreeAfficheClap(d), but: "affiche", projectId, conversationId: null, options: { signature, variante: VARIANTE_AFFICHE, sources: referencesClap(d).map((p) => ({ assetId: p.id, fichier: p.fichier })) } });
+  await creerRun(db, { skill: "concept-artist", entree: entreeAfficheClap(d), but: "affiche", projectId, conversationId: null, options: { signature, variante: VARIANTE_AFFICHE, sources: referencesClap(d).map((p) => ({ assetId: p.id, fichier: p.fichier })) } });
 }
 
 /** When a character's image is adopted (lib/assets/generation-adoption.ts) or fails (worker/images.ts): if the poster was waiting for

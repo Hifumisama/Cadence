@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of the prompt-asset agent for a poster: the prose of the image, its lettering and its tagline",
+  "title": "Output of the concept-artist agent for a poster: the prose of the image, its lettering and its tagline",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -92,7 +92,7 @@ function descriptionLieu(l: BriefContenu["lieux"][number]): string {
   return [net(l.description), aspect].filter(Boolean).join(". ");
 }
 
-/** Brief data as the image skill reads it (`prompt-asset`): colours by name only. No hex value (validated sheets and older colour
+/** Brief data as the image skill reads it (`concept-artist`): colours by name only. No hex value (validated sheets and older colour
  * charts alike) and no placeholder drawing: neither may reach an image prompt. The powers go through since 2026-12-11: the concept artist
  * decides whether the sheet shows them (they also keep their own VFX asset, made by the inventory). A copy. */
 export function withoutScreenData<T>(value: T): T {
@@ -104,7 +104,7 @@ export function withoutScreenData<T>(value: T): T {
 }
 
 /** The colour chart the author validated on screen for this character or set, WITH its hex values (`withoutScreenData` removes them
- * from everything else): `prompt-asset` returns them in `couleurs`. Null without a validated mini sheet. Pure. */
+ * from everything else): `concept-artist` returns them in `couleurs`. Null without a validated mini sheet. Pure. */
 export function couleursValidees(brief: Pick<BriefContenu, "personnages" | "lieux"> | null | undefined, asset: { code: string; type: string }): { role?: string; nom: string; hex: string }[] | null {
   if (!brief || (asset.type !== "personnage" && asset.type !== "decor")) return null;
   const entrees = ((asset.type === "personnage" ? brief.personnages : brief.lieux) ?? []) as { nom?: string; visuel?: { palette?: unknown } }[];
@@ -113,7 +113,7 @@ export function couleursValidees(brief: Pick<BriefContenu, "personnages" | "lieu
   return palette.length ? palette : null;
 }
 
-/** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `prompt-asset`:
+/** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `concept-artist`:
  * the canonical description copies the costume and the look, but loses their status ("incertain", "déduit"); the skill reads it here. A character
  * or a place: same code as the one the registry builds from its name (a state, `CHAR_x_agee`, is not its subject: nothing). A prop or
  * a VFX: the brief element of the same nature whose name covers the code ("La lanterne de cuivre" ↔ `PROP_lanterne`), the code coming from
@@ -147,7 +147,7 @@ export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux"
   return null;
 }
 
-/** The "contexte utilisé" label of the brief entry read by `prompt-asset` (with the detail's status when it is still to be confirmed). */
+/** The "contexte utilisé" label of the brief entry read by `concept-artist` (with the detail's status when it is still to be confirmed). */
 export function libelleDetailsDuBrief(d: DetailsDuBrief): string {
   const nom = d.entree.nom?.trim() || "?";
   const [quoi, statut] =

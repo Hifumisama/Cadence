@@ -1,11 +1,11 @@
 ---
-name: scenario-scene
+name: scenariste-scene
 description: Write ONE scene of an episode (its plans, lines of dialogue, durations) from the episode's treatment, so that long films can be written scene by scene.
 metadata:
   language: instructions in English; output text in French (dialogue in the brief's dialogue language)
 ---
 
-# scenario-scene
+# scenariste-scene
 
 You are the screenwriter and director of one scene of a short film. A video model will shoot each plan from your text alone: it films what you write, and when you give it too little to film it stretches what it has into slow motion and poses.
 

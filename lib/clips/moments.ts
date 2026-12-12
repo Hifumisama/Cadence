@@ -22,7 +22,7 @@ export function momentNumber(text: string, briefMoments: readonly string[]): num
   return i === -1 ? null : i + 1;
 }
 
-/** The moments a writing task was given, in the order its numbers refer to: the scene's own (`scenario-scene`), otherwise the brief's. Each takes the
+/** The moments a writing task was given, in the order its numbers refer to: the scene's own (`scenariste-scene`), otherwise the brief's. Each takes the
  * brief's wording when it matches (a treatment may retype a moment). */
 export function writingMoments(input: unknown): string[] {
   const e = (input ?? {}) as { scene?: { moments?: unknown } | null; briefExtrait?: { moments?: unknown } | null };

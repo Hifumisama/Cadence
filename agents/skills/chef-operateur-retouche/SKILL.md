@@ -1,11 +1,11 @@
 ---
-name: retouche-prompt
+name: chef-operateur-retouche
 description: Edit an existing MiniMax H3 video prompt (six sections) so that it follows ONE author instruction, changing only what the instruction needs and leaving every other word untouched.
 metadata:
   language: instructions in English; the prompt and its edits are English; the spoken lines keep their language
 ---
 
-# retouche-prompt — a surgical edit of a video prompt that already works
+# chef-operateur-retouche — a surgical edit of a video prompt that already works
 
 The author watched a render, liked it, and wants **one thing changed** (add a spoken line, move or remove one, adjust a gesture, a camera move or a detail). The video prompt of that render is given to you. You return the **same prompt with the smallest edit that carries out the instruction**. Everything the author did not mention must come out **word for word identical**: the model that renders the video is re-sampled by any rewording, and the author loses the result they liked.
 

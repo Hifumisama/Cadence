@@ -1,6 +1,6 @@
 import { avecTitreDansImage, ligneAccroche, ligneTitre } from "./posters";
 
-/** The poster prompt: the model writes the whole image as one free prose (`scene`, skill `prompt-asset`, `affiche` variant), references and
+/** The poster prompt: the model writes the whole image as one free prose (`scene`, skill `concept-artist`, `affiche` variant), references and
  * composition included; the code keeps only what must be exact, the tagline and the title (validated on images, 2026-12-09), and adds them at
  * the end. The style line is added at generation, as for any image. Pure. */
 

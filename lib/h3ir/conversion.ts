@@ -17,7 +17,7 @@ export function avecSignature(description: string, phrase: string | undefined): 
   return `${phrase}\n${description}`;
 }
 
-/** From the result of a prompt RETOUCH (« partir de cet essai », skill `retouche-prompt`) to the `fiche` change: the six sections of the retouched attempt, nothing
+/** From the result of a prompt RETOUCH (« partir de cet essai », skill `chef-operateur-retouche`) to the `fiche` change: the six sections of the retouched attempt, nothing
  * else. The clip's references do not move (no `refs`: « absent field = we do not touch it »), the sheet check verifies at application that the prompt
  * cites images that exist. `moteur: "h3ir"`: the old prompt stays in the history and the new one goes in. */
 export function depuisRetouche(res: ResultatRetouche, plan: { uuid: string; titre: string }, options: { groupe?: string; sousGroupe?: string | null } = {}): ChangementBrut[] {

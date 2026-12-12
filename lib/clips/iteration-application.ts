@@ -32,8 +32,8 @@ export async function appliquerIterationEtGenererCore(
   if (seed != null && !/^\d{1,15}$/.test(seed)) return { ok: false, erreur: "Seed invalide : 15 chiffres au plus." };
   const prop = await propositionParUuid(propositionUuid);
   // Since 2026-11-09, « Itérer » applies the sheet RECOMPILED by Open H3 IR (`plan-h3ir`, lib/agents/service-clips.ts, genererReecriturePlan) with the
-  // agent's decisions; an `iteration-plan` proposal no longer carries a change (it gives « reecrire »).
-  if (!prop || (prop.skill !== "iteration-plan" && prop.skill !== SKILL_H3IR) || prop.portee !== "plan" || prop.cibleId !== planId) return { ok: false, erreur: "Proposition introuvable pour ce plan." };
+  // agent's decisions; an `assistant-realisateur` proposal no longer carries a change (it gives « reecrire »).
+  if (!prop || (prop.skill !== "assistant-realisateur" && prop.skill !== SKILL_H3IR) || prop.portee !== "plan" || prop.cibleId !== planId) return { ok: false, erreur: "Proposition introuvable pour ce plan." };
   const vue = await lireProposition(propositionUuid);
   const decision = decisionIteration(vue);
   if (decision.action === "attendre") return { ok: false, erreur: "L'agent n'a pas encore fini de répondre." };

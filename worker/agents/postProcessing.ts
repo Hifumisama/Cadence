@@ -89,7 +89,7 @@ export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execu
     return postTour(tx, run, json as { reponse: string });
   }
   if (run.but === "brief") return postBrief(tx, run, json as Record<string, unknown>);
-  // The clap poster: the prompt written by `prompt-asset` (variant `affiche`) immediately launches the generation of the project's poster (automatic adoption).
+  // The clap poster: the prompt written by `concept-artist` (variant `affiche`) immediately launches the generation of the project's poster (automatic adoption).
   if (run.but === "affiche") {
     if (run.projectId == null) throw new Error("Affiche sans projet.");
     return ecrireAfficheEtGenerer(tx, run.projectId, run.options, json as { affiche?: unknown });
@@ -280,17 +280,17 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   const scope = { type: prop.portee as "projet" | "episode" | "plan" | "asset", cibleId: prop.cibleId };
   // Batch: this task is only a SUB-TASK (one episode) of a larger proposal.
   if (prop.lot) {
-    if (run.skill === "prompt-asset") return postSousTacheRegistre(tx, run, prop, scope, json as SortiePromptAsset);
+    if (run.skill === "concept-artist") return postSousTacheRegistre(tx, run, prop, scope, json as SortiePromptAsset);
     if (run.skill === SKILL_H3IR) return postSousTacheFicheH3ir(tx, run, prop, scope, json as ResultatChefOperateur);
     if (run.skill === "traitement-episode") return postSousTacheTraitement(tx, run, prop, scope, json as SortieTraitement);
-    if (run.skill === "scenario-scene") return postSousTacheScene(tx, run, prop, scope, json as SortieScenarioScene);
+    if (run.skill === "scenariste-scene") return postSousTacheScene(tx, run, prop, scope, json as SortieScenarioScene);
     return postSousTacheLot(tx, run, prop, scope, mergeEpisodeLines(json as SortieScenarioEpisode));
   }
 
   let bruts: ChangementBrut[] = [];
-  // The presentation poster is the `affiche` variant of the `prompt-asset` skill: same output, different conversion.
-  const estAffiche = run.skill === "prompt-asset" && options.variante === VARIANTE_AFFICHE;
-  if (run.skill === "prompt-asset" && !estAffiche) {
+  // The presentation poster is the `affiche` variant of the `concept-artist` skill: same output, different conversion.
+  const estAffiche = run.skill === "concept-artist" && options.variante === VARIANTE_AFFICHE;
+  if (run.skill === "concept-artist" && !estAffiche) {
     if (prop.cibleId == null) throw new Error("Proposition d'asset sans cible.");
     const [asset] = await tx.select().from(assets).where(eq(assets.id, prop.cibleId));
     if (!asset) throw new Error("L'asset visé n'existe plus.");
@@ -310,7 +310,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
       titre: entree.titre ?? "",
       nbImages: (entree.personnages ?? []).filter((p) => p.image).length,
     });
-  } else if (run.skill === "scenario-episode") {
+  } else if (run.skill === "scenariste-episode") {
     const sortie = mergeEpisodeLines(json as SortieScenarioEpisode);
     if (prop.portee === "plan") {
       if (prop.cibleId == null) throw new Error("Proposition de plan sans cible.");
@@ -327,7 +327,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
         bruts = depuisScenarioEpisode(sortie, await episodeCourant(tx, prop.projectId, prop.cibleId), { dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId), moments: writingMoments(run.entree) });
       }
     } else {
-      throw new Error(`Portée « ${prop.portee} » non prise en charge pour le skill scenario-episode.`);
+      throw new Error(`Portée « ${prop.portee} » non prise en charge pour le skill scenariste-episode.`);
     }
   } else if (run.skill === SKILL_H3IR) {
     // The sheet of ONE clip (worker/h3ir.ts): a sheet alone, with no asset to create; it is written without review (lib/tasks/requests-*.ts).
@@ -356,7 +356,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   } else if (run.skill === SKILL_REFERENCES_PLAN) {
     // The choice of a clip's references (preparation, wave 4a): references written right away, or missing asset creations to apply first.
     return postReferencesPlan(tx, run, prop, scope, json as SortieReferencesPlan);
-  } else if (run.skill === "iteration-plan") {
+  } else if (run.skill === "assistant-realisateur") {
     // Correction after viewing: DECISIONS (no change here), rewritten afterwards by the director of photography; or nothing (the diagnosis alone) with the reason.
     if (prop.cibleId == null) throw new Error("Correction de plan sans plan.");
     return postIteration(tx, run, prop, scope, json as SortieIterationPlan, execution);
@@ -397,7 +397,7 @@ async function postSousTacheLot(
 ) {
   const cle = run.cleSousTache;
   const episodeId = episodeIdDeCle(cle);
-  if (!cle || episodeId == null || run.skill !== "scenario-episode") throw new Error(`Sous-tâche de lot inconnue (« ${cle ?? "?"} », skill « ${run.skill} »).`);
+  if (!cle || episodeId == null || run.skill !== "scenariste-episode") throw new Error(`Sous-tâche de lot inconnue (« ${cle ?? "?"} », skill « ${run.skill} »).`);
   const bruts = depuisScenarioEpisode(sortie, await episodeCourant(tx, prop.projectId, episodeId), {
     prefixeCle: `ep${episodeId}-`,
     groupe: groupeEpisode(episodeId),
@@ -524,7 +524,7 @@ async function postSousTacheFicheH3ir(
   await finaliserLot(tx, prop.id, { runTermineId: run.id });
 }
 
-/** The choice of a clip's references by the small `references-plan` skill (called only when the code had doubts, lib/h3ir/preparation.ts). With no asset to
+/** The choice of a clip's references by the small `accessoiriste` skill (called only when the code had doubts, lib/h3ir/preparation.ts). With no asset to
  * create, the references are written RIGHT AWAY on the clip (never over references posted in the meantime, except `rechoisir`) and the proposal is
  * closed (« appliquée »); with missing ones (two at most, valid code and parent), these are asset creations that the request applies, and the
  * references (missing ones included) are written in the same transaction (lib/agents/service-proposals.ts, `appliquerSelection`). */
@@ -561,7 +561,7 @@ async function postReferencesPlan(
   }
 }
 
-/** A correction after viewing (`iteration-plan`, 2026-11-09): the agent only DECIDES (intent, duration, references, settings); the proposal carries
+/** A correction after viewing (`assistant-realisateur`, 2026-11-09): the agent only DECIDES (intent, duration, references, settings); the proposal carries
  * NO change, its decisions are read in the diagnosis (lib/agents/queries-agents.ts) and go to Open H3 IR recompilation (lib/tasks/requests-*.ts). Without an
  * applicable decision (incoherent duration, abandonment, cause outside the clip…), the summary starts with `PREFIXE_SANS_ECRITURE` and says why: nothing is
  * recompiled. The « contexte utilisé » gains the render measurement (real duration, number of thumbnails). */

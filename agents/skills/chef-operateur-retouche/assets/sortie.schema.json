@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of retouche-prompt: the same video prompt, edited minimally",
+  "title": "Output of chef-operateur-retouche: the same video prompt, edited minimally",
   "type": "object",
   "additionalProperties": false,
   "required": ["refonte", "raison", "sections", "modifications"],

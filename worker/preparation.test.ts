@@ -4,7 +4,7 @@ import { messagesSansImages, type MessageLlm, type PartieContenu } from "../lib/
 import { ErreurPlanche, type Planche } from "../lib/renders/contact-sheet";
 import { preparerEntree } from "./agents/preparation";
 
-// The preparation of the iteration-plan input AT EXECUTION: the contact sheet is rebuilt from the descriptor
+// The preparation of the assistant-realisateur input AT EXECUTION: the contact sheet is rebuilt from the descriptor
 // (never images in agent_runs.entree), the real duration is measured, a failure is a clear error.
 
 const entreeStockee = {
@@ -14,7 +14,7 @@ const entreeStockee = {
   retourVisionnage: "le fond défile",
   planche: { jobId: 3, cheminSortie: "plans/9/rendu.mp4", maxVignettes: 15 },
 };
-const run = (entree: unknown) => ({ skill: "iteration-plan", entree }) as never;
+const run = (entree: unknown) => ({ skill: "assistant-realisateur", entree }) as never;
 
 const planche: Planche = {
   dureeSecondes: 6.041,
@@ -22,7 +22,7 @@ const planche: Planche = {
   vignettes: [0, 1, 2].map((i) => ({ instantSecondes: i, imageBase64: Buffer.from(`jpeg${i}`).toString("base64") })),
 };
 
-test("iteration-plan : planche reconstruite, durée mesurée, images hors de l'entrée stockée", async () => {
+test("assistant-realisateur : planche reconstruite, durée mesurée, images hors de l'entrée stockée", async () => {
   let vu: { chemin: string; max: number } | null = null;
   const p = await preparerEntree(run(entreeStockee), {
     planche: async (chemin, max) => {
@@ -45,7 +45,7 @@ test("iteration-plan : planche reconstruite, durée mesurée, images hors de l'e
   assert.ok(!JSON.stringify(messagesSansImages(messages)).includes(planche.vignettes[0]!.imageBase64), "la trace ne garde pas les images");
 });
 
-test("iteration-plan : rendu disparu, ffmpeg absent, planche vide → erreur claire", async () => {
+test("assistant-realisateur : rendu disparu, ffmpeg absent, planche vide → erreur claire", async () => {
   await assert.rejects(preparerEntree(run({ ...entreeStockee, planche: { jobId: 1, cheminSortie: "plans/0/nexistepas-e2e.mp4" } })), /introuvable sur le stockage/);
   await assert.rejects(
     preparerEntree(run(entreeStockee), {
@@ -59,7 +59,7 @@ test("iteration-plan : rendu disparu, ffmpeg absent, planche vide → erreur cla
   await assert.rejects(preparerEntree(run({ ...entreeStockee, planche: { jobId: 1 } })), /sans chemin de rendu/);
 });
 
-test("iteration-plan : sans planche demandée, l'entrée part telle quelle, sans ffmpeg ni durée mesurée", async () => {
+test("assistant-realisateur : sans planche demandée, l'entrée part telle quelle, sans ffmpeg ni durée mesurée", async () => {
   const { planche: _p, ...sans } = entreeStockee;
   void _p;
   const stockee = { ...sans, sansPlanche: true };
@@ -75,7 +75,7 @@ test("iteration-plan : sans planche demandée, l'entrée part telle quelle, sans
 
 test("les autres skills : l'entrée stockée part telle quelle", async () => {
   const e = { plan: { titre: "x" } };
-  const p = await preparerEntree({ skill: "prompt-asset", entree: e } as never);
+  const p = await preparerEntree({ skill: "concept-artist", entree: e } as never);
   assert.equal(p.entree, e);
   assert.equal(p.controle, e);
 });

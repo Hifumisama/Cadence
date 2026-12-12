@@ -38,7 +38,7 @@ export type Operation = (typeof OPERATIONS)[number];
 
 /** What a change touches. Appliers exist for all these types. `fiche` (2026-10-02, step 3 "fiches de plan"):
  * a clip's H3 prompt (its six sections), its picture/audio references and its generation duration;
- * whole write (Open H3 IR) or partial (only some sections, iteration-plan). */
+ * whole write (Open H3 IR) or partial (only some sections, assistant-realisateur). */
 const CIBLES = ["brief", "projet", "episode", "scene", "asset", "plan", "fiche"] as const;
 export type CibleType = (typeof CIBLES)[number];
 
@@ -408,7 +408,7 @@ export type CompteursProposition = {
 /** What `appliquerSelection` asks to confirm when the selection overwrites validated content. */
 export type EcrasementAConfirmer = { changementId: number; libelle: string; ecrase: string };
 
-/** The diagnosis of a correction after viewing (skill `iteration-plan`), as the review displays it: it
+/** The diagnosis of a correction after viewing (skill `assistant-realisateur`), as the review displays it: it
  * exists even when nothing is written (incoherent duration, cause outside the prompt, giving up). Read from the task's result
  * (agent_runs.resultat), never stored elsewhere. */
 export type DiagnosticIteration = {
@@ -477,7 +477,7 @@ export type VueProposition = {
   tache: EtatTache | null;
   /** Batch proposal (several subtasks, e.g. one episode each); null otherwise. */
   lot: VueLot | null;
-  /** Correction after viewing (`iteration-plan`): the agent's diagnosis; null otherwise or until it has answered. */
+  /** Correction after viewing (`assistant-realisateur`): the agent's diagnosis; null otherwise or until it has answered. */
   diagnostic: DiagnosticIteration | null;
   createdAt: string;
   appliedAt: string | null;

@@ -41,7 +41,7 @@ async function avancer(d: LigneDemande): Promise<boolean> {
   if (d.type === "fiche-plan") return avancerFichePlan(d);
   if (d.type === "ajout-plan") return avancerAjoutPlan(d);
   if (d.type === "ajout-scene") return avancerAjoutScene(d);
-  if (d.type !== "iteration-plan") return false;
+  if (d.type !== "assistant-realisateur") return false;
   const etapes = lireEtapes(d);
   const ctx = lireContexte(d);
   const cur = etapeCouranteDemande(etapes);
@@ -171,6 +171,6 @@ export async function lireDemandeVue(demandeId: number): Promise<VueDemande | nu
     erreur: d.erreur,
     numeroRendu: ctx.jobId != null ? (ctx.numeroRendu ?? null) : null,
     notes: ctx.notes ?? [],
-    decisions: d.type === "iteration-plan" ? (ctx.decisions ?? null) : null,
+    decisions: d.type === "assistant-realisateur" ? (ctx.decisions ?? null) : null,
   };
 }

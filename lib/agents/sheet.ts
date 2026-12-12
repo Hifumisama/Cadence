@@ -991,7 +991,7 @@ export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, 
 }
 
 /** Copies each detail's status into the brief sub-object it qualifies (`personnages[].tenue.statut`, `lieux[].aspect.statut`,
- * `elements[].statut`): the brief keeps a trace of it for its readers (prompt-asset). Copy; nothing is created. */
+ * `elements[].statut`): the brief keeps a trace of it for its readers (concept-artist). Copy; nothing is created. */
 export function stampDetails(contenu: Record<string, unknown>, details: Record<string, StatutDetail>): Record<string, unknown> {
   const c = { ...contenu };
   const estampiller = (section: string, sous: string | null, famille: Famille) => {

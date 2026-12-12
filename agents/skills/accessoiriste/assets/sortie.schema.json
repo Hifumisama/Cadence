@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Output of references-plan: the reference images of ONE video plan, and at most two missing assets",
+  "title": "Output of accessoiriste: the reference images of ONE video plan, and at most two missing assets",
   "type": "object",
   "additionalProperties": false,
   "required": ["references", "manquants", "notes"],

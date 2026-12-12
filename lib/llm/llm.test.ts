@@ -263,7 +263,7 @@ test("chargeur : nom invalide, skill absent, fichiers obligatoires", () => {
 
 test("chargeur : les skills réels s'assemblent et leur schéma se compile", () => {
   const noms = listerSkills();
-  assert.deepEqual(noms, ["accroche-scenariste", "chef-operateur", "conversation-agent", "description-planche", "iteration-plan", "notes-entretien", "prompt-asset", "references-plan", "retouche-prompt", "scenario-episode", "scenario-scene", "traitement-episode"]);
+  assert.deepEqual(noms, ["accessoiriste", "accroche-scenariste", "assistant-realisateur", "chef-operateur", "chef-operateur-retouche", "concept-artist", "conversation-agent", "notes-entretien", "scenariste-episode", "scenariste-scene", "scripte-planche", "traitement-episode"]);
   for (const nom of noms) {
     const s = chargerSkill(nom);
     assert.ok(s.caracteres > 2000, nom);
@@ -271,7 +271,7 @@ test("chargeur : les skills réels s'assemblent et leur schéma se compile", () 
     assert.ok(compilerSchema(s.schema), nom);
     assert.equal(s.jetonsEstimes, Math.ceil(s.caracteres / 4));
   }
-  assert.ok(chargerSkill("iteration-plan").fichiers.some((f) => f.endsWith("guide-lexique-diagnostic.md")), "iteration-plan lit sa copie du lexique, orientée diagnostic");
+  assert.ok(chargerSkill("assistant-realisateur").fichiers.some((f) => f.endsWith("guide-lexique-diagnostic.md")), "assistant-realisateur lit sa copie du lexique, orientée diagnostic");
 });
 
 // ── configuration ─────────────────────────────────────────────────────────────
@@ -283,12 +283,12 @@ test("configuration : défauts, surcharge par skill, fournisseur inconnu refusé
   assert.equal(configLlm({ LLM_INACTIVITE_MS: "0" }).inactiviteMs, 0);
   assert.equal(configLlm({}).modeleParDefaut, "gemma4-26b-A4B");
   assert.equal(configLlm({ LLM_FLUX: "0" }).flux, false);
-  assert.equal(nomVariableModele("prompt-asset"), "LLM_MODELE_PROMPT_ASSET");
-  assert.equal(modelePourSkill("prompt-asset", { LLM_MODELE_PROMPT_ASSET: "qwen", LLM_LOCAL_MODELE: "m1" }), "qwen");
-  assert.equal(modelePourSkill("brief-projet", { LLM_MODELE_PROMPT_ASSET: "qwen", LLM_LOCAL_MODELE: "m1" }), "m1");
+  assert.equal(nomVariableModele("concept-artist"), "LLM_MODELE_CONCEPT_ARTIST");
+  assert.equal(modelePourSkill("concept-artist", { LLM_MODELE_CONCEPT_ARTIST: "qwen", LLM_LOCAL_MODELE: "m1" }), "qwen");
+  assert.equal(modelePourSkill("brief-projet", { LLM_MODELE_CONCEPT_ARTIST: "qwen", LLM_LOCAL_MODELE: "m1" }), "m1");
   // The model chosen in the interface takes precedence over LLM_LOCAL_MODELE, but not over a skill's override.
   assert.equal(modelePourSkill("brief-projet", { LLM_LOCAL_MODELE: "m1" }, "choisi"), "choisi");
-  assert.equal(modelePourSkill("prompt-asset", { LLM_MODELE_PROMPT_ASSET: "qwen", LLM_LOCAL_MODELE: "m1" }, "choisi"), "qwen");
+  assert.equal(modelePourSkill("concept-artist", { LLM_MODELE_CONCEPT_ARTIST: "qwen", LLM_LOCAL_MODELE: "m1" }, "choisi"), "qwen");
   assert.equal(modelePourSkill("brief-projet", { LLM_LOCAL_MODELE: "m1" }, null), "m1");
   assert.equal(modelePourSkill("brief-projet", { LLM_LOCAL_MODELE: "m1" }, "  "), "m1");
   assert.throws(() => configLlm({ LLM_FOURNISSEUR: "dev" }), /inconnu/);
@@ -441,28 +441,28 @@ test("executerSkill : sans renvois autorisés, le contrôle ne relance pas", asy
 
 test("config : LLM_CORPS_<SKILL> prime sur LLM_CORPS, JSON invalide = erreur franche", () => {
   const thinking = '{"chat_template_kwargs":{"enable_thinking":false}}';
-  assert.deepEqual(corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: thinking, LLM_CORPS: '{"a":1}' }), { chat_template_kwargs: { enable_thinking: false } });
-  assert.deepEqual(corpsPourSkill("references-plan", { LLM_CORPS_PROMPT_ASSET: thinking, LLM_CORPS: '{"a":1}' }), { a: 1 });
-  assert.deepEqual(corpsPourSkill("brief-projet", { LLM_CORPS_PROMPT_ASSET: thinking, LLM_CORPS: '{"a":1}' }), { a: 1 });
+  assert.deepEqual(corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: thinking, LLM_CORPS: '{"a":1}' }), { chat_template_kwargs: { enable_thinking: false } });
+  assert.deepEqual(corpsPourSkill("accessoiriste", { LLM_CORPS_CONCEPT_ARTIST: thinking, LLM_CORPS: '{"a":1}' }), { a: 1 });
+  assert.deepEqual(corpsPourSkill("brief-projet", { LLM_CORPS_CONCEPT_ARTIST: thinking, LLM_CORPS: '{"a":1}' }), { a: 1 });
   // All skills go without reasoning; a variable (even `{}`) takes over again.
   assert.deepEqual(corpsPourSkill("brief-projet", {}), { chat_template_kwargs: { enable_thinking: false } });
-  // The concept artist (`prompt-asset`) keeps its reasoning by default; a variable still decides.
-  assert.equal(corpsPourSkill("prompt-asset", {}), undefined);
-  assert.deepEqual(corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: thinking }), { chat_template_kwargs: { enable_thinking: false } });
-  assert.deepEqual(corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: "{}" }), {});
-  assert.throws(() => corpsPourSkill("prompt-asset", { LLM_CORPS_PROMPT_ASSET: "{pas du json" }), /LLM_CORPS_PROMPT_ASSET/);
-  assert.throws(() => corpsPourSkill("prompt-asset", { LLM_CORPS: "[1]" }), /LLM_CORPS/);
+  // The concept artist (`concept-artist`) keeps its reasoning by default; a variable still decides.
+  assert.equal(corpsPourSkill("concept-artist", {}), undefined);
+  assert.deepEqual(corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: thinking }), { chat_template_kwargs: { enable_thinking: false } });
+  assert.deepEqual(corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: "{}" }), {});
+  assert.throws(() => corpsPourSkill("concept-artist", { LLM_CORPS_CONCEPT_ARTIST: "{pas du json" }), /LLM_CORPS_CONCEPT_ARTIST/);
+  assert.throws(() => corpsPourSkill("concept-artist", { LLM_CORPS: "[1]" }), /LLM_CORPS/);
 });
 
 test("config : LLM_MAX_TOKENS_<SKILL> prime sur LLM_MAX_TOKENS, valeurs absurdes refusées", () => {
-  assert.equal(maxTokensPourSkill("prompt-asset", { LLM_MAX_TOKENS_PROMPT_ASSET: "32768", LLM_MAX_TOKENS: "8000" }), 32768);
-  assert.equal(maxTokensPourSkill("brief-projet", { LLM_MAX_TOKENS_PROMPT_ASSET: "32768", LLM_MAX_TOKENS: "8000" }), 8000);
+  assert.equal(maxTokensPourSkill("concept-artist", { LLM_MAX_TOKENS_CONCEPT_ARTIST: "32768", LLM_MAX_TOKENS: "8000" }), 32768);
+  assert.equal(maxTokensPourSkill("brief-projet", { LLM_MAX_TOKENS_CONCEPT_ARTIST: "32768", LLM_MAX_TOKENS: "8000" }), 8000);
   assert.equal(maxTokensPourSkill("brief-projet", {}), null);
-  assert.equal(maxTokensPourSkill("prompt-asset", {}), 24000, "le raisonnement compte dans le plafond");
+  assert.equal(maxTokensPourSkill("concept-artist", {}), 24000, "le raisonnement compte dans le plafond");
   // A conversation turn has a low cap by default (a repetition loop fails fast), a variable exceeds it.
   assert.equal(maxTokensPourSkill("conversation-agent", {}), 5000);
   assert.equal(maxTokensPourSkill("conversation-agent", { LLM_MAX_TOKENS: "8000" }), 8000);
-  assert.throws(() => maxTokensPourSkill("prompt-asset", { LLM_MAX_TOKENS: "12" }), /au moins 256/);
+  assert.throws(() => maxTokensPourSkill("concept-artist", { LLM_MAX_TOKENS: "12" }), /au moins 256/);
 });
 
 test("fournisseur : le corps d'un appel s'ajoute à la requête", async () => {

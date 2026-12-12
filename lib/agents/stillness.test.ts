@@ -62,8 +62,8 @@ test("markers: accents, attend, and no match inside other words", () => {
   assert.deepEqual(signesImmobilite("Il ouvre la porte.\nMarc : « Reste immobile, et attends. »").signes, []);
 });
 
-test("the scenario-scene checker re-prompts with the stillness findings (one resend, lib/llm/execute.ts)", () => {
-  const controler = controleurPourSkill("scenario-scene", { briefExtrait: { personnages: noms.map((nom) => ({ nom })) } })!;
+test("the scenariste-scene checker re-prompts with the stillness findings (one resend, lib/llm/execute.ts)", () => {
+  const controler = controleurPourSkill("scenariste-scene", { briefExtrait: { personnages: noms.map((nom) => ({ nom })) } })!;
   const scene3 = plans.filter((p) => p.scene === 3).map(({ titre, description }) => ({ titre, description }));
   const messages = controler({ plans: scene3 });
   assert.equal(messages.length, 2);

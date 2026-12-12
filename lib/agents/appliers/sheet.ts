@@ -14,7 +14,7 @@ import { REFUS_SUPPRESSION, type Applicateur, type Db } from "./common";
  * `cibleRef` = the clip's uuid; `modifier` operation only (an existing clip).
  * `apres` = { sections?, refs?, dureeGenerationSecondes? } (lib/agents/sheets.ts, `ApresFiche`):
  * - COMPLETE write (Open H3 IR): the six sections AND the references, which replace those of the clip;
- * - PARTIAL write (iteration-plan, upcoming): only some sections, without `refs`: the other
+ * - PARTIAL write (assistant-realisateur, upcoming): only some sections, without `refs`: the other
  *   sections and the references do not move.
  * Refuses any write that would leave a label without its reference, a slot out of bounds, a missing asset.
  * A draft clip moves to « en attente » (developed), as with « Développer en fiche de plan ». */

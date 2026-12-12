@@ -49,7 +49,7 @@ export const GENRES: readonly { nom: string; ton: number; /** HSL tint of the am
   { nom: "Slice of life", ton: 28, teinte: 80, poids: 2.2 },
 ];
 
-/** Duration of a clip according to the rhythm (seconds): the same ranges as the `scenario-episode` and `scenario-scene` skills (hard cap of 10 s). */
+/** Duration of a clip according to the rhythm (seconds): the same ranges as the `scenariste-episode` and `scenariste-scene` skills (hard cap of 10 s). */
 const PLAGES_RYTHME: Record<RythmeBrief, { min: number; max: number }> = {
   lent: { min: 8, max: 10 },
   mesure: { min: 6, max: 9 },
