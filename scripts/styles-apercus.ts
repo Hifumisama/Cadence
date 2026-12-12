@@ -12,7 +12,7 @@ import { injecterGenerationImage, NODE_IDS_TEXTE_VERS_IMAGE, type WorkflowJson }
  * on the configured ComfyUI (COMFYUI_URL), with the same workflow as a real image generation (IMG_01_TextToImage, H3 Image): the scene goes
  * into the « prompt » node, the style's descriptor into the « style » node. Written to `<MEDIA_ROOT>/styles/<id>/apercu.webp`.
  *
- *   npx tsx scripts/styles-apercus.ts [--only ghibli-style,8-bit-style] [--force] [--seed-plus 1]
+ *   npx tsx scripts/styles-apercus.ts [--only ghibli-style,claymation] [--force] [--seed-plus 1]
  *
  * - Resumable: an image already there is skipped (unless --force). Ctrl+C stops after the current image.
  * - Fixed seed per style (from its id, shifted by --seed-plus to try another draw): --force gives the same image again.

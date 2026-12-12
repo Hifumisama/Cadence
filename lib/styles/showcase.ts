@@ -112,12 +112,6 @@ export const APERCUS_STYLES: readonly ApercuStyle[] = [
     titre: "CASTLEVANIA",
     scene: `A lone alchemist woman in a long weathered crimson coat, holding a lantern and a silver staff, climbs a stone stairway toward an enormous gothic cathedral on a cliff, a huge blood-red moon behind its spires, crows swirling, dead trees and broken statues along the path. Epic wide shot. ${titre("CASTLEVANIA", "large across the dark upper sky, glowing pale silver against the night, very high contrast", "ornate gothic blackletter")}`,
   },
-  {
-    id: "8-bit-style",
-    famille: "Illustration",
-    titre: "8-BIT",
-    scene: `A tiny knight with a sword and a round shield stands at the entrance of a mountain dungeon, green hills, a waterfall, coins floating in the air, a small dragon perched on a rock, bright blue sky with blocky clouds, side view like a classic platform game. ${titre("8-BIT", "at the top of the screen like a game title", "chunky pixel")}`,
-  },
 ];
 
 /** The family of a library style (« Illustration » for a style without showcase entry). */
