@@ -16,6 +16,8 @@ export type ContexteChefOperateur = {
   liaison: string;
   precedent: string | null;
   suivant: string | null;
+  /** The previous clip as it was FILMED: the last shot of its prompt, its labels replaced by the subjects' short names (null: no prompt yet). */
+  precedentFilme?: string | null;
   directionArtistique: string;
   /** The film's score as the sheet will carry it (lib/h3ir/music.ts), null = none. */
   musique: string | null;
@@ -27,7 +29,7 @@ export type EntreeChefOperateur = {
   plan: { intention: string; dureeSecondes: number; dureeEffectiveSecondes: number; tempsFort: boolean; liaison: string; shots?: number };
   images: { picture: number; role: string; reference: string }[];
   repliques: { locuteur: string; texte: string; langue: string; voixOff: boolean }[];
-  raccord: { precedent: string | null; suivant: string | null };
+  raccord: { precedent: string | null; suivant: string | null; finDuPrecedentFilme?: string };
   film: { directionArtistique: string; musique: string; langueDialogues: string | null };
 };
 
@@ -51,6 +53,21 @@ export const estResultatChefOperateur = (r: unknown): r is ResultatChefOperateur
 
 /** A clip's longer descriptions are cut for the neighbours: only the continuity matters there. */
 const VOISIN_MAX = 600;
+
+/** The end of the previous clip as it was filmed (2026-12-13, duel of project 82: a dancer slid « through » her opponent, who then « teleported »):
+ * the last `[Shot]` of its detailed description, where everyone stands on screen when it ends. Its `<Subject N>` labels are the previous clip's
+ * own numbering: each one becomes the short name its definition gives (« the young woman »), so that the labels of this clip stay unambiguous.
+ * Pure; null when the previous clip has no prompt yet. */
+export function finDuPlanFilme(description: string | null | undefined, definitions: string | null | undefined): string | null {
+  const texte = description?.trim();
+  if (!texte) return null;
+  const debuts = [...texte.matchAll(/\[Shot\s*\d+\]/gi)];
+  const dernier = debuts.length > 0 ? texte.slice(debuts[debuts.length - 1]!.index) : texte;
+  const noms = new Map<string, string>();
+  for (const m of (definitions ?? "").matchAll(/<Subject\s*(\d+)>\s+is\s+(.+?)(?:\s+in\s+<Picture\s*\d+>|,|\.|$)/gim)) noms.set(m[1]!, m[2]!.trim());
+  const lisible = dernier.replace(/<Subject\s*(\d+)>/gi, (_, n: string) => noms.get(n) ?? "a subject of the previous clip").trim();
+  return couper(lisible, false);
+}
 const couper = (t: string | null, debut: boolean): string | null => {
   const s = t?.trim();
   if (!s) return null;
@@ -85,7 +102,7 @@ export function entreeChefOperateur(
       },
       images: gardees.map((x, i) => ({ picture: i + 1, role: x.a.role, reference: x.a.note ?? "" })),
       repliques: brief.dialogue.map((d) => ({ locuteur: d.speaker ?? "voix off", texte: d.text, langue: d.language, voixOff: d.voiceover })),
-      raccord: { precedent: couper(ctx.precedent, false), suivant: couper(ctx.suivant, true) },
+      raccord: { precedent: couper(ctx.precedent, false), suivant: couper(ctx.suivant, true), ...(ctx.precedentFilme ? { finDuPrecedentFilme: ctx.precedentFilme } : {}) },
       film: { directionArtistique: ctx.directionArtistique, musique: ctx.musique ?? "N/A", langueDialogues: langue },
     },
   };

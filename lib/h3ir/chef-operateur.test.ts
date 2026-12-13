@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lireApresFiche } from "../agents/sheets";
 import type { BriefH3ir } from "./brief";
-import { entreeChefOperateur, estResultatChefOperateur, sectionsPropres, verifierChefOperateur, type ResultatChefOperateur } from "./chef-operateur";
+import { entreeChefOperateur, estResultatChefOperateur, finDuPlanFilme, sectionsPropres, verifierChefOperateur, type ResultatChefOperateur } from "./chef-operateur";
 import { depuisChefOperateur } from "./conversion";
 import type { SectionsPrompt } from "./retouch";
 
@@ -139,4 +139,18 @@ test("entreeChefOperateur : une vidéo de référence est écartée et signalée
   assert.deepEqual(entree.images.map((i) => i.picture), [1, 2]);
   assert.equal(entree.plan.shots, 2);
   assert.match(ecartees.join(" "), /VID_x est une vidéo/);
+});
+
+test("fin du plan précédent tel qu'il a été filmé : son dernier plan, ses étiquettes remplacées par les noms courts (duel du projet 82)", () => {
+  const definitions = "<Subject 1> is the young woman in <Picture 1>, with mahogany hair.\n<Subject 2> is the woman in <Picture 2>, with a long robe.";
+  const description = "In the style of X.\n[Shot 1] <Subject 1> slides.\n[Shot 2] At 00:03.200, <Subject 2> swings <Subject 1> over her shoulder; <Subject 1> lands behind her, frame left.";
+  assert.equal(finDuPlanFilme(description, definitions), "[Shot 2] At 00:03.200, the woman swings the young woman over her shoulder; the young woman lands behind her, frame left.");
+  assert.equal(finDuPlanFilme("<Subject 3> waits.", ""), "a subject of the previous clip waits.");
+  assert.equal(finDuPlanFilme("", definitions), null);
+  assert.equal(finDuPlanFilme(null, null), null);
+  const long = finDuPlanFilme(`[Shot 1] ${"x".repeat(900)} fin`, null)!;
+  assert.equal(long.length, 600);
+  assert.ok(long.endsWith("fin"), "on garde la fin : c'est là que tout le monde se tient à la coupe");
+  const { entree } = entreeChefOperateur(BRIEF, LIENS, { ...CTX, precedentFilme: "[Shot 2] the woman stands frame right." });
+  assert.equal(entree.raccord.finDuPrecedentFilme, "[Shot 2] the woman stands frame right.");
 });
