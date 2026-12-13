@@ -146,6 +146,8 @@ test("fin du plan précédent tel qu'il a été filmé : son dernier plan, ses �
   const description = "In the style of X.\n[Shot 1] <Subject 1> slides.\n[Shot 2] At 00:03.200, <Subject 2> swings <Subject 1> over her shoulder; <Subject 1> lands behind her, frame left.";
   assert.equal(finDuPlanFilme(description, definitions), "[Shot 2] At 00:03.200, the woman swings the young woman over her shoulder; the young woman lands behind her, frame left.");
   assert.equal(finDuPlanFilme("<Subject 3> waits.", ""), "a subject of the previous clip waits.");
+  // Banc de nuit du 2026-12-13 : « Liora from <Picture 1>: an eighteen-year-old woman… » donnait un nom cassé, avec l'étiquette d'image de l'autre plan.
+  assert.equal(finDuPlanFilme("[Shot 3] <Subject 1> lands.", "<Subject 1> is Liora from <Picture 1>: an eighteen-year-old woman with a supple, lithe build."), "[Shot 3] Liora lands.");
   assert.equal(finDuPlanFilme("", definitions), null);
   assert.equal(finDuPlanFilme(null, null), null);
   const long = finDuPlanFilme(`[Shot 1] ${"x".repeat(900)} fin`, null)!;

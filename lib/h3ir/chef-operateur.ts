@@ -64,7 +64,8 @@ export function finDuPlanFilme(description: string | null | undefined, definitio
   const debuts = [...texte.matchAll(/\[Shot\s*\d+\]/gi)];
   const dernier = debuts.length > 0 ? texte.slice(debuts[debuts.length - 1]!.index) : texte;
   const noms = new Map<string, string>();
-  for (const m of (definitions ?? "").matchAll(/<Subject\s*(\d+)>\s+is\s+(.+?)(?:\s+in\s+<Picture\s*\d+>|,|\.|$)/gim)) noms.set(m[1]!, m[2]!.trim());
+  // The short name stops at the picture it comes from (« in / from <Picture 1> »), or at the first punctuation (« Liora from <Picture 1>: an… »).
+  for (const m of (definitions ?? "").matchAll(/<Subject\s*(\d+)>\s+is\s+(.+?)(?:\s+(?:in|from|of|shown in)\s+<Picture\s*\d+>|<Picture\s*\d+>|[,.:;]|$)/gim)) noms.set(m[1]!, m[2]!.trim());
   const lisible = dernier.replace(/<Subject\s*(\d+)>/gi, (_, n: string) => noms.get(n) ?? "a subject of the previous clip").trim();
   return couper(lisible, false);
 }
