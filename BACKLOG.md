@@ -86,6 +86,10 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
   - Les objets et effets confirmés en toutes lettres restent `deduit` dans les notes : le scénariste repose les mêmes questions (deux fois mot pour mot pour l'onde de choc).
   - Une réponse affichée commençait au milieu d'une phrase (message [24]).
   - Un objet propre à un personnage (les anneaux-lames) est dessiné deux fois, sur sa planche et comme asset à part, et les deux versions divergent.
+- **Film test du 2026-12-13 (« Mémoire en suspens », projet 86)** :
+  - **Discuter des itérations avec l'équipe** (assistant réalisateur, scénariste) : un échange avec le contexte déjà prêt, au niveau du plan, de la scène et du film. Il signale ce qui est incohérent et pourquoi, et propose des idées. Exemples vécus : un plan inutile, finalement supprimé à la main ; « comment mieux montrer qu'elle est perdue, parce qu'amnésique ? ». Les consignes directes restent (modifications rapides). Risque moyen : cadrer avant de coder (qui parle à quel niveau, ce que l'échange peut changer, comment il finit en décisions).
+  - **Quasi-doublons d'assets** : le plan 1 recevait `DEC_route_de_l_accident` et `VFX_flashback_de_l_accident`, deux habitacles différents pour la même voiture. Cause : les notes avaient fait du flashback un effet (`deduit`), qui redécrivait le décor. Règle ajoutée aux notes (2026-12-14, sans banc, à la demande) : un flashback, un souvenir ou un rêve se note dans son moment ; un élément ne redécrit jamais un lieu ou un personnage. À surveiller au prochain film.
+  - **Lenteur** (très lent) : à optimiser plus tard sans perte de qualité. Pistes déjà connues : `LLM_PARALLELE`, réflexion seulement où elle sert, renvois en correction plutôt qu'en réécriture (fait pour le chef opérateur et la retouche le 2026-12-13).
 - **Dev** : `tsx watch` relance le worker à chaque fichier modifié, ce qui tue les images et les rendus en cours. Travailler dans un worktree pendant un banc.
 
 ## À décider avec toi
