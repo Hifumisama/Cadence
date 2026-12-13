@@ -9,7 +9,7 @@ export type StatutEtapeDemande = "a_venir" | "en_cours" | "fait" | "passe";
 
 const ETAPES_ITERATION_PLAN = [
   { cle: "agent", libelle: "L'agent lit la consigne" },
-  { cle: "reecriture", libelle: "Recompilation de la fiche (Open H3 IR)" },
+  { cle: "reecriture", libelle: "Réécriture du prompt (chef opérateur)" },
   { cle: "rendu", libelle: "Rendu de l'essai" },
 ] as const;
 export type CleEtapeIteration = (typeof ETAPES_ITERATION_PLAN)[number]["cle"];
@@ -221,7 +221,7 @@ const ETAPES_PREPARATION_FICHE = [
   { cle: "assets", libelle: "Création d'assets" },
   { cle: "prompts", libelle: "Prompts d'assets" },
   { cle: "images", libelle: "Images" },
-  { cle: "compilation", libelle: "Compilation Open H3 IR" },
+  { cle: "compilation", libelle: "Écriture du prompt (chef opérateur)" },
 ] as const;
 
 /** `preparation`: clip to prepare; `rapide`: references ready (direct compilation). */

@@ -50,7 +50,7 @@ export type OptionsH3ir = {
 
 export function lireEntreeH3ir(entree: unknown): EntreeH3ir {
   const e = entree as Partial<EntreeH3ir> | null;
-  if (!e || typeof e.planUuid !== "string") throw new Error("Tâche Open H3 IR sans plan.");
+  if (!e || typeof e.planUuid !== "string") throw new Error("Tâche de fiche de plan sans plan.");
   // « Itérer » decisions to compile in place of what is in the database (description, duration, references, clip settings): only when the task carries them.
   const description = typeof e.description === "string" && e.description.trim() ? e.description : null;
   const duree = typeof e.dureeSecondes === "number" && Number.isInteger(e.dureeSecondes) ? e.dureeSecondes : null;
@@ -127,7 +127,7 @@ export async function executerH3ir(
   options: OptionsH3ir,
   deps: DepsH3ir = {},
 ): Promise<{ json: ResultatRetouche | ResultatChefOperateur; modele: string; usage: { entree: number; sortie: number } }> {
-  if (run.projectId == null) throw new Error("Tâche Open H3 IR sans projet.");
+  if (run.projectId == null) throw new Error("Tâche de fiche de plan sans projet.");
   const entree = lireEntreeH3ir(run.entree);
   const executer = deps.executer ?? executerSkill;
   const charger = deps.charger ?? chargerBriefPlan;
@@ -153,7 +153,7 @@ export async function executerH3ir(
       : undefined;
   const r = await charger(run.projectId, entree.planUuid, { shots: entree.shots, creativity: entree.creativity }, surcharge);
   if (!r) throw new Error("Plan introuvable.");
-  if (!r.brief) throw new Error(r.refus ?? "Le brief Open H3 IR est refusé.");
+  if (!r.brief) throw new Error(r.refus ?? "Le brief du plan est refusé.");
   const brief = r.brief;
 
   // The director of photography writes the whole prompt (ADR 0002; the Open H3 IR compiler was removed on 2026-12-12).

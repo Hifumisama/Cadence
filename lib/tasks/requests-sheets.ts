@@ -297,7 +297,7 @@ async function avancerTacheFiche(d: LigneDemande, ctx: ContexteFichePlan, etapes
   if (!run || choix === "echouer") return echouer(d, "La tâche de l'agent n'existe plus.");
   if (run.statut === "en_attente" || run.statut === "en_cours") return false;
   if (run.statut === "annulee" || (run.statut === "echoue" && run.erreur === ERREUR_ANNULEE)) return annuler(d);
-  const prefixe = "La compilation Open H3 IR a échoué : ";
+  const prefixe = "L'écriture du prompt a échoué : ";
   if (run.statut !== "termine") return echouer(d, `${prefixe}${run.erreur ?? "L'agent a échoué."}`);
   const [prop] = run.propositionId ? await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, run.propositionId)) : [];
   if (!prop) return echouer(d, `${prefixe}La proposition de l'agent est introuvable.`);

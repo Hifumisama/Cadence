@@ -16,7 +16,7 @@ export const LIBELLE_SKILL: Record<string, string> = {
   traitements: "Traitement du film",
   "concept-artist": "Prompt d'asset",
   "prompt-affiche": "Prompt d'affiche",
-  "plan-h3ir": "Fiche de plan (Open H3 IR)",
+  "plan-h3ir": "Fiche de plan",
   "traduction-intent": "Traduction de l'intent",
   "chef-operateur-retouche": "Retouche du prompt",
   "accessoiriste": "Choix des références d'un plan",
