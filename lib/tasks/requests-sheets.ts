@@ -3,7 +3,7 @@ import { db } from "../../db";
 import { plans, demandes, episodes, assets, agentRuns, propositions } from "../../db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { etatsRefsVisuelles } from "../h3ir/engine-db";
-import { type ParcoursFichePlan, type ContexteFichePlan, etapesFichePlan, type StatutDemande, etapeCouranteDemande, type EtapeDemande, avancerEtapes, renommerEtape, decisionFichePlan, deciderTacheFiche } from "./requests";
+import { type ParcoursFichePlan, type ContexteFichePlan, etapesFichePlan, type StatutDemande, etapeCouranteDemande, type EtapeDemande, avancerEtapes, renommerEtape, decisionFichePlan, deciderTacheFiche, LIBELLE_ATTENTE_PLAN_PRECEDENT } from "./requests";
 import { refusReferences } from "../h3ir/engine";
 import { ouvrirConversation } from "../agents/service-conversation";
 import { genererFiches, genererReferencesPlan } from "../agents/service-clips";
@@ -152,7 +152,7 @@ async function avancerReferences(d: LigneDemande, ctx: ContexteFichePlan, etapes
   const decision = deciderReferences({ existantes, rechoisir, precedentEnAttente: attente, choix: choix ? { suffit: choix.suffit, references: choix.references.map((r) => r.code) } : null });
   switch (decision.action) {
     case "attendre": {
-      const libelle = "Choix des références (après le plan précédent)";
+      const libelle = LIBELLE_ATTENTE_PLAN_PRECEDENT;
       if (etapes.find((e) => e.cle === "references")?.libelle === libelle) return false;
       await ecrire(d, { etapes: renommerEtape(etapes, "references", libelle) });
       return true;

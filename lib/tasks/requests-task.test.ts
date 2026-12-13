@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { etapesIterationEnAttente } from "./requests";
+import { etapesFichePlan, etapesIterationEnAttente, LIBELLE_ATTENTE_PLAN_PRECEDENT, renommerEtape } from "./requests";
 import { tacheDeDemande, type EntreeTacheDemande } from "./requests-task";
 
 const entree = (surcharge: Partial<EntreeTacheDemande> = {}): EntreeTacheDemande => ({
@@ -43,4 +43,12 @@ test("une itération démarrée n'est plus modifiable", () => {
 
 test("les étapes d'une itération en attente n'ont pas commencé", () => {
   assert.ok(etapesIterationEnAttente().every((e) => e.statut === "a_venir"));
+});
+
+test("une fiche qui attend le plan précédent est en file ; une fiche qui choisit ses références est en cours", () => {
+  const fiche = { statut: "en_cours" as const, libelle: "Fiche · Plan 3", consignes: undefined };
+  const attend = tacheDeDemande(entree({ ...fiche, etapes: renommerEtape(etapesFichePlan(), "references", LIBELLE_ATTENTE_PLAN_PRECEDENT) }));
+  assert.equal(attend.statut, "en_attente");
+  assert.equal(attend.consigneModifiable, undefined);
+  assert.equal(tacheDeDemande(entree({ ...fiche, etapes: etapesFichePlan() })).statut, "en_cours");
 });

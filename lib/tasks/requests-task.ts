@@ -1,4 +1,4 @@
-import { progressionDemande, type EtapeDemande, type StatutDemande } from "./requests";
+import { attendPlanPrecedent, progressionDemande, type EtapeDemande, type StatutDemande } from "./requests";
 import { cleDemande, type Tache } from "./tasks";
 
 /** A request (lib/tasks/requests.ts) seen as ONE task of the panel — pure rules, without database. The tasks that are steps of it (agent run,
@@ -41,6 +41,8 @@ export function tacheDeDemande(e: EntreeTacheDemande): Tache {
   // the rank of that task (« n°2 », « derrière une vidéo »), like any other. Between two steps (the next one is not yet posted)
   // it stays « en cours »: never a gap.
   const enAttente = e.statut === "en_attente";
+  // A clip sheet waiting for the clip before it (its references first) is queued too: no task of its own yet, it waits its turn.
+  const enFile = enCours && (e.tacheEnFile || attendPlanPrecedent(e.etapes));
   const detail = enAttente
     ? "En file · consigne modifiable jusqu'au départ"
     : !enCours
@@ -53,7 +55,7 @@ export function tacheDeDemande(e: EntreeTacheDemande): Tache {
   return {
     cle: cleDemande(e.id),
     genre: e.rendu ? "video" : "llm",
-    statut: enCours ? (e.tacheEnFile ? "en_attente" : "en_cours") : e.statut,
+    statut: enCours ? (enFile ? "en_attente" : "en_cours") : e.statut,
     libelle: e.libelle,
     detail,
     href: e.href,

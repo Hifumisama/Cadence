@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { agentRuns, assetGenerations, jobs, planPromptSections, plans, propositions } from "../../db/schema";
+import { agentRuns, assetGenerations, demandes, jobs, planPromptSections, plans, propositions } from "../../db/schema";
+import { attendPlanPrecedent, type EtapeDemande } from "./requests";
 import { ERREUR_ANNULEE, statutPlanApresAnnulation } from "./cancellation";
 import { annulerEnAttenteDesLots, annulerLot } from "../agents/batches";
 import { balayerEssaisSansTache } from "../agents/asset-attempt";
@@ -44,8 +45,20 @@ export async function viderFile(): Promise<number> {
       ),
     )
     .returning({ id: agentRuns.id });
+  // Requests that posted no task yet: an iteration waiting its turn, a clip sheet waiting for the clip before it. Both are shown « en file ».
+  const enCoursOuAttente = await db.select({ id: demandes.id, statut: demandes.statut, etapes: demandes.etapes }).from(demandes).where(inArray(demandes.statut, ["en_attente", "en_cours"]));
+  const aRetirer = enCoursOuAttente.filter((d) => d.statut === "en_attente" || attendPlanPrecedent((d.etapes ?? []) as EtapeDemande[]));
+  let requetes = 0;
+  for (const d of aRetirer) {
+    const r = await db
+      .update(demandes)
+      .set({ statut: "annulee", erreur: null, finishedAt: maintenant, updatedAt: maintenant })
+      .where(and(eq(demandes.id, d.id), eq(demandes.statut, d.statut)))
+      .returning({ id: demandes.id });
+    requetes += r.length;
+  }
   await balayerEssaisSansTache(db);
-  return images.length + videos.length + lots + seuls.length;
+  return images.length + videos.length + lots + seuls.length + requetes;
 }
 
 /** Requests the cancellation of a task (`image:<uuid>` / `video:<id>`). Idempotent:

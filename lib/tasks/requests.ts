@@ -224,6 +224,16 @@ const ETAPES_PREPARATION_FICHE = [
   { cle: "compilation", libelle: "Écriture du prompt (chef opérateur)" },
 ] as const;
 
+/** The label of the `references` step while the clip waits for the clip before it to have its references (lib/tasks/requests-sheets.ts): no task
+ * is posted yet, the request is queued behind that clip (lib/tasks/requests-task.ts shows it « en file »). */
+export const LIBELLE_ATTENTE_PLAN_PRECEDENT = "Choix des références (après le plan précédent)";
+
+/** The request waits for the clip before it: its current step is the `references` step under the waiting label. Pure. */
+export function attendPlanPrecedent(etapes: EtapeDemande[]): boolean {
+  const courante = etapes.find((e) => e.statut === "en_cours");
+  return courante?.cle === "references" && courante.libelle === LIBELLE_ATTENTE_PLAN_PRECEDENT;
+}
+
 /** `preparation`: clip to prepare; `rapide`: references ready (direct compilation). */
 export type ParcoursFichePlan = "preparation" | "rapide";
 
