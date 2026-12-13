@@ -104,9 +104,10 @@ const BONNE_RETOUCHE: SortieRetouche = {
 };
 
 function depsRetouche(sorties: SortieRetouche[]) {
-  const appels: { skill: string; entree: string }[] = [];
-  const executer = (async (skill: string, entree: string) => {
-    appels.push({ skill, entree });
+  const appels: { skill: string; entree: string; messages: { role: string; content: string }[] }[] = [];
+  const executer = (async (skill: string, entree: string | { role: string; content: string }[]) => {
+    const messages = typeof entree === "string" ? [{ role: "user", content: entree }] : entree;
+    appels.push({ skill, entree: messages.map((m) => m.content).join("\n\n"), messages });
     if (skill === SKILL_RETOUCHE) return { json: sorties.shift()!, modele: "qwen", usage: { entree: 100, sortie: 50 } };
     return { json: { sections: SECTIONS_CHEF, notes: [] }, modele: "qwen", usage: { entree: 10, sortie: 5 } };
   }) as unknown as typeof executerSkill;
@@ -143,7 +144,8 @@ test("executerH3ir : une retouche invalide est rejouée une fois avec ses défau
   const r = await executerH3ir({ projectId: 7, entree: { planUuid: "u1", retouche: RETOUCHE } }, OPTIONS(), deps({ executer: un.executer }).d);
   assert.equal((r.json as ResultatRetouche).moteur, "retouche");
   assert.equal(un.appels.length, 2);
-  assert.ok(un.appels[1]!.entree.includes("PROBLEMS TO FIX"));
+  assert.deepEqual(un.appels[1]!.messages.map((m) => m.role), ["user", "assistant", "user"]);
+  assert.match(un.appels[1]!.messages[2]!.content, /Fix ONLY[\s\S]*nothing was changed/);
   const deux = depsRetouche([mauvaise, mauvaise]);
   await assert.rejects(
     () => executerH3ir({ projectId: 7, entree: { planUuid: "u1", retouche: RETOUCHE } }, OPTIONS(), deps({ executer: deux.executer }).d),

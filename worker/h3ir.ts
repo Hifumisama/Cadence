@@ -2,7 +2,7 @@ import { chargerBriefPlan, type SurchargeBrief } from "../lib/h3ir/brief-clip";
 import { guillemetsSaufTexteAffiche, type ResultatBrief } from "../lib/h3ir/brief";
 import { SKILL_H3IR, type EntreeH3ir } from "../lib/h3ir/result";
 import { executerSkill, type OptionsExecution } from "../lib/llm/execute";
-import { messageRetouche, passagesChanges, SKILL_RETOUCHE, verifierRetouche, type EntreeRetouche, type ResultatRetouche, type SortieRetouche } from "../lib/h3ir/retouch";
+import { defautsRetouche, messageRetouche, passagesChanges, SKILL_RETOUCHE, type DefautRetouche, type EntreeRetouche, type ResultatRetouche, type SortieRetouche } from "../lib/h3ir/retouch";
 import { ORDRE_SECTIONS } from "../lib/clips/prompt";
 import { CORPS_SANS_REFLEXION } from "../lib/llm/config";
 import type { MessageLlm } from "../lib/llm/types";
@@ -91,19 +91,23 @@ async function retoucherPrompt(
   options: OptionsH3ir,
   executer: typeof executerSkill,
 ): Promise<{ resultat: ResultatRetouche; modele: string; usage: { entree: number; sortie: number } } | { refonte: string; usage: { entree: number; sortie: number } }> {
-  let defauts: string[] = [];
+  let defauts: DefautRetouche[] = [];
+  let precedente: string | null = null;
+  const premier = messageRetouche(e);
   const usage = { entree: 0, sortie: 0 };
   for (let essai = 1; essai <= 2; essai++) {
     options.surEtape?.(essai === 1 ? `Retouche du prompt de l'essai n°${e.numeroRendu}…` : "Retouche du prompt : seconde tentative…");
-    const message = defauts.length
-      ? [messageRetouche(e), "PROBLEMS TO FIX (your previous answer was rejected):", ...defauts.map((d) => `- ${d}`)].join("\n\n")
-      : messageRetouche(e);
+    // The second attempt corrects its own answer (only the defects, in English), as for the director of photography.
+    const message: MessageLlm[] = precedente == null
+      ? [{ role: "user", content: premier }]
+      : [{ role: "user", content: premier }, { role: "assistant", content: precedente }, { role: "user", content: messageCorrection(defauts) }];
     const r = await executer(SKILL_RETOUCHE, message, { projectId: run.projectId, modele: options.modele, temperature: 0.1, signal: options.signal, enregistrer: options.enregistrer });
     usage.entree += r.usage.entree;
     usage.sortie += r.usage.sortie;
     const sortie = r.json as SortieRetouche;
     if (sortie.refonte === true) return { refonte: String(sortie.raison ?? "").trim() || "la consigne demande de refaire le plan", usage };
-    defauts = verifierRetouche(e.sections, sortie, e.repliques);
+    defauts = defautsRetouche(e.sections, sortie, e.repliques);
+    precedente = JSON.stringify(r.json);
     if (defauts.length === 0) {
       // A straight quote is lettered on screen by H3: kept only for text shown on screen (the spoken lines `<d>` stay as checked).
       const sections = Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, guillemetsSaufTexteAffiche(sortie.sections[nom])])) as SortieRetouche["sections"];
@@ -122,7 +126,7 @@ async function retoucherPrompt(
       };
     }
   }
-  throw new Error(`La retouche du prompt de l'essai n°${e.numeroRendu} n'est pas valable : ${defauts.join(" ; ")}. Rien n'a été écrit.`);
+  throw new Error(`La retouche du prompt de l'essai n°${e.numeroRendu} n'est pas valable : ${defauts.map((x) => x.fr).join(" ; ")}. Rien n'a été écrit.`);
 }
 
 export async function executerH3ir(

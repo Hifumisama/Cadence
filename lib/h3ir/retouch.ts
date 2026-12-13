@@ -106,31 +106,40 @@ export function etenduePassage(avant: string, apres: string): number {
 /** Beyond this, a section has been rewritten and not retouched. */
 const ETENDUE_MAX_SECTION = 0.5;
 
-/** Checks what the skill returned; an empty list = the retouch is acceptable. */
+/** Checks what the skill returned, in French (the author's words); an empty list = the retouch is acceptable. */
 export function verifierRetouche(base: SectionsPrompt, sortie: SortieRetouche, repliques: { texte: string }[]): string[] {
-  const p: string[] = [];
+  return defautsRetouche(base, sortie, repliques).map((x) => x.fr);
+}
+
+/** A defect of a retouch: `fr` for the author (task error), `en` for the model when its answer is sent back (worker/h3ir.ts). */
+export type DefautRetouche = { fr: string; en: string };
+
+export function defautsRetouche(base: SectionsPrompt, sortie: SortieRetouche, repliques: { texte: string }[]): DefautRetouche[] {
+  const p: DefautRetouche[] = [];
+  const d = (fr: string, en: string) => p.push({ fr, en });
   const s = sortie.sections;
-  for (const nom of ORDRE_SECTIONS) if (typeof s?.[nom] !== "string") p.push(`la section « ${nom} » manque`);
+  for (const nom of ORDRE_SECTIONS) if (typeof s?.[nom] !== "string") d(`la section « ${nom} » manque`, `the section "${nom}" is missing`);
   if (p.length) return p;
-  if (!s.summary.trim() || !s.detailed_description.trim()) p.push("le résumé ou la description détaillée est vide");
+  if (!s.summary.trim() || !s.detailed_description.trim()) d("le résumé ou la description détaillée est vide", "the summary or the detailed description is empty");
 
   const a = labelsDe(base).join(" ");
   const b = labelsDe(s).join(" ");
-  if (a !== b) p.push(`les étiquettes <Subject>/<Picture>/<Audio> ne sont plus les mêmes (avant : ${a || "aucune"} ; après : ${b || "aucune"})`);
+  if (a !== b) d(`les étiquettes <Subject>/<Picture>/<Audio> ne sont plus les mêmes (avant : ${a || "aucune"} ; après : ${b || "aucune"})`, `the <Subject>/<Picture>/<Audio> labels changed (before: ${a || "none"}; after: ${b || "none"}): keep exactly the same labels`);
 
   const attendues = repliques.map((r) => canon(r.texte)).sort();
   const presentes = parolesDesSections(s).sort();
   for (const t of attendues) {
     const n = presentes.filter((x) => x === t).length;
-    if (n !== 1) p.push(n === 0 ? `la réplique « ${t} » n'est pas reprise mot pour mot dans un bloc <d>` : `la réplique « ${t} » est dite ${n} fois`);
+    if (n === 0) d(`la réplique « ${t} » n'est pas reprise mot pour mot dans un bloc <d>`, `the line "${t}" is not written word for word inside a <d> block`);
+    else if (n !== 1) d(`la réplique « ${t} » est dite ${n} fois`, `the line "${t}" is spoken ${n} times instead of once`);
   }
-  for (const t of presentes) if (!attendues.includes(t)) p.push(`la parole « ${t} » n'est pas dans les répliques voulues`);
+  for (const t of presentes) if (!attendues.includes(t)) d(`la parole « ${t} » n'est pas dans les répliques voulues`, `the speech "${t}" is not one of the wanted lines`);
 
   const changees = ORDRE_SECTIONS.filter((nom) => s[nom] !== base[nom]);
-  if (changees.length === 0) p.push("rien n'a été changé dans le prompt");
+  if (changees.length === 0) d("rien n'a été changé dans le prompt", "nothing was changed in the prompt: apply the instruction");
   for (const nom of changees) {
     const e = etenduePassage(base[nom], s[nom]);
-    if (base[nom].length > 300 && e > ETENDUE_MAX_SECTION) p.push(`la section « ${nom} » est réécrite en grande partie (${Math.round(e * 100)} % du texte), pas retouchée`);
+    if (base[nom].length > 300 && e > ETENDUE_MAX_SECTION) d(`la section « ${nom} » est réécrite en grande partie (${Math.round(e * 100)} % du texte), pas retouchée`, `the section "${nom}" is mostly rewritten (${Math.round(e * 100)} % of its text): change only the passages the instruction concerns`);
   }
   return p;
 }
