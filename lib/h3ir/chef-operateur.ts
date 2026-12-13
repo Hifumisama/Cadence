@@ -141,60 +141,72 @@ const nbShots = (description: string): number => {
   return premier < 0 ? tous.length : tous.length - premier;
 };
 
+/** A defect of a director of photography's prompt: `fr` for the author (task error), `en` for the model when its prompt is sent back. */
+export type DefautChefOperateur = { fr: string; en: string };
+
+/** The defects, in French (the author's words). */
 export function verifierChefOperateur(sortie: SortieChefOperateur, attendu: AttenduChefOperateur): string[] {
-  const p: string[] = [];
+  return defautsChefOperateur(sortie, attendu).map((d) => d.fr);
+}
+
+export function defautsChefOperateur(sortie: SortieChefOperateur, attendu: AttenduChefOperateur): DefautChefOperateur[] {
+  const p: DefautChefOperateur[] = [];
+  const d = (fr: string, en: string) => p.push({ fr, en });
   const s = sortie?.sections;
-  for (const nom of ORDRE_SECTIONS) if (typeof s?.[nom] !== "string") p.push(`la section « ${nom} » manque`);
+  for (const nom of ORDRE_SECTIONS) if (typeof s?.[nom] !== "string") d(`la section « ${nom} » manque`, `the section "${nom}" is missing`);
   if (p.length) return p;
-  for (const nom of ["subject_definitions", "summary", "detailed_description"] as const) if (!s[nom].trim()) p.push(`la section « ${nom} » est vide`);
-  if (s.summary.trim() && !/^\s*\[[^\]]*reference generation[^\]]*\]/i.test(s.summary)) p.push("le résumé ne commence pas par « [reference generation] »");
+  for (const nom of ["subject_definitions", "summary", "detailed_description"] as const) if (!s[nom].trim()) d(`la section « ${nom} » est vide`, `the section "${nom}" is empty`);
+  if (s.summary.trim() && !/^\s*\[[^\]]*reference generation[^\]]*\]/i.test(s.summary)) d("le résumé ne commence pas par « [reference generation] »", 'the summary does not start with "[reference generation]"');
 
   const enSections = ORDRE_SECTIONS.map((nom) => ({ section: nom, contenu: s[nom] }));
   const refs = Array.from({ length: attendu.nbImages }, (_, i) => ({ type: "picture" as const, slot: i + 1 }));
   const { labelsOrphelins, refsNonCitees } = verifierCoherenceRefs(enSections, refs);
-  for (const l of labelsOrphelins) p.push(`<${l.replace(":", " ")}> est cité mais aucune image ne porte ce numéro (images : 1 à ${attendu.nbImages})`);
-  for (const l of refsNonCitees) p.push(`<${l.replace(":", " ")}> est envoyée mais jamais citée`);
+  for (const l of labelsOrphelins) d(`<${l.replace(":", " ")}> est cité mais aucune image ne porte ce numéro (images : 1 à ${attendu.nbImages})`, `<${l.replace(":", " ")}> is cited but no picture has that number (pictures: 1 to ${attendu.nbImages})`);
+  for (const l of refsNonCitees) d(`<${l.replace(":", " ")}> est envoyée mais jamais citée`, `<${l.replace(":", " ")}> is sent but never cited: name it in subject_definitions, where its subject is defined`);
 
   const definis = new Set([...s.subject_definitions.matchAll(SUBJECT)].map((m) => Number(m[1])));
   const utilises = new Set(ORDRE_SECTIONS.flatMap((nom) => [...s[nom].matchAll(SUBJECT)].map((m) => Number(m[1]))));
-  for (const n of [...utilises].sort((a, b) => a - b)) if (!definis.has(n)) p.push(`<Subject ${n}> est utilisé sans être défini dans subject_definitions`);
+  for (const n of [...utilises].sort((a, b) => a - b)) if (!definis.has(n)) d(`<Subject ${n}> est utilisé sans être défini dans subject_definitions`, `<Subject ${n}> is used but not defined in subject_definitions`);
 
   const attendues = attendu.repliques.map((r) => canon(r.texte));
   const presentes = parolesDesSections(s);
   for (const t of new Set(attendues)) {
     const voulu = attendues.filter((x) => x === t).length;
     const n = presentes.filter((x) => x === t).length;
-    if (n !== voulu) p.push(n === 0 ? `la réplique « ${t} » n'est pas reprise mot pour mot dans un bloc <d>` : `la réplique « ${t} » est dite ${n} fois au lieu de ${voulu}`);
+    if (n !== voulu) {
+      if (n === 0) d(`la réplique « ${t} » n'est pas reprise mot pour mot dans un bloc <d>`, `the line "${t}" is not written word for word inside a <d> block`);
+      else d(`la réplique « ${t} » est dite ${n} fois au lieu de ${voulu}`, `the line "${t}" is spoken ${n} times instead of ${voulu}`);
+    }
   }
-  for (const t of new Set(presentes)) if (!attendues.includes(t)) p.push(`la parole « ${t} » n'est pas dans les répliques du plan`);
+  for (const t of new Set(presentes)) if (!attendues.includes(t)) d(`la parole « ${t} » n'est pas dans les répliques du plan`, `the speech "${t}" is not one of the plan's lines`);
 
   // When the words are right: their order, their language tag, and one stable (Sx) per speaker (Codex review, 2026-12-11).
   const dites = parolesOrdonnees(s.detailed_description);
   if (p.length === 0 && dites.length === attendu.repliques.length) {
-    if (dites.some((d, i) => d.texte !== attendues[i])) p.push(`les répliques ne sont pas dites dans l'ordre du plan (${attendues.map((t) => `« ${t} »`).join(", ")})`);
+    if (dites.some((x, i) => x.texte !== attendues[i])) d(`les répliques ne sont pas dites dans l'ordre du plan (${attendues.map((t) => `« ${t} »`).join(", ")})`, `the lines are not spoken in the plan's order (${attendues.map((t) => `"${t}"`).join(", ")})`);
     else {
       const idParLocuteur = new Map<string, string>();
-      dites.forEach((d, i) => {
+      dites.forEach((x, i) => {
         const r = attendu.repliques[i]!;
-        if (!d.langue) p.push(`la réplique « ${d.texte} » n'a pas de balise de langue [${r.langue ?? "Language"}]`);
-        else if (r.langue && d.langue.toLowerCase() !== r.langue.toLowerCase()) p.push(`la réplique « ${d.texte} » est balisée [${d.langue}] au lieu de [${r.langue}]`);
+        if (!x.langue) d(`la réplique « ${x.texte} » n'a pas de balise de langue [${r.langue ?? "Language"}]`, `the line "${x.texte}" has no language tag [${r.langue ?? "Language"}]`);
+        else if (r.langue && x.langue.toLowerCase() !== r.langue.toLowerCase()) d(`la réplique « ${x.texte} » est balisée [${x.langue}] au lieu de [${r.langue}]`, `the line "${x.texte}" is tagged [${x.langue}] instead of [${r.langue}]`);
         if (!r.locuteur) return;
-        if (!d.sx) p.push(`la réplique « ${d.texte} » n'a pas d'identifiant de locuteur (Sx) avant elle (write the speaker's ID right after her label, before the words: <Subject N> (S1) says, <d>[Language] …</d>)`);
-        else if (idParLocuteur.has(r.locuteur) && idParLocuteur.get(r.locuteur) !== d.sx) p.push(`${r.locuteur} change d'identifiant (${idParLocuteur.get(r.locuteur)} puis ${d.sx})`);
-        else idParLocuteur.set(r.locuteur, d.sx);
+        if (!x.sx) d(`la réplique « ${x.texte} » n'a pas d'identifiant de locuteur (Sx) avant elle`, `the line "${x.texte}" has no speaker ID before it: write the speaker's ID right after their label, before the words: <Subject N> (S1) says, <d>[Language] …</d>`);
+        else if (idParLocuteur.has(r.locuteur) && idParLocuteur.get(r.locuteur) !== x.sx) d(`${r.locuteur} change d'identifiant (${idParLocuteur.get(r.locuteur)} puis ${x.sx})`, `${r.locuteur} changes speaker ID (${idParLocuteur.get(r.locuteur)} then ${x.sx}): keep one ID per speaker`);
+        else idParLocuteur.set(r.locuteur, x.sx);
       });
       const parId = new Map<string, string>();
       for (const [loc, id] of idParLocuteur) {
-        if (parId.has(id)) p.push(`${parId.get(id)} et ${loc} partagent le même identifiant (${id})`);
+        if (parId.has(id)) d(`${parId.get(id)} et ${loc} partagent le même identifiant (${id})`, `${parId.get(id)} and ${loc} share the same speaker ID (${id})`);
         else parId.set(id, loc);
       }
     }
   }
 
-  for (const pb of controlerStructure(enSections, attendu.dureeSecondes)) p.push(pb.message);
+  for (const pb of controlerStructure(enSections, attendu.dureeSecondes)) d(pb.message, pb.en);
   if (attendu.shots != null && s.detailed_description.trim()) {
     const n = nbShots(s.detailed_description);
-    if (n !== attendu.shots) p.push(`le plan doit avoir ${attendu.shots} shot${attendu.shots > 1 ? "s" : ""} (réglage de l'auteur), le prompt en a ${n}`);
+    if (n !== attendu.shots) d(`le plan doit avoir ${attendu.shots} shot${attendu.shots > 1 ? "s" : ""} (réglage de l'auteur), le prompt en a ${n}`, `the plan must have ${attendu.shots} shot${attendu.shots > 1 ? "s" : ""} (the author's setting); the prompt has ${n}`);
   }
   return p;
 }
@@ -204,7 +216,11 @@ export function sectionsPropres(s: SectionsPrompt): SectionsPrompt {
   return Object.fromEntries(ORDRE_SECTIONS.map((nom) => [nom, guillemetsSaufTexteAffiche((s[nom] ?? "").trim())])) as SectionsPrompt;
 }
 
-/** The message of a second attempt: the same input, plus the defects of the first answer. */
-export function messageAvecDefauts(e: EntreeChefOperateur, defauts: string[]): string {
-  return [messageChefOperateur(e), "PROBLEMS TO FIX (your previous answer was rejected; keep your staging, fix only these):", ...defauts.map((d) => `- ${d}`)].join("\n\n");
+/** The correction turn of a second attempt, after the first answer in the conversation: only the defects, in English (the model's language). */
+export function messageCorrection(defauts: DefautChefOperateur[]): string {
+  return [
+    "Your prompt was rejected by the checks. Fix ONLY these problems and keep everything else exactly as you wrote it (staging, wording, sections):",
+    ...defauts.map((x) => `- ${x.en}`),
+    "Answer with the complete corrected JSON.",
+  ].join("\n");
 }

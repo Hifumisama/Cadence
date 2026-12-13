@@ -77,6 +77,8 @@ export type ProblemeStructure = {
     | "shot_trop_court"
     | "shot_hors_duree";
   message: string;
+  /** The same, in English: what the director of photography reads when its prompt is sent back (worker/h3ir.ts). */
+  en: string;
 };
 
 type ShotTrouve = { numero: number; timecode: number | null };
@@ -121,6 +123,7 @@ export function controlerStructure(
     problemes.push({
       type: "duree_invalide",
       message: `La durée de génération doit être un entier de ${DUREE_GENERATION_MIN} à ${DUREE_GENERATION_MAX} s (actuellement ${dureeGenerationSecondes}).`,
+      en: `The generation duration must be a whole number from ${DUREE_GENERATION_MIN} to ${DUREE_GENERATION_MAX} s (currently ${dureeGenerationSecondes}).`,
     });
   }
   // An invalid duration has no grid: we then judge against the given value.
@@ -132,40 +135,41 @@ export function controlerStructure(
 
   const shots = extraireShots(contenu);
   if (shots.length === 0) {
-    problemes.push({ type: "aucun_shot", message: "La description ne contient aucun [Shot 1]." });
+    problemes.push({ type: "aucun_shot", message: "La description ne contient aucun [Shot 1].", en: "The detailed description has no [Shot 1]." });
     return problemes;
   }
 
   shots.forEach((s, i) => {
     if (s.numero !== i + 1) {
-      problemes.push({ type: "shot_numerotation", message: `[Shot ${s.numero}] apparaît en position ${i + 1} : les shots se suivent de 1 à N.` });
+      problemes.push({ type: "shot_numerotation", message: `[Shot ${s.numero}] apparaît en position ${i + 1} : les shots se suivent de 1 à N.`, en: `[Shot ${s.numero}] comes in position ${i + 1}: shots are numbered 1 to N in order.` });
     }
   });
 
   if (shots[0]!.timecode != null && shots[0]!.timecode > 0) {
-    problemes.push({ type: "shot1_timecode", message: "[Shot 1] démarre à 00:00.000 : il ne porte pas d'autre timecode." });
+    problemes.push({ type: "shot1_timecode", message: "[Shot 1] démarre à 00:00.000 : il ne porte pas d'autre timecode.", en: "[Shot 1] starts at 00:00.000: give it no other timecode." });
   }
 
   const debuts: number[] = [0];
   for (let i = 1; i < shots.length; i++) {
     const s = shots[i]!;
     if (s.timecode == null) {
-      problemes.push({ type: "shot_timecode_manquant", message: `[Shot ${s.numero}] n'a pas de timecode « At MM:SS.mmm ».` });
+      problemes.push({ type: "shot_timecode_manquant", message: `[Shot ${s.numero}] n'a pas de timecode « At MM:SS.mmm ».`, en: `[Shot ${s.numero}] has no « At MM:SS.mmm » timecode.` });
       continue;
     }
     const precedent = debuts[debuts.length - 1]!;
     if (s.timecode <= precedent) {
-      problemes.push({ type: "shot_hors_ordre", message: `[Shot ${s.numero}] démarre à ${formaterTimecode(s.timecode)}, pas après le shot précédent.` });
+      problemes.push({ type: "shot_hors_ordre", message: `[Shot ${s.numero}] démarre à ${formaterTimecode(s.timecode)}, pas après le shot précédent.`, en: `[Shot ${s.numero}] starts at ${formaterTimecode(s.timecode)}, not after the previous shot.` });
       continue;
     }
     if (s.timecode >= fin) {
-      problemes.push({ type: "shot_hors_duree", message: `[Shot ${s.numero}] démarre à ${formaterTimecode(s.timecode)}, au-delà des ${fin.toFixed(3)} s du plan.` });
+      problemes.push({ type: "shot_hors_duree", message: `[Shot ${s.numero}] démarre à ${formaterTimecode(s.timecode)}, au-delà des ${fin.toFixed(3)} s du plan.`, en: `[Shot ${s.numero}] starts at ${formaterTimecode(s.timecode)}, past the plan's ${fin.toFixed(3)} s.` });
       continue;
     }
     if (s.timecode - precedent < plancher) {
       problemes.push({
         type: "shot_trop_court",
         message: `Le shot précédent [Shot ${s.numero - 1}] ne dure que ${(s.timecode - precedent).toFixed(2)} s : sous ${SHOT_MIN_FICHE_SECONDES} s, H3 rallonge ou lisse le plan.`,
+        en: `[Shot ${s.numero - 1}] lasts only ${(s.timecode - precedent).toFixed(2)} s: under ${SHOT_MIN_FICHE_SECONDES} s, H3 stretches or smooths the shot.`,
       });
     }
     debuts.push(s.timecode);
@@ -176,6 +180,7 @@ export function controlerStructure(
     problemes.push({
       type: "shot_trop_court",
       message: `Le dernier shot ne dure que ${(fin - dernier).toFixed(2)} s : sous ${SHOT_MIN_FICHE_SECONDES} s, H3 rallonge ou lisse le plan.`,
+      en: `The last shot lasts only ${(fin - dernier).toFixed(2)} s: under ${SHOT_MIN_FICHE_SECONDES} s, H3 stretches or smooths the shot.`,
     });
   }
 

@@ -171,18 +171,25 @@ test("lireEntreeH3ir : la retouche est gardée si elle est complète, ignorée s
 
 // --- The director of photography ---
 
-test("executerH3ir : le chef opérateur écrit le prompt ; seconde chance avec les défauts", async () => {
-  const appels: { skill: string; entree: string }[] = [];
+test("executerH3ir : le chef opérateur écrit le prompt ; seconde chance = sa réponse puis ses défauts en anglais, sans réflexion", async () => {
+  const appels: { skill: string; entree: { role: string; content: string }[]; corps?: unknown }[] = [];
   const reponses = [{ sections: { ...SECTIONS_CHEF, summary: "No prefix." }, notes: [] }, { sections: SECTIONS_CHEF, notes: ["Plan dense."] }];
-  const executer = (async (skill: string, entree: string) => {
-    appels.push({ skill, entree });
+  const executer = (async (skill: string, entree: { role: string; content: string }[], o: { corps?: unknown }) => {
+    appels.push({ skill, entree, corps: o.corps });
     return { json: reponses.shift(), modele: "qwen", usage: { entree: 100, sortie: 50 } };
   }) as unknown as typeof executerSkill;
   const { d, appels: vus } = deps({ executer });
   const r = await executerH3ir({ projectId: 7, entree: { planUuid: "u1", shots: 2, creativity: "extreme" } }, OPTIONS(), d);
   assert.deepEqual(vus.briefs, [{ uuid: "u1", options: { shots: 2, creativity: "extreme" } }]);
   assert.deepEqual(appels.map((a) => a.skill), ["chef-operateur", "chef-operateur"]);
-  assert.match(appels[1]!.entree, /PROBLEMS TO FIX[\s\S]*reference generation/);
+  assert.equal(appels[0]!.entree.length, 1);
+  assert.equal(appels[0]!.corps, undefined, "le premier essai raisonne (réglage du skill)");
+  const [consigne, precedente, correction] = appels[1]!.entree;
+  assert.equal(consigne!.content, appels[0]!.entree[0]!.content);
+  assert.equal(precedente!.role, "assistant");
+  assert.match(precedente!.content, /No prefix/);
+  assert.match(correction!.content, /Fix ONLY[\s\S]*does not start with "\[reference generation\]"/);
+  assert.deepEqual(appels[1]!.corps, { chat_template_kwargs: { enable_thinking: false } });
   const json = r.json as ResultatChefOperateur;
   assert.equal(json.moteur, "chef-operateur");
   assert.equal(json.essais, 2);

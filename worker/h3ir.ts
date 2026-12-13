@@ -4,14 +4,17 @@ import { SKILL_H3IR, type EntreeH3ir } from "../lib/h3ir/result";
 import { executerSkill, type OptionsExecution } from "../lib/llm/execute";
 import { messageRetouche, passagesChanges, SKILL_RETOUCHE, verifierRetouche, type EntreeRetouche, type ResultatRetouche, type SortieRetouche } from "../lib/h3ir/retouch";
 import { ORDRE_SECTIONS } from "../lib/clips/prompt";
+import { CORPS_SANS_REFLEXION } from "../lib/llm/config";
+import type { MessageLlm } from "../lib/llm/types";
 import {
+  defautsChefOperateur,
   entreeChefOperateur,
-  messageAvecDefauts,
   messageChefOperateur,
+  messageCorrection,
   sectionsPropres,
   SKILL_CHEF_OPERATEUR,
-  verifierChefOperateur,
   type ContexteChefOperateur,
+  type DefautChefOperateur,
   type ResultatChefOperateur,
   type SortieChefOperateur,
 } from "../lib/h3ir/chef-operateur";
@@ -181,15 +184,28 @@ async function ecrireAvecChefOperateur(
     shots: r.brief.shots ?? null,
   };
   const usage = { entree: 0, sortie: 0 };
-  let defauts: string[] = [];
+  const premier = messageChefOperateur(entree);
+  let defauts: DefautChefOperateur[] = [];
+  let precedente: string | null = null;
   for (let essai = 1; essai <= 2; essai++) {
     options.surEtape?.(essai === 1 ? "Le chef opérateur met le plan en scène…" : "Le chef opérateur corrige son prompt…");
-    const message = defauts.length ? messageAvecDefauts(entree, defauts) : messageChefOperateur(entree);
-    const res = await executer(SKILL_CHEF_OPERATEUR, message, { projectId: run.projectId, modele: options.modele, signal: options.signal, enregistrer: options.enregistrer });
+    // The second attempt is a correction, not a rewrite: it reads its own answer then only the defects, and does not reason again (the staging
+    // is done; a rewrite from scratch used to break what was right, 2026-12-13: pictures dropped while fixing a speaker ID).
+    const message: MessageLlm[] = precedente == null
+      ? [{ role: "user", content: premier }]
+      : [{ role: "user", content: premier }, { role: "assistant", content: precedente }, { role: "user", content: messageCorrection(defauts) }];
+    const res = await executer(SKILL_CHEF_OPERATEUR, message, {
+      projectId: run.projectId,
+      modele: options.modele,
+      signal: options.signal,
+      enregistrer: options.enregistrer,
+      ...(precedente == null ? {} : { corps: CORPS_SANS_REFLEXION }),
+    });
     usage.entree += res.usage.entree;
     usage.sortie += res.usage.sortie;
     const sortie = res.json as SortieChefOperateur;
-    defauts = verifierChefOperateur(sortie, attendu);
+    defauts = defautsChefOperateur(sortie, attendu);
+    precedente = JSON.stringify(res.json);
     if (defauts.length === 0) {
       return {
         json: {
@@ -208,5 +224,5 @@ async function ecrireAvecChefOperateur(
       };
     }
   }
-  throw new Error(`Le prompt du chef opérateur n'est pas valable : ${defauts.join(" ; ")}. Rien n'a été écrit.`);
+  throw new Error(`Le prompt du chef opérateur n'est pas valable : ${defauts.map((x) => x.fr).join(" ; ")}. Rien n'a été écrit.`);
 }
