@@ -44,7 +44,7 @@ import {
   type SortieScenarioScene,
   type SortieTraitement,
 } from "../../lib/agents/conversion";
-import { mergeEpisodeLines } from "../../lib/agents/screenplay-checks";
+import { liaisonPremierPlanAttendue, mergeEpisodeLines } from "../../lib/agents/screenplay-checks";
 import { writingMoments } from "../../lib/clips/moments";
 import { finaliserLot, runsDuLot } from "../../lib/agents/batches";
 import { PAS_ORDRE_SOUS_TACHE, episodeIdDeCle, groupeEpisode, rangSousTache, sceneIdDeCle } from "../../lib/agents/batches-pure";
@@ -451,6 +451,9 @@ async function postSousTacheScene(
   const [sc] = await tx.select({ id: scenes.id, episodeId: scenes.episodeId, titre: scenes.titre, fonction: scenes.fonction, traitement: scenes.traitement }).from(scenes).where(eq(scenes.id, sceneId));
   const t = sc ? traitementDeScene(sc.traitement) : null;
   if (!sc || !t) throw new Error("La scène n'existe plus ou n'a plus de traitement.");
+  // The first plan's liaison follows the treatment, whatever the draft said (lib/agents/screenplay-checks.ts).
+  const attendue = liaisonPremierPlanAttendue((run.entree ?? {}) as Parameters<typeof liaisonPremierPlanAttendue>[0]);
+  if (attendue && sortie.plans[0]) sortie = { ...sortie, plans: [{ ...sortie.plans[0], liaison: attendue }, ...sortie.plans.slice(1)] };
   const bruts = depuisScenarioScene(sortie, await episodeCourant(tx, prop.projectId, sc.episodeId), { id: sc.id, titre: sc.titre, fonction: sc.fonction ?? "", dureeCibleSecondes: t.dureeCibleSecondes }, {
     prefixeCle: `sc${sc.id}-`,
     groupe: groupeEpisode(sc.episodeId),

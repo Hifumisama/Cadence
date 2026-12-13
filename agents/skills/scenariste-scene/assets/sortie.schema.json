@@ -26,6 +26,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "moment",
           "titre",
           "deroulement",
           "liaison",

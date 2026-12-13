@@ -1,4 +1,4 @@
-import { controlerDureeScenario, controlerLiaisonPremierPlan, controlerMoments, controlerRepliquesDeLAuteur, controlerStructureScenario, mergeEpisodeLines, mergeSceneLines } from "../agents/screenplay-checks";
+import { controlerDureeScenario, controlerMoments, controlerRepliquesDeLAuteur, controlerStructureScenario, mergeEpisodeLines, mergeSceneLines } from "../agents/screenplay-checks";
 import { writingMoments } from "../clips/moments";
 import { controlerTraitement } from "../agents/treatment";
 import { constatsImmobilite, nomsPersonnagesDeLEntree } from "../agents/stillness";
@@ -59,9 +59,8 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
     // Durations are brought back to the target by the code (ajusterDureesScene): only the structure of the descriptions is checked, as for an episode,
     // plus the plans where nothing moves (still character, empty set, duplicated sentences: lib/agents/stillness.ts, project 259). One resend only:
     // if they persist, the review receives the same findings as signals (`signalements`, context.ts).
-    // And the first plan's liaison against the treatment (a scene whose entry state copies the previous exit state continues it).
+    // The first plan's liaison is set by the code from the treatment (liaisonPremierPlanAttendue): no resend for it.
     const noms = nomsPersonnagesDeLEntree(entree);
-    const e = (entree ?? {}) as Parameters<typeof controlerLiaisonPremierPlan>[0];
     return (json) => {
       const sortie = mergeSceneLines(json as { plans?: { titre?: string; description?: string; liaison?: string; tempsFort?: boolean }[] });
       const plans = sortie.plans;
@@ -69,7 +68,6 @@ export function controleurPourSkill(skill: string, entree: unknown, options?: un
       return [
         ...(nbTempsFort > 1 ? [`Un seul plan de la scène porte le temps fort (tempsFort: true), pas ${nbTempsFort} : le temps fort tient dans un seul plan.`] : []),
         ...controlerStructureScenario({ scenes: [{ plans }] }),
-        ...controlerLiaisonPremierPlan(e, sortie),
         ...controlerMoments(plans ?? [], writingMoments(entree).length),
         ...controlerRepliquesDeLAuteur((entree ?? {}) as Parameters<typeof controlerRepliquesDeLAuteur>[0], sortie),
         ...constatsImmobilite((plans ?? []).map((p) => ({ plan: `Le plan « ${p.titre ?? "?"} »`, description: p.description ?? "" })), noms).map((c) => c.message),

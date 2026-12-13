@@ -55,7 +55,7 @@ Your `origine` becomes the stored status of the section: `dit` = `fourni`, `dele
 
 ## The `fin` field
 
-`fin` is said **only here**, never as an entry of `sources`. The story's ending is written in **`arc`**, but you answer the `fin` field **every time**: did the user say, **in any of their messages** (reread everything, not only the last), how the story ends or what one feels on leaving? If so, `origine: "dit"` and the quotation of **their** words ("L'hydre devient adorable", "l'effet de surprise est good"). `delegue` only if they leave **the ending** to the agent (said where the ending is the subject, or « le reste », « tout »). Otherwise `aucune`. Never deduce it from the story's logic; but if your `arc` already tells an ending, it means they said it: find where.
+`fin` is said **only here**, never as an entry of `sources`. The story's ending is written in **`arc`**, but you answer the `fin` field **every time**: did the user say, **in any of their messages** (reread everything, not only the last), how the story ends or what one feels on leaving? If so, `origine: "dit"` and the quotation of **their** words ("L'hydre devient adorable", "l'effet de surprise est good"). `delegue` only if they leave **the ending** to the agent (said where the ending is the subject, or « le reste », « tout »). Otherwise `aucune`. Never deduce it from the story's logic. An ending already written in `arc` may have been proposed or delegated: look for the proof in the user's own words or their validation, then give its origin.
 
 ## How to fill each section
 

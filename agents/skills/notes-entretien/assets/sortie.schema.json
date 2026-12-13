@@ -22,7 +22,7 @@
         "origine",
         "citation"
       ],
-      "description": "Did the user say, in ANY of their messages (not only the last), how the story ends or what one should feel on leaving? origine = \"dit\" with the quotation copied word for word from THEIR messages (their choice among proposals counts: quote their words); \"delegue\" if they leave the ending to the agent (quotation of their delegation); \"aucune\" otherwise (empty quotation). If the ending already appears in `arc`, it means it was said: find the message.",
+      "description": "Did the user say, in ANY of their messages (not only the last), how the story ends or what one should feel on leaving? origine = \"dit\" with the quotation copied word for word from THEIR messages (their choice among proposals counts: quote their words); \"delegue\" if they leave the ending to the agent (quotation of their delegation); \"aucune\" otherwise (empty quotation). An ending already written in `arc` may have been proposed or delegated: look for the proof in the user's words or validation, then give its origin.",
       "properties": {
         "origine": {
           "type": "string",
