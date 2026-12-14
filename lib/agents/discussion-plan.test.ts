@@ -4,7 +4,7 @@ import { getTableColumns } from "drizzle-orm";
 import { join, relative, resolve } from "node:path";
 import { db } from "../../db";
 import { agentConversations, demandes, plans } from "../../db/schema";
-import { accepterCarteDiscussion, envoyerTourDiscussion, lireSuiviCarteDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
+import { accepterCarteDiscussion, envoyerTourDiscussion, lireDiscussionPlan, lireSourcePlancheDiscussion, lireSuiviCarteDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
 import type { CarteDiscussion } from "./discussion-card";
 import { genererReecriturePlan } from "./service-clips";
 import { MEDIA_ROOT } from "../media";
@@ -14,7 +14,8 @@ const fil = {
   id: 8, uuid, projectId: 2, portee: "plan", cibleId: 42, profondeur: "discussion",
   messages: [{ role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" }], cartesDiscussion: [],
 };
-const versLigneFil = (cartesDiscussion: CarteDiscussion[]) => Object.keys(getTableColumns(agentConversations)).map((cle) => ({ ...fil, cartesDiscussion })[cle as keyof typeof fil] ?? null);
+const versLigneFil = (cartesDiscussion: CarteDiscussion[], messages: unknown[] = fil.messages) => Object.keys(getTableColumns(agentConversations))
+  .map((cle) => ({ ...fil, cartesDiscussion, messages })[cle as keyof typeof fil] ?? null);
 const ligneFil = versLigneFil([]);
 const ligneDemande = (donnees: Partial<typeof demandes.$inferSelect>) => Object.keys(getTableColumns(demandes)).map((cle) => donnees[cle as keyof typeof donnees] ?? null);
 
@@ -91,7 +92,11 @@ test("le tour réserve le fil dans la même transaction que le run et bloque un 
       assert.ok(p.some((v) => typeof v === "string" && v.includes("Usages limités à 4")));
       assert.ok(p.some((v) => typeof v === "string" && v.includes("Registre limité à 60")));
     }],
-    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s)],
+    [/update "agent_conversations"/, [], (p) => {
+      assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s);
+      assert.deepEqual(JSON.parse(String(p[0])).at(-1).essaiMontre, { renduId: 9, numero: 2, maxVignettes: 15 });
+      assert.doesNotMatch(String(p[0]), /test\.webm|imageBase64/);
+    }],
     [verrouFil, [ligneFil]], [/from "agent_runs"/, [[uuid, "discussion-plan", "en_attente", "tour", "Discussion du plan"]]],
   ]);
   assert.deepEqual(await envoyerTourDiscussion(uuid, " Avec un geste ? ", { essaiNumero: 2, montrerEssai: true }), { ok: true, runUuid: uuid });
@@ -112,6 +117,45 @@ test("nouvelle discussion reprend l'identité du fil et efface les messages", as
     }],
   ]);
   assert.deepEqual(await nouvelleDiscussionPlan(42), { ok: true, conversationUuid: uuid });
+});
+
+const isolationLecture: Requete = [/set transaction .*repeatable read.*read only/i, []];
+
+test("la réouverture relie les vignettes des anciens tours à leurs essais et signale un essai retiré", async (t) => {
+  const actuel = { renduId: 8, numero: 3, maxVignettes: 15 };
+  const messages = [
+    { role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" },
+    { role: "assistant", content: "Fais durer le regard.", at: "2026-12-14T14:00:05Z" },
+    { role: "user", content: "Regarde cet essai aussi.", at: "2026-12-14T14:00:10Z", essaiMontre: actuel },
+    { role: "user", content: "Et sans les images ?", at: "2026-12-14T14:00:50Z", essaiMontre: null },
+  ];
+  simulerRequetes(t, [
+    isolationLecture,
+    [/from "agent_conversations".*"uuid" = /, [versLigneFil([], messages)]],
+    [/from "agent_runs".*order by.*limit/, [
+      ["termine", null, null, null, null], ["termine", null, 8, 3, 15], ["termine", null, 7, 2, 15],
+    ], (p) => assert.equal(p.at(-1), 3)],
+    [/from "jobs".*"plan_id".*"id" in /, [[8]]],
+  ]);
+  const vue = await lireDiscussionPlan(uuid);
+  assert.deepEqual(vue?.messages[0]?.essaiMontre, { renduId: 7, numero: 2, maxVignettes: 15 });
+  assert.equal(vue?.messages[0]?.essaiRetire, true);
+  assert.equal(vue?.messages[1]?.essaiMontre, undefined);
+  assert.deepEqual(vue?.messages[2]?.essaiMontre, actuel);
+  assert.equal(vue?.messages[2]?.essaiRetire, undefined);
+  assert.equal(vue?.messages[3]?.essaiMontre, null);
+});
+
+test("la source de la planche doit appartenir à un message du fil courant et au plan", async (t) => {
+  const message = { ...fil.messages[0], essaiMontre: { renduId: 9, numero: 2, maxVignettes: 15 } };
+  simulerRequetes(t, [
+    isolationLecture, [/from "agent_conversations"/, [versLigneFil([], [message])]],
+    [/from "agent_runs"/, [["termine", null, 9, 2, 15]]],
+    [/from "jobs".*"plan_id"/, [["plans/42/essai-2.mp4"]], (p) => assert.deepEqual(p, [9, 42, "termine"])],
+    isolationLecture, [/from "agent_conversations"/, [versLigneFil([], [])]],
+  ]);
+  assert.deepEqual(await lireSourcePlancheDiscussion(uuid, 9), { cheminSortie: "plans/42/essai-2.mp4", maxVignettes: 15 });
+  assert.equal(await lireSourcePlancheDiscussion(uuid, 9), null);
 });
 
 const carte: CarteDiscussion = {

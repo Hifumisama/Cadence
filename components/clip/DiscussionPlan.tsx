@@ -11,6 +11,7 @@ import type { Resultat } from "@/lib/agents/types";
 import { estTempsFort, LIBELLE_TEMPS_FORT } from "@/lib/h3ir/settings";
 import { libelleAsset } from "@/lib/assets/assetCode";
 import { useTaches } from "@/components/tasks/TasksProvider";
+import { VignettesDiscussion } from "./DiscussionThumbnails";
 import "./discussion-plan.css";
 
 type Props = {
@@ -291,6 +292,7 @@ function PanneauDiscussionPlan({ planId, cible, baseHref, registreHref, essais, 
           return (
             <div className={`discussion-plan-tour is-${m.role}`} key={`${m.at}-${index}`}>
               <p>{m.content}</p>
+              {m.essaiMontre && <VignettesDiscussion key={m.essaiMontre.renduId} uuid={vue.uuid} essai={m.essaiMontre} retire={m.essaiRetire} />}
               {carte && <CarteIntention carte={carte} noms={nomsReferences} baseHref={baseHref} fermer={fermer}
                 appliquer={carte.id === carteActionnable?.id && uuid ? () => agir(() => appliquerCarte(uuid, carte.id), (r) => suivre(uuid, r.carte), true) : undefined}
                 desactiver={bloque} />}
