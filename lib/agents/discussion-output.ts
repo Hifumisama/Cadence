@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { memeDescription, sansEtatDeFin } from "../clips/intent";
 import { CREATIVITE_PAR_DEFAUT, CREATIVITE_TEMPS_FORT } from "../h3ir/settings";
 import { contexteDepuisEntree, controlerSortieIterationPlan, decisionsEffectives, type DecisionsSortie } from "./iteration-clip";
 import type { ContexteUtilise, DecisionsIteration } from "./types";
@@ -32,16 +33,26 @@ export function traiterSortieDiscussion(sortie: unknown, entree: unknown): { rep
   const lue = carteSchema.safeParse(brute?.carte);
   if (!lue.success) return { reponse: reponse.data };
   const { intention, dureeSecondes, references, tempsFort } = lue.data;
-  const refs = references?.valeur ?? { ajouter: [], retirer: [] };
-  if (new Set(refs.retirer).size !== refs.retirer.length || refs.ajouter.some((code) => refs.retirer.includes(code))) return { reponse: reponse.data };
+  const ctx = contexteDepuisEntree(entree);
+  const { ajouter, retirer } = references?.valeur ?? { ajouter: [], retirer: [] };
+  const ajouts = new Set(ajouter);
+  const retraits = new Set(retirer);
+  const presentes = new Set(ctx.refs.map((r) => r.asset));
+  const imagesConnues = new Set(ctx.registre?.filter((a) => a.type !== "voix").map((a) => a.code));
+  // Cancel opposing operations and filter out changes that would leave the observed references as they are.
+  const refs = {
+    ajouter: ajouter.filter((code) => !retraits.has(code) && !presentes.has(code)),
+    retirer: retirer.filter((code) => !ajouts.has(code) && (presentes.has(code) || !imagesConnues.has(code))),
+  };
+  if (new Set(refs.retirer).size !== refs.retirer.length) return { reponse: reponse.data };
+  const creativite = tempsFort ? (tempsFort.valeur ? CREATIVITE_TEMPS_FORT : CREATIVITE_PAR_DEFAUT) : null;
   const decisions: DecisionsSortie = {
-    nouvelleDescription: intention?.valeur ?? "",
-    dureeSecondes: dureeSecondes?.valeur ?? null,
+    nouvelleDescription: intention && !memeDescription(sansEtatDeFin(intention.valeur), sansEtatDeFin(ctx.description)) ? intention.valeur : "",
+    dureeSecondes: dureeSecondes && dureeSecondes.valeur !== ctx.dureeGenerationSecondes ? dureeSecondes.valeur : null,
     references: refs,
     manquants: [],
-    reglages: { creativite: tempsFort ? (tempsFort.valeur ? CREATIVITE_TEMPS_FORT : CREATIVITE_PAR_DEFAUT) : null },
+    reglages: { creativite: creativite === ctx.reglages?.creativite ? null : creativite },
   };
-  const ctx = contexteDepuisEntree(entree);
   const problemes = controlerSortieIterationPlan({ decisions, dureeCoherente: true, symptome: "", cause: "", confiance: "haute", abandon: { propose: false, raison: "" } }, ctx);
   if (problemes.some((p) => p.niveau === "erreur")) return { reponse: reponse.data };
   const effectives = decisionsEffectives({ decisions }, ctx);
