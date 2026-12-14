@@ -126,6 +126,60 @@
   cursor: pointer;
 }
 
+.sl-relecture-outils,
+.sl-relecture {
+  font-family: var(--font-data), system-ui, sans-serif;
+  font-size: 15px;
+}
+.sl-relecture-outils,
+.sl-relecture-liens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.sl-relecture-etat[data-statut="en_attente"] {
+  color: var(--or-glow);
+}
+.sl-relecture-etat[data-statut="en_cours"],
+.sl-relecture-erreur {
+  color: var(--ecarlate-glow);
+}
+.sl-relecture {
+  min-width: 0;
+  margin: 12px 0 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  overflow-wrap: anywhere;
+}
+.sl-relecture h4,
+.sl-relecture p,
+.sl-relecture-erreur {
+  margin: 0;
+}
+.sl-relecture ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sl-relecture li + li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.sl-relecture blockquote {
+  margin: 4px 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-2);
+}
+.sl-relecture-liens a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .sl-plan {
   margin-bottom: 6px;
   border-left: 3px solid transparent;

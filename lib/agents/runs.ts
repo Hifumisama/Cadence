@@ -4,12 +4,13 @@ import { agentRuns, assetGenerations } from "../../db/schema";
 import type { Tx } from "../clips/clip-order";
 import { BUT_DESCRIPTION } from "./sheet-description";
 import { BUT_PROMPT_FICHE } from "./sheet-prompt";
+import { BUT_RELECTURE_SCENE } from "./scene-review";
 import type { EtatTache } from "./types";
 
 /** LLM tasks of the agent system (agent_runs): queuing and reading the state. */
 
 type DbOuTx = typeof db | Tx;
-export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "prompt-fiche" | "decrit-asset";
+export type ButRun = "tour" | "brief" | "proposition" | "affiche" | "essai" | "prompt-fiche" | "decrit-asset" | typeof BUT_RELECTURE_SCENE;
 
 export async function creerRun(
   d: DbOuTx,

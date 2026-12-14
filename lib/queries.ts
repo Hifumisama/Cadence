@@ -1,5 +1,6 @@
 import { db } from "../db";
 import {
+  agentRuns,
   assets,
   briefs,
   conceptions,
@@ -181,7 +182,9 @@ export async function getAllAssets(projectId?: number) {
 export async function getScenarioData(episodeId?: number) {
   const eid = episodeId ?? (await getDefaultEpisodeId());
   const [toutesLesScenes, lignesPlans] = await Promise.all([
-    db.select().from(scenes).where(eq(scenes.episodeId, eid)).orderBy(scenes.ordre),
+    db.select({ scene: scenes, tacheRelecture: { uuid: agentRuns.uuid, statut: agentRuns.statut, erreur: agentRuns.erreur } })
+      .from(scenes).leftJoin(agentRuns, eq(agentRuns.id, sql<number>`(${scenes.relecture}->>'runId')::int`))
+      .where(eq(scenes.episodeId, eid)).orderBy(scenes.ordre, scenes.id),
     db.select().from(plans).where(eq(plans.episodeId, eid)).orderBy(plans.ordre, plans.id),
   ]);
   // Real position in the episode (1-based) — this is what is displayed;
@@ -202,10 +205,11 @@ export async function getScenarioData(episodeId?: number) {
 
   // Scene order = `scenes.ordre` (reorderable by drag and drop); the
   // clips of each scene are already in episode order.
-  const scenesAvecPlans = toutesLesScenes.map((sc) => {
+  const scenesAvecPlans = toutesLesScenes.map(({ scene: sc, tacheRelecture }) => {
     const liste = parScene.get(sc.id) ?? [];
     return {
       ...sc,
+      tacheRelecture,
       plans: liste,
       dureeSecondes: liste.length > 0 ? liste.reduce((acc, p) => acc + p.dureeMontageSecondes, 0) : null,
     };

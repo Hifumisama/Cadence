@@ -11,6 +11,7 @@ import { etatLotPourHeader } from "../agents/batches-pure";
 import { ERREUR_ANNULEE } from "./cancellation";
 import { generationMediaSrc } from "../media";
 import { cibleDeCodeAffiche } from "../posters/posters";
+import { SKILL_RELECTURE_SCENE } from "../agents/scene-review";
 import {
   LIBELLE_SKILL,
   RETENTION_TERMINEES_JOURS,
@@ -247,13 +248,17 @@ export async function listerTaches(maintenant: Date = new Date()): Promise<{ tac
 
   const llm: Tache[] = lignesLlm.filter((l) => !(l.r.cleSousTache != null && l.r.propositionId != null)).map((l) => {
     const { r, projetNom, conversationUuid } = l;
-    const page = pageAgent(l, r.projectId);
+    const relecture = r.skill === SKILL_RELECTURE_SCENE;
+    const cible = relecture ? (r.options as { episodeId?: number; sceneId?: number } | null) : null;
+    const page = r.projectId && cible?.episodeId && cible.sceneId
+      ? `/p/${r.projectId}/e/${cible.episodeId}/tournage?vue=scenario&scene=${cible.sceneId}`
+      : pageAgent(l, r.projectId);
     return {
     cle: cleLlm(r.uuid),
     genre: "llm",
     statut: r.statut,
-    libelle: `${LIBELLE_SKILL[r.skill] ?? r.skill}${projetNom ? ` · ${projetNom}` : ""}`,
-    detail: "Agent",
+    libelle: `${(relecture && r.libelleSousTache) || LIBELLE_SKILL[r.skill] || r.skill}${projetNom ? ` · ${projetNom}` : ""}`,
+    detail: relecture ? "Scénariste" : "Agent",
     // A task linked to a conversation reopens the agent popup (the header panel
     // intercepts the click, see IndicateurTaches); without a conversation (script llm:task),
     // it leads to the project page (or to the home page without a project).

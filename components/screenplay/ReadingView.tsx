@@ -11,6 +11,7 @@ import { intentAffichee } from "@/lib/clips/intent";
 import { blocsDeLecture } from "@/lib/clips/intent-reading";
 import { groupByMoment, sceneHeading } from "@/lib/clips/moments";
 import { EnteteMoment } from "./MomentHeader";
+import { RelectureDeScene } from "./SceneReview";
 import { LIBELLE_INTENTION_CHANGEE, cleScene, minutage, romain, type AjoutEnCours, type PlanVue, type SceneVue } from "@/lib/clips/screenplay-view";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -151,25 +152,27 @@ export function VueLecture({
                 </button>
               </h3>
             </div>
-            {g.plans.length === 0 && placeFantome(g) < 0 ? (
-              <div className="sl-ligne">
-                <p className="sl-vide">Aucun plan dans cette scène.</p>
-              </div>
-            ) : null}
-            {g.plans.map((p, i) => (
-              <Fragment key={p.uuid}>
-                {placeFantome(g) === i ? fantome : null}
-                {inserer(g, i, i === 0 ? "Ajouter un plan au début de la scène" : `Ajouter un plan avant le plan ${pad(p.position)}`)}
-                {moments && entetes.has(p.uuid) && entetes.get(p.uuid)!.kind !== "flat" ? (
-                  <div className="sl-ligne">
-                    <EnteteMoment groupe={entetes.get(p.uuid)!} script />
-                  </div>
-                ) : null}
-                <PlanALire plan={p} selectionne={p.id === planSel} onSelection={() => onSelection(g, p)} onDetails={() => onDetails(g, p)} />
-              </Fragment>
-            ))}
-            {placeFantome(g) === g.plans.length ? fantome : null}
-            {inserer(g, g.plans.length, "Ajouter un plan à la fin de la scène")}
+            <RelectureDeScene scene={g}>
+              {g.plans.length === 0 && placeFantome(g) < 0 ? (
+                <div className="sl-ligne">
+                  <p className="sl-vide">Aucun plan dans cette scène.</p>
+                </div>
+              ) : null}
+              {g.plans.map((p, i) => (
+                <Fragment key={p.uuid}>
+                  {placeFantome(g) === i ? fantome : null}
+                  {inserer(g, i, i === 0 ? "Ajouter un plan au début de la scène" : `Ajouter un plan avant le plan ${pad(p.position)}`)}
+                  {moments && entetes.has(p.uuid) && entetes.get(p.uuid)!.kind !== "flat" ? (
+                    <div className="sl-ligne">
+                      <EnteteMoment groupe={entetes.get(p.uuid)!} script />
+                    </div>
+                  ) : null}
+                  <PlanALire plan={p} selectionne={p.id === planSel} onSelection={() => onSelection(g, p)} onDetails={() => onDetails(g, p)} />
+                </Fragment>
+              ))}
+              {placeFantome(g) === g.plans.length ? fantome : null}
+              {inserer(g, g.plans.length, "Ajouter un plan à la fin de la scène")}
+            </RelectureDeScene>
           </section>
           );
         })}
