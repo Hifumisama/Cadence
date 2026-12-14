@@ -4,7 +4,7 @@ import type { SubmissionInput } from "./types";
 
 /**
  * Mapping of the three-step video (workflows/video-generation/VID_Generation.json, VID_UPSCALE.json, VID_Finition.json; contract in
- * workflows/README.md; plan in docs/PLAN_INTEGRATION_WORKER.md). Will replace mapping.ts (VID_REF2VA.json) at the switch-over.
+ * workflows/README.md).
  *
  * The three steps share a latent folder specific to the render: `h3_latents/<dossier>/gen/clip_00001` (first pass) and `…/up/clip_00001`
  * (upscaled). Generation and upscale receive the SAME input (prompt, duration, references): the upscale redoes the model's conditioning.

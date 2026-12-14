@@ -4,10 +4,8 @@ import type { ComfyUIClient, EvenementSuivi, PollResult, Suivi } from "./types";
 import { pngFactice } from "./stubPng";
 
 /**
- * Fake client — lets you develop and test the whole chain (queue,
- * pages, controls) as long as VID_REF2VA.json has not been re-exported in API
- * format (see implementation plan, "Prérequis bloquant" (blocking prerequisite)). Simulates a round
- * trip of a few seconds, then systematically "termine" (done).
+ * Fake client for testing the queue, pages and controls without a ComfyUI server.
+ * Simulates a round trip of a few seconds and reports "termine" (done).
  */
 export class StubComfyUIClient implements ComfyUIClient {
   private enCours = new Map<string, number>(); // promptId -> start timestamp
