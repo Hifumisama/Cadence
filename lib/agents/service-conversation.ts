@@ -6,7 +6,7 @@ import { dropStaleVisuals } from "./sheet-values";
 import { decideOthers, decideSkip, decideValidation } from "./sheet-actions";
 import { db } from "../../db";
 import { projects, episodes, plans, assets, agentConversations, agentRuns, propositions, briefs } from "../../db/schema";
-import { eq, and, isNull, inArray } from "drizzle-orm";
+import { eq, and, isNull, inArray, ne } from "drizzle-orm";
 import { TYPE_AFFICHE } from "../posters/posters";
 import { accrocheEntretien } from "./hook";
 import { type Fiche, entreeNotes, ficheVersBrief } from "./sheet";
@@ -72,7 +72,7 @@ export async function libelleCible(projectId: number, portee: Portee, cibleId: n
 
 // --- conversation -----------------------------------------------------------
 
-const etapeInitiale = (p: Profondeur) => (p === "complete" ? "conversation" : "consigne");
+const etapeInitiale = (p: Profondeur) => (p === "courte" ? "consigne" : "conversation");
 /** The agent opens the intake interview (full conversation): three very different leads for whoever has no idea (hook.ts). */
 const messagesInitiaux = (p: Profondeur): MessageConversation[] => (p === "complete" ? [{ role: "assistant", content: accrocheEntretien(), at: new Date().toISOString() }] : []);
 /** A conversation's opening: for the intake interview of a DESIGNED project (design.ts), the pre-filled sheet and, in place of the first
@@ -96,7 +96,7 @@ const profondeurParDefaut = (portee: Portee): Profondeur => (portee === "projet"
 export type ConversationRow = typeof agentConversations.$inferSelect;
 
 /** The conversation for (project, scope, target). */
-async function trouver(projectId: number, portee: Portee, cibleId: number | null): Promise<ConversationRow | null> {
+async function trouver(projectId: number, portee: Portee, cibleId: number | null, profondeur: Profondeur): Promise<ConversationRow | null> {
   const [c] = await db
     .select()
     .from(agentConversations)
@@ -104,6 +104,7 @@ async function trouver(projectId: number, portee: Portee, cibleId: number | null
       and(
         eq(agentConversations.projectId, projectId),
         eq(agentConversations.portee, portee),
+        profondeur === "discussion" ? eq(agentConversations.profondeur, profondeur) : ne(agentConversations.profondeur, "discussion"),
         cibleId == null ? isNull(agentConversations.cibleId) : eq(agentConversations.cibleId, cibleId),
       ),
     );
@@ -136,11 +137,12 @@ export async function arreterTravaux(conversationId: number): Promise<void> {
 }
 
 export async function ouvrirConversation(projectId: number, portee: Portee, cible: CibleDemandee | null, profondeur?: Profondeur): Promise<Resultat<{ conversationUuid: string; reprise: boolean }>> {
+  const p = profondeur ?? profondeurParDefaut(portee);
+  if (p === "discussion" && portee !== "plan") return ERR("La discussion doit cibler un plan.");
   const r = await resoudreCible(projectId, portee, cible);
   if ("erreur" in r) return ERR(r.erreur);
-  const existante = await trouver(projectId, portee, r.cibleId);
+  const existante = await trouver(projectId, portee, r.cibleId, p);
   if (existante) return { ok: true, conversationUuid: existante.uuid, reprise: true };
-  const p = profondeur ?? profondeurParDefaut(portee);
   const ouv = await ouverture(projectId, portee, p);
   const [c] = await db
     .insert(agentConversations)
@@ -151,7 +153,7 @@ export async function ouvrirConversation(projectId: number, portee: Portee, cibl
     await lancerAccrocheSiConcu(c.uuid, projectId, ouv.entreeAccroche);
     return { ok: true, conversationUuid: c.uuid, reprise: false };
   }
-  const apres = await trouver(projectId, portee, r.cibleId);
+  const apres = await trouver(projectId, portee, r.cibleId, p);
   return apres ? { ok: true, conversationUuid: apres.uuid, reprise: true } : ERR("Conversation non créée.");
 }
 

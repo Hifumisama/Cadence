@@ -144,6 +144,7 @@ export async function trouverConversation(projectId: number, portee: Portee, cib
       and(
         eq(agentConversations.projectId, projectId),
         eq(agentConversations.portee, portee),
+        sql`${agentConversations.profondeur} <> 'discussion'`,
         r.cibleId == null ? sql`${agentConversations.cibleId} is null` : eq(agentConversations.cibleId, r.cibleId),
       ),
     );

@@ -23,7 +23,7 @@ export type Portee = (typeof PORTEES)[number];
  * `complete`: Conversation → Brief → Proposal → Applied (project creation,
  * large interconnected elements). The Brief step only exists at full depth.
  */
-const PROFONDEURS = ["courte", "complete"] as const;
+const PROFONDEURS = ["courte", "complete", "discussion"] as const;
 export type Profondeur = (typeof PROFONDEURS)[number];
 
 /** Current step of a conversation (the popup's step strip). */

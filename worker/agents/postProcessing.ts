@@ -69,6 +69,7 @@ import { SKILL_REFERENCES_PLAN, type SortieReferencesPlan } from "../../lib/agen
 import { brutsManquants, decisionSortieReferencesPlan } from "../../lib/h3ir/preparation";
 import { registreCodesTypes } from "../../lib/h3ir/preparation-db";
 import { ecrireReferencesPlan } from "../../lib/h3ir/references-write";
+import { enregistrerTourDiscussion, SKILL_DISCUSSION_PLAN } from "../../lib/agents/discussion-plan";
 
 /** What the validated result of an agent-system task becomes, INSIDE the transaction that writes it (worker/llm.ts): a failure here cancels everything and the task is marked failed.
  * - `tour`        : either the coverage grid of a message (skill `couverture-entretien`, which then posts the agent's turn), or the agent's message, which joins the conversation (`briefPret` is decided in code);
@@ -84,6 +85,7 @@ type OptionsRunAgent = { modele?: string; variante?: string; position?: Position
 export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execution: InfosExecution = {}): Promise<void> {
   if (!run.but) return; // call outside the agents system (npm run llm:task): nothing to do
   if (run.but === "tour") {
+    if (run.skill === SKILL_DISCUSSION_PLAN && run.conversationId != null) return enregistrerTourDiscussion(tx, run.conversationId, json);
     if (run.skill === "notes-entretien") return postNotes(tx, run, json);
     // The screenwriter's hook (first message of a designed project) is filed like an agent turn: it opens the conversation.
     return postTour(tx, run, json as { reponse: string });

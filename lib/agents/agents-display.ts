@@ -18,6 +18,7 @@ import type {
 const ETAPES_PAR_PROFONDEUR: Record<Profondeur, readonly Etape[]> = {
   courte: ["consigne", "proposition", "applique"],
   complete: ["conversation", "brief", "proposition", "applique"],
+  discussion: ["conversation"],
 };
 
 /** Maps a server step to one the depth knows (a short conversation has neither
@@ -25,8 +26,6 @@ const ETAPES_PAR_PROFONDEUR: Record<Profondeur, readonly Etape[]> = {
 export function etapeValide(profondeur: Profondeur, etape: Etape): Etape {
   const etapes = ETAPES_PAR_PROFONDEUR[profondeur];
   if (etapes.includes(etape)) return etape;
-  if (etape === "consigne") return etapes[0]!;
-  if (etape === "conversation" || etape === "brief") return profondeur === "courte" ? "consigne" : etape;
   return etapes[0]!;
 }
 
