@@ -94,3 +94,27 @@ test("une opération neutre sur les références n’écarte plus une modificati
     },
   });
 });
+
+test("une carte doit garder un seul visage par personnage, y compris les références conservées", () => {
+  const actuelle = {
+    ...entree,
+    registre: [...entree.registre, { code: "CHAR_avril_patiente", type: "personnage", parent: "CHAR_avril" }],
+  };
+  const refs = { ajouter: ["CHAR_avril_patiente"], retirer: [] as string[] };
+  const raison = "Choisir l’état d’Avril à la clinique.";
+  assert.deepEqual(traiterSortieDiscussion({ reponse, carte: { references: { valeur: refs, raison } } }, actuelle), { reponse });
+  const remplacement = { ...refs, retirer: ["CHAR_avril"] };
+  assert.deepEqual(traiterSortieDiscussion({ reponse, carte: { references: { valeur: remplacement, raison } } }, actuelle), {
+    reponse, carte: { decisions: { references: remplacement }, raisons: { references: raison } },
+  });
+});
+
+test("une septième image ou un code hors du registre reste refusé", () => {
+  const props = Array.from({ length: 6 }, (_, index) => ({ code: `PROP_${index}`, type: "prop" }));
+  const actuelle = { ...entree, registre: [...entree.registre, ...props] };
+  for (const ajouter of [props.map((p) => p.code), ["PROP_absent"]]) {
+    assert.deepEqual(traiterSortieDiscussion({
+      reponse, carte: { references: { valeur: { ajouter, retirer: [] }, raison: "Ajouter des accessoires." } },
+    }, actuelle), { reponse });
+  }
+});

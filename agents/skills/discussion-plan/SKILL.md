@@ -41,6 +41,10 @@ Offer at most one `carte` when the director's intent is clear and a change to th
 
 Use the smallest change that answers the director. A changed duration can stand alone. A full rewritten intent can be useful when the action itself changes. A sentence fragment that would erase surrounding beats, an unchanged duration, or adding and removing the same reference creates a poor card.
 
+## Judge references in context
+
+Read each reference's name, type, description and other uses in the episode. Use the same evidence for candidates in the registry excerpt. Other uses show where an asset already serves, and the number of uses may exceed the samples supplied. Keep one face reference per character, choosing the state that belongs in this shot. When two assets of different types appear to describe the same place, name both and ask the director which one should represent it. Add a set only when the shot takes place there.
+
 ## Examples
 
 If the director wants a little more time to read a gesture and the six-second shot is otherwise right:

@@ -38,7 +38,7 @@ const rechercheFil = /from "agent_conversations".*"profondeur" = \$\d/;
 const verrouFil = /from "agent_conversations".*for update$/;
 const lecturePlan: Requete = [/from "plans"/, [[2]]];
 const resolutionCible: Requete = [/from "plans"/, [[42, "Le réveil"]]];
-const plan = { id: 42, uuid, projectId: 2, episodeId: 3, titre: "Le réveil", description: "Elle ouvre les yeux.", dureeGenerationSecondes: 6 };
+const plan = { id: 42, uuid, projectId: 2, episodeId: 3, ordre: 4, titre: "Le réveil", description: "Elle ouvre les yeux.", dureeGenerationSecondes: 6 };
 const lignePlan = Object.keys(getTableColumns(plans)).map((cle) => plan[cle as keyof typeof plan] ?? null);
 
 test("la contrainte du fil réunit deux ouvertures concurrentes, puis la réouverture reprend le même fil", async (t) => {
@@ -59,8 +59,20 @@ test("le tour réserve le fil dans la même transaction que le run et bloque un 
     [/from "plans"/, [lignePlan]],
     [/from "jobs".*"numero_rendu" = /, [[9, "test.webm", null, "2026-12-14 14:00:00", "gen", 2, "Un ancien prompt", "Ancienne intention", 7]]],
     [/from "plan_prompt_sections"/, []], [/from "plans"/, []],
-    [/from "propositions"/, []], [/from "plan_refs"/, []], [/from "jobs"/, []],
-    [/from "assets"/, []], [/from "assets"/, []],
+    [/from "propositions"/, []], [/from "plan_refs"/, [
+      ["picture", 1, 21, "Au premier plan", null, "CHAR_avril", "personnage"],
+      ["audio", 1, 22, null, null, "VOIX_avril", "voix"],
+    ]], [/from "jobs"/, []],
+    [/from "assets"/, [
+      [21, "CHAR_avril", "Avril à la clinique", "personnage", "Amnésique après le choc.", null, null],
+      [22, "VOIX_avril", "Voix d’Avril", "voix", "Elle parle bas.", null, null],
+      [23, "DEC_clinique", "Clinique", "decor", "Un couloir blanc.", null, null],
+      ...Array.from({ length: 60 }, (_, i) => [100 + i, `PROP_${i}`, null, "prop", null, null, null]),
+    ]],
+    [/from "plan_refs".*join "plans".*"episode_id"/, [
+      ...Array.from({ length: 5 }, (_, i) => [21, `voisin-${i}`, `Plan ${i + 1}`, i + 5]),
+      [23, "debut", "Arrivée à la clinique", 0],
+    ], (p) => assert.deepEqual(p, [3, 2, 42])],
     [/"plan_id".*from "montage_entrees".*"episode_id"/, [[0, 5]], (p) => assert.deepEqual(p, [42, 3])],
     [/insert into "agent_runs"/, [[19, uuid]], (p) => {
       assert.ok(p.includes("discussion-plan"));
@@ -68,6 +80,16 @@ test("le tour réserve le fil dans la même transaction que le run et bloque un 
       assert.ok(p.some((v) => typeof v === "string" && v.includes('"jobId":9')));
       assert.ok(p.some((v) => typeof v === "string" && v.includes('"montage":{"initialise":true,"nbEntreesPlan":0}')));
       assert.ok(p.some((v) => typeof v === "string" && v.includes("Montage · 0 entrée")));
+      const e = JSON.parse(String(p.find((v) => typeof v === "string" && v.includes('"historiqueDiscussion"'))));
+      assert.equal(e.references[0].type, "picture");
+      assert.equal(e.references[0].nom, "Avril à la clinique");
+      assert.equal(e.references[0].nbAutresUsages, 5);
+      assert.deepEqual(e.references[0].autresUsages.map((u: { uuid: string }) => u.uuid), ["voisin-0", "voisin-1", "voisin-2", "voisin-3"]);
+      assert.equal(e.references[1].nom, "Voix d’Avril");
+      assert.equal(e.registre.length, 60);
+      assert.deepEqual(e.registre[1].autresUsages, [{ uuid: "debut", titre: "Arrivée à la clinique" }]);
+      assert.ok(p.some((v) => typeof v === "string" && v.includes("Usages limités à 4")));
+      assert.ok(p.some((v) => typeof v === "string" && v.includes("Registre limité à 60")));
     }],
     [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s)],
     [verrouFil, [ligneFil]], [/from "agent_runs"/, [[uuid, "discussion-plan", "en_attente", "tour", "Discussion du plan"]]],

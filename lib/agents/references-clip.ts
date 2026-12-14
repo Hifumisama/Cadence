@@ -81,7 +81,11 @@ export function corrigerCodesReferencesPlan(sortie: SortieReferencesPlan, connus
 }
 
 /** The output's defects (in English: they are sent back to the model). A correct output returns []. */
-export function problemesReferencesPlan(sortie: SortieReferencesPlan, entree: EntreeSkillReferencesPlan): string[] {
+export function problemesReferencesPlan(sortie: SortieReferencesPlan, entree: {
+  candidats: Pick<EntreeSkillReferencesPlan["candidats"][number], "code" | "type" | "parent">[];
+  assetsProposesParLeLot: EntreeSkillReferencesPlan["assetsProposesParLeLot"];
+  limiteImages: number;
+}): string[] {
   const p: string[] = [];
   const connus = new Map<string, { type: string; parent: string | null }>([
     ...entree.candidats.map((c) => [c.code, { type: c.type, parent: c.parent }] as [string, { type: string; parent: string | null }]),

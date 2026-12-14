@@ -22,6 +22,7 @@ import { choisirReferencesPlan, type ChoixReferencesPlan } from "../h3ir/referen
 import { construireEntreeReferencesPlan, SKILL_REFERENCES_PLAN } from "./references-clip";
 import type { BriefContenu, ContexteUtilise, PlaceScene, Position } from "./types";
 import { etatPlanDiscussion, referencesObservees, type EtatPlanDiscussion } from "./discussion-card";
+import { contexteReferencesDiscussion } from "./discussion-references";
 
 /** What the agent reads AUTOMATICALLY for a short scope: extracts of the brief and of
  * the current state, never the whole brief by default. Each function returns the skill input
@@ -660,9 +661,11 @@ export async function entreeIterationPlan(
     referencesObservees(db, p.id),
     historiqueDuPlan(db, projectId, p.id),
   ]);
-  const libelleType = { picture: "Picture", video: "Video" } as const;
-  const references = [
-    ...refs.flatMap((r) => (r.type === "audio" ? [] : [{ ...r, type: r.type }])).map((r) => ({
+  const detailsReferences = discussion ? await contexteReferencesDiscussion(db, p, refs.flatMap((r) => r.assetId == null ? [] : [r.assetId])) : null;
+  const libelleType = { picture: "Picture", video: "Video", audio: "Audio" } as const;
+  const references = refs.filter((r) => discussion || r.type !== "audio").map((r) => {
+    const detail = r.assetId != null ? detailsReferences?.details.get(r.assetId) : undefined;
+    return {
       label: `<${libelleType[r.type]} ${r.slot}>`,
       type: r.type,
       slot: r.slot,
@@ -670,15 +673,19 @@ export async function entreeIterationPlan(
       typeAsset: r.typeAsset ?? null,
       role: r.role ?? "",
       ...(r.retention ? { retention: r.retention } : {}),
-    })),
-  ];
+      ...(detail ? {
+        nom: detail.nom, description: detail.description, parent: detail.parent,
+        autresUsages: detail.autresUsages, nbAutresUsages: detail.nbAutresUsages,
+      } : {}),
+    };
+  });
   const importe = rendu?.workflowFichier === WORKFLOW_IMPORT_MANUEL;
   // The registry: what is needed to ADD a reference (existing codes, never invented); without the voices (composite "keyframe" poses are cited like the other images).
   // `image`: the asset's file exists (a reference added without an image does not compile yet).
-  const fichiers = new Map(
+  const fichiers = detailsReferences ? null : new Map(
     (await db.select({ code: assets.code, fichier: assets.fichier }).from(assets).where(eq(assets.projectId, projectId))).map((a) => [a.code, !!a.fichier && existsSync(join(MEDIA_ROOT, cheminAssetMedia(a.fichier)))]),
   );
-  const registre = (await registreResume(db, projectId)).map((a) => ({ ...a, image: fichiers.get(a.code) ?? false }));
+  const registre = detailsReferences?.registre ?? (await registreResume(db, projectId)).map((a) => ({ ...a, image: fichiers?.get(a.code) ?? false }));
   // Read the saved edit as it is. The edit page can initialize one from the screenplay when there are no entries yet.
   const [compteMontage] = discussion ? await db.select({
     nbEntreesPlan: sql<number>`(count(*) filter (where ${montageEntrees.planId} = ${p.id}))::int`,
@@ -726,7 +733,7 @@ export async function entreeIterationPlan(
       ...(!rendu ? ["Aucun essai terminé."] : []),
       ...(rendu && !rendu.prompt ? ["Prompt de l’essai indisponible."] : []),
       ...(rendu && !avecPlanche ? ["Vignettes de l’essai non jointes."] : []),
-      ...(refs.some((r) => r.type === "audio") ? ["Références audio non transmises."] : []),
+      ...(detailsReferences?.omissions ?? []),
       ...(discussion && (avant || apres) ? ["Raccords résumés à la fin du plan précédent et au début du suivant."] : []),
     ],
     entree: {
