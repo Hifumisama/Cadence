@@ -1,0 +1,1 @@
+ALTER TABLE "agent_conversations" ADD COLUMN "cartes_discussion" jsonb DEFAULT '[]'::jsonb NOT NULL;

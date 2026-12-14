@@ -3,14 +3,16 @@ import test, { type TestContext } from "node:test";
 import { getTableColumns } from "drizzle-orm";
 import { db } from "../../db";
 import { agentConversations, plans } from "../../db/schema";
-import { envoyerTourDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
+import { accepterCarteDiscussion, envoyerTourDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
+import type { CarteDiscussion } from "./discussion-card";
 
 const uuid = "eaf14651-d5c7-49bd-8840-53362d13c72e";
 const fil = {
   id: 8, uuid, projectId: 2, portee: "plan", cibleId: 42, profondeur: "discussion",
-  messages: [{ role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" }],
+  messages: [{ role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" }], cartesDiscussion: [],
 };
-const ligneFil = Object.keys(getTableColumns(agentConversations)).map((cle) => fil[cle as keyof typeof fil] ?? null);
+const versLigneFil = (cartesDiscussion: CarteDiscussion[]) => Object.keys(getTableColumns(agentConversations)).map((cle) => ({ ...fil, cartesDiscussion })[cle as keyof typeof fil] ?? null);
+const ligneFil = versLigneFil([]);
 
 type Requete = [sql: RegExp, lignes: unknown[][], verifier?: (params: unknown[]) => void];
 
@@ -76,4 +78,33 @@ test("nouvelle discussion reprend l'identité du fil et efface les messages", as
     [/update "agent_conversations"/, [], (p) => assert.equal(p[0], "[]")],
   ]);
   assert.deepEqual(await nouvelleDiscussionPlan(42), { ok: true, conversationUuid: uuid });
+});
+
+const carte: CarteDiscussion = {
+  id: uuid, etat: "proposee", essaiNumero: 2, decisions: { dureeSecondes: 8 }, raisons: { dureeSecondes: "Laisser un silence." },
+  observe: { intention: plan.description, duree: 6, references: [], creativite: "balanced" },
+};
+
+test("l’acceptation verrouille le plan, marque la carte périmée et refuse le clic suivant", async (t) => {
+  simulerRequetes(t, [
+    [verrouFil, [versLigneFil([carte])]], [/from "plans".*for update$/, [[plan.description, 7, null]]],
+    [/from "plan_refs".*for update of "plan_refs"$/, []],
+    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /"etat":"perimee"/)],
+    [verrouFil, [versLigneFil([{ ...carte, etat: "perimee", erreur: "Le plan a changé." }])]],
+  ]);
+  for (let i = 0; i < 2; i++) {
+    const r = await accepterCarteDiscussion(uuid, carte.id);
+    assert.ok(!r.ok && r.erreur.includes("Le plan a changé"));
+  }
+});
+
+test("un échec peut être repris, un double clic sur la carte acceptée ne la modifie plus", async (t) => {
+  const acceptee: CarteDiscussion = { ...carte, etat: "acceptee", erreur: undefined };
+  simulerRequetes(t, [
+    [verrouFil, [versLigneFil([{ ...carte, etat: "echec", erreur: "Échec de la réécriture." }])]], [/from "plans".*for update$/, [[plan.description, 6, null]]],
+    [/from "plan_refs".*for update/, []], [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /"etat":"acceptee"/)],
+    [verrouFil, [versLigneFil([acceptee])]],
+  ]);
+  assert.deepEqual(await accepterCarteDiscussion(uuid, carte.id), { ok: true, carte: acceptee });
+  assert.deepEqual(await accepterCarteDiscussion(uuid, carte.id), { ok: true, carte: acceptee });
 });

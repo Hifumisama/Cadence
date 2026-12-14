@@ -21,6 +21,7 @@ import { nombreDeScenesVise, traitementDeScene, type TraitementScene } from "./t
 import { choisirReferencesPlan, type ChoixReferencesPlan } from "../h3ir/references-clip-db";
 import { construireEntreeReferencesPlan, SKILL_REFERENCES_PLAN } from "./references-clip";
 import type { BriefContenu, ContexteUtilise, PlaceScene, Position } from "./types";
+import { etatPlanDiscussion, referencesObservees, type EtatPlanDiscussion } from "./discussion-card";
 
 /** What the agent reads AUTOMATICALLY for a short scope: extracts of the brief and of
  * the current state, never the whole brief by default. Each function returns the skill input
@@ -630,7 +631,7 @@ export async function entreeIterationPlan(
   avecPlanche = false,
   /** Discussion can start before a first render or sheet, and takes the exact attempt chosen by the author. */
   discussion?: { essaiNumero?: number },
-): Promise<(EntreeSkill & { plan: { id: number; uuid: string; titre: string }; essaiNumero: number | null; omissions: string[] }) | { erreur: string }> {
+): Promise<(EntreeSkill & { plan: { id: number; uuid: string; titre: string }; essaiNumero: number | null; omissions: string[]; observe: EtatPlanDiscussion }) | { erreur: string }> {
   const [p] = await db.select().from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, projectId)));
   if (!p) return { erreur: "Plan introuvable dans ce projet." };
   const numero = discussion?.essaiNumero;
@@ -656,12 +657,7 @@ export async function entreeIterationPlan(
   const apres = rangPlan >= 0 ? lesPlans[rangPlan + 1] ?? null : null;
   const [shotsAvant, shotsApres] = await Promise.all([avant ? shotsExtremesDuPlan(db, avant.uuid) : null, apres ? shotsExtremesDuPlan(db, apres.uuid) : null]);
   const [refs, historique] = await Promise.all([
-    db
-      .select({ type: planRefs.type, slot: planRefs.slot, role: planRefs.role, retention: planRefs.retention, code: assets.code, typeAsset: assets.type })
-      .from(planRefs)
-      .leftJoin(assets, eq(assets.id, planRefs.assetId))
-      .where(eq(planRefs.planId, p.id))
-      .orderBy(asc(planRefs.type), asc(planRefs.slot)),
+    referencesObservees(db, p.id),
     historiqueDuPlan(db, projectId, p.id),
   ]);
   const libelleType = { picture: "Picture", video: "Video" } as const;
@@ -714,6 +710,7 @@ export async function entreeIterationPlan(
     contexte,
     plan: { id: p.id, uuid: p.uuid, titre: p.titre },
     essaiNumero: rendu?.numero ?? null,
+    observe: etatPlanDiscussion(p, refs),
     omissions: [
       ...(!aUneFiche ? ["Fiche actuelle indisponible."] : []),
       ...(!rendu ? ["Aucun essai terminé."] : []),

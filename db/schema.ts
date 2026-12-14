@@ -16,6 +16,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
+import type { CarteDiscussion } from "../lib/agents/discussion-card";
 
 // Root of every hierarchy: a project is a film, with its single episode (never shown in the nav). The series concept
 // (seasons, project type) was removed on 2026-10-20; the episode remains the unit to which scenes and clips attach.
@@ -625,7 +626,7 @@ export const agentRuns = pgTable("agent_runs", {
 // varchar, controlled by the application (lib/agents/types.ts).
 // ---------------------------------------------------------------------
 
-// One conversation per (project, scope, target): reopening resumes it; starting a
+// One conversation per (project, scope, depth, target): reopening resumes it; starting a
 // « new » one on the same target overwrites the previous one (uniqueness below).
 // `portee`: projet | episode | plan | asset; `cibleId` = internal id of the
 // targeted episode / clip / asset (null for the project). `etape`:
@@ -641,6 +642,7 @@ export const agentConversations = pgTable("agent_conversations", {
   etape: varchar("etape", { length: 12 }).notNull().default("consigne"),
   // [{ role: "user" | "assistant", content, at }] — the turns of the conversation.
   messages: jsonb("messages").notNull().default(sql`'[]'::jsonb`),
+  cartesDiscussion: jsonb("cartes_discussion").$type<CarteDiscussion[]>().notNull().default(sql`'[]'::jsonb`),
   consigne: text("consigne").notNull().default(""),
   // The notes sheet is complete (decided in code, lib/agents/sheet.ts): the user can move on to the briefing.
   briefPret: boolean("brief_pret").notNull().default(false),

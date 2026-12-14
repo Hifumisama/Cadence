@@ -652,6 +652,13 @@
       "when": 1797526800000,
       "tag": "0092_skills_par_role",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1797613200000,
+      "tag": "0093_discussion_plan",
+      "breakpoints": true
     }
   ]
 }

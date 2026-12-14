@@ -8,18 +8,23 @@ import { ERR, refusSiTacheActive } from "./service-shared";
 import type { MessageConversation, Resultat } from "./types";
 import { entreeIterationPlan } from "./context";
 import { traiterSortieDiscussion, type ContexteTourDiscussion } from "./discussion-output";
+import { ajouterCarteDiscussion, relireEtatPlanDiscussion, transitionAcceptation, type CarteDiscussion, type EtatPlanDiscussion } from "./discussion-card";
 
 export const SKILL_DISCUSSION_PLAN = "discussion-plan";
 export type OptionsTourDiscussion = { essaiNumero?: number; montrerEssai?: boolean };
-type MessageDiscussion = MessageConversation & { discussion?: { contexte: ContexteTourDiscussion; carte?: ReturnType<typeof traiterSortieDiscussion>["carte"] } };
+type MessageDiscussion = MessageConversation & { discussion?: { contexte: ContexteTourDiscussion; carteId?: string } };
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE = 4_000;
 const MAX_HISTORIQUE = 8_000;
 
-function historiqueDiscussion(messages: MessageDiscussion[]) {
+function historiqueDiscussion(messages: MessageDiscussion[], cartes: CarteDiscussion[]) {
   const historique: { role: string; contenu: string; carte?: unknown }[] = [];
   let total = 0;
+  const cartesParId = new Map(cartes.map((carte) => [carte.id, carte]));
   for (const message of [...messages].reverse()) {
-    const tour = { role: message.role, contenu: message.content, ...(message.discussion?.carte ? { carte: message.discussion.carte } : {}) };
+    const carteId = message.discussion?.carteId;
+    const carte = carteId ? cartesParId.get(carteId) : undefined;
+    const tour = { role: message.role, contenu: message.content, ...(carte ? { carte: { decisions: carte.decisions, raisons: carte.raisons, etat: carte.etat } } : {}) };
     total += JSON.stringify(tour).length;
     if (total > MAX_HISTORIQUE) break;
     historique.unshift(tour);
@@ -49,13 +54,13 @@ export async function nouvelleDiscussionPlan(planId: number): Promise<Resultat<{
     if (!fil) return ERR("Discussion introuvable.");
     const refus = await refusSiTacheActive(fil.id, "Un tour est déjà en cours. Attends la réponse.", ["tour"], tx);
     if (refus) return refus;
-    await tx.update(agentConversations).set({ messages: [], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
+    await tx.update(agentConversations).set({ messages: [], cartesDiscussion: [], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
     return { ok: true, conversationUuid: fil.uuid };
   });
 }
 
 export async function envoyerTourDiscussion(uuid: string, texte: string, options: OptionsTourDiscussion = {}): Promise<Resultat<{ runUuid: string }>> {
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid)) return ERR("Discussion introuvable.");
+  if (!UUID.test(uuid)) return ERR("Discussion introuvable.");
   const content = texte.trim();
   if (!content) return ERR("Le message est vide.");
   if (content.length > MAX_MESSAGE) return ERR("Message trop long (4 000 caractères au plus).");
@@ -69,7 +74,7 @@ export async function envoyerTourDiscussion(uuid: string, texte: string, options
     if (!plan) return ERR("Plan introuvable.");
     const message = { role: "user", content, at: new Date().toISOString() } satisfies MessageConversation;
     const precedent = fil.messages as MessageDiscussion[];
-    const historique = historiqueDiscussion(precedent);
+    const historique = historiqueDiscussion(precedent, fil.cartesDiscussion);
     const contexte = await entreeIterationPlan(tx, fil.projectId, plan.uuid, content, null, options.montrerEssai === true, { essaiNumero: options.essaiNumero });
     if ("erreur" in contexte) return ERR(contexte.erreur);
     const sources: ContexteTourDiscussion = {
@@ -80,7 +85,7 @@ export async function envoyerTourDiscussion(uuid: string, texte: string, options
     const run = await creerRun(tx, {
       skill: SKILL_DISCUSSION_PLAN, but: "tour", projectId: fil.projectId, conversationId: fil.id,
       entree: { ...contexte.entree, retourVisionnage: undefined, historiqueDiscussion: historique, message: content },
-      options: { contexteDiscussion: sources },
+      options: { contexteDiscussion: sources, observe: contexte.observe },
       libelleSousTache: "Discussion du plan",
     });
     await tx.update(agentConversations).set({ messages: [...precedent, message], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
@@ -88,16 +93,42 @@ export async function envoyerTourDiscussion(uuid: string, texte: string, options
   });
 }
 
-export async function enregistrerTourDiscussion(tx: Tx, run: { conversationId: number; entree: unknown; options: unknown }, sortie: unknown, vignettes?: number) {
+export async function enregistrerTourDiscussion(tx: Tx, run: { uuid: string; conversationId: number; entree: unknown; options: unknown }, sortie: unknown, vignettes?: number) {
   const { reponse, carte } = traiterSortieDiscussion(sortie, run.entree);
-  const [fil] = await tx.select({ messages: agentConversations.messages }).from(agentConversations)
+  const [fil] = await tx.select({ messages: agentConversations.messages, cartes: agentConversations.cartesDiscussion }).from(agentConversations)
     .where(and(eq(agentConversations.id, run.conversationId), eq(agentConversations.profondeur, "discussion"))).for("update");
   if (!fil) return;
-  const contexte = (run.options as { contexteDiscussion?: ContexteTourDiscussion } | null)?.contexteDiscussion;
+  const { contexteDiscussion: contexte, observe } = (run.options ?? {}) as { contexteDiscussion?: ContexteTourDiscussion; observe?: EtatPlanDiscussion };
+  const proposition: CarteDiscussion | null = carte && contexte && observe
+    ? { ...carte, id: run.uuid, observe, essaiNumero: contexte.essaiNumero, etat: "proposee" }
+    : null;
   const message: MessageDiscussion = {
     role: "assistant", content: reponse, at: new Date().toISOString(),
-    ...(contexte ? { discussion: { contexte: { ...contexte, vignettes }, carte } } : {}),
+    ...(contexte ? { discussion: { contexte: { ...contexte, vignettes }, carteId: proposition?.id } } : {}),
   };
-  await tx.update(agentConversations).set({ messages: [...(fil.messages as MessageDiscussion[]), message], updatedAt: new Date() })
+  await tx.update(agentConversations).set({
+    messages: [...(fil.messages as MessageDiscussion[]), message],
+    ...(proposition ? { cartesDiscussion: ajouterCarteDiscussion(fil.cartes, proposition) } : {}),
+    updatedAt: new Date(),
+  })
     .where(eq(agentConversations.id, run.conversationId));
+}
+
+export async function accepterCarteDiscussion(uuid: string, carteId: string): Promise<Resultat<{ carte: CarteDiscussion }>> {
+  if (!UUID.test(uuid)) return ERR("Discussion introuvable.");
+  return db.transaction(async (tx) => {
+    const [fil] = await filDiscussion(tx, uuid);
+    if (!fil || fil.cibleId == null) return ERR("Discussion introuvable.");
+    const carte = fil.cartesDiscussion.find((c) => c.id === carteId);
+    if (!carte) return ERR("Cette carte n’est plus dans la discussion.");
+    if (carte.etat === "perimee" || carte.etat === "remplacee") return ERR(carte.erreur ?? "Cette carte a été remplacée.");
+    if (carte.etat !== "proposee" && carte.etat !== "echec") return { ok: true, carte };
+    const courant = await relireEtatPlanDiscussion(tx, fil.cibleId);
+    if (!courant) return ERR("Plan introuvable.");
+    const suivante = transitionAcceptation(carte, courant);
+    await tx.update(agentConversations).set({ cartesDiscussion: fil.cartesDiscussion.map((c) => c.id === carteId ? suivante : c), updatedAt: new Date() })
+      .where(eq(agentConversations.id, fil.id));
+    if (suivante.etat === "perimee") return ERR(suivante.erreur!);
+    return { ok: true, carte: suivante };
+  });
 }
