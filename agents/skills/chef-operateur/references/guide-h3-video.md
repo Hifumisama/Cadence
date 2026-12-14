@@ -1,6 +1,6 @@
-# How H3 reads a video prompt (reference mode)
+# Writing for MiniMax H3 Singularity v2 in Cadence
 
-Condensed from the official MiniMax H3 guides (full-reference rewrite and video prompt writing). Cadence always sends reference images that define subjects: the task is **reference generation**.
+Cadence uses **reference generation**. The six sections and label syntax follow the Cadence workflow. The staging examples below are writing techniques to choose from as the scene requires.
 
 Write the six sections in English. Keep the original language only for spoken lines inside `<d>` and for text visibly present in the scene.
 
@@ -17,7 +17,7 @@ Write the six sections in English. Keep the original language only for spoken li
 
 ## Labels
 
-- `<Subject N>`: a content unit used in the video (a person, a creature, an object, a place, an effect), abstracted from a reference image. Defined once, the label keeps the same meaning in every section.
+- `<Subject N>` identifies a person, creature, object, place or effect in the video. Define it once and keep its meaning in every section. Use its actual picture number wherever it has a reference.
 - `<Picture N>`: the reference image number N. When an image only defines a subject, cite it inside that subject's definition rather than on its own line.
 
 ```text
@@ -25,7 +25,7 @@ Write the six sections in English. Keep the original language only for spoken li
 <Subject 2> is the rooftop garden in <Picture 2>, with wooden planters, string lights and a low brick parapet.
 ```
 
-A style or effect reference (only its look carries over) is cited where it applies, for example inside the description of the effect it gives its colour and matter to.
+Keep definitions stable. Describe the look of a prop or effect here and put its movement, onset and disappearance in `detailed_description`. For example, if a picture supplies the texture of a glow that appears only on contact, cite the picture inside the definition and introduce the glow at contact. Only use a standalone `<Picture N>` as a composition or timing anchor when the author explicitly assigns that role. Say which frame or moment it governs.
 
 ## `summary`
 
@@ -37,7 +37,7 @@ Starts with `[reference generation]`, then one short paragraph using the labels 
 
 ## `retention_analysis`
 
-One line per subject. Markers: `fully_preserved` (the identity is kept, the normal case), `partially_preserved` (some defined traits change), `attribute_transfer` (traits pass to another subject), `weak_reference` (only style, category or atmosphere). New actions or backgrounds are not losses of fidelity. No `(Sx)` here.
+One line per subject. List the shots in which it actually appears and name the traits kept. Use `fully_preserved` for intact identity (the normal case), `partially_preserved` when only some traits remain, `attribute_transfer` when traits pass to another subject, `weak_reference` for loose guidance or `newly_generated` for a subject the plan requires with no reference inheritance. A new pose or action alone leaves identity intact. No `(Sx)` here.
 
 ```text
 <Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - her face, hair, cardigan and necklace are retained.
@@ -53,13 +53,29 @@ The body of the prompt. Make it detailed and explicit: for each shot, the compos
 - At a subject's first clear appearance, describe its referenced traits, its place in the frame and its action. Later, keep using the same label without redefining it.
 - Usually 350 to 500 words. A single shot does not justify a shorter text; spread the detail by information load.
 
-### Camera movement: type + amplitude + speed
+### Make the action readable
 
-Types: zoom in/out (focal length), push in / pull out (camera moves), pan left/right, truck left/right, tilt up/down, pedestal up/down, arc shot, tracking shot, static shot, shake slightly/strongly, POV, roll. Amplitude (`with small amplitude`, `with large amplitude`) and speed (`at slow speed`, `at fast speed`) only when they matter. Write the move as a natural sentence inside the shot:
+Start with the shot size, viewpoint and positions in depth. Give the main gesture room. When several things move, make their order clear with cues such as *as her foot lands* or *once the fabric settles*. For an action spanning a cut, show the next phase immediately. Carry forward which hand holds what, weight on the supporting foot, wetness, damage and drifting particles until something changes them.
+
+- **Crossing paths.** Give both people a path and an exit position. For example, `She plants her left foot and slides screen right across his foreground, clearing his shoulder. She brakes at the rail on the right while he stays by the door on the left.`
+- **Distant movement.** If the figures must keep walking, specify the whole interval. `In the far background the two walkers keep stepping evenly to screen right throughout the shot, one pace apart, even as the foreground comes into focus.`
+- **Acting.** Pick details the framing can show. In a close-up, `Her gaze flicks to the latch. Her lips press together and she holds her breath.` In a wide shot, show the hesitation through a foot held above the threshold or a shift of weight.
+
+### Choose the camera by what must stay visible
+
+Give the starting height and angle, move, direction, pace, extent and target in one natural description. Distinguish travel (push in, pull back, truck, rise, arc) from rotation (pan, tilt, roll) and a change of focal length (zoom). Say what stays framed or comes into focus as the action unfolds. A locked camera can let the subject do all the moving.
 
 ```text
-The camera pushes in with small amplitude at slow speed toward the folded letter in her hands.
-The camera arcs around the two fighters with large amplitude at fast speed, keeping both in frame.
+From a waist-high medium profile, the camera tracks right at her running pace for three strides, holding her on the left third with the doorway ahead in sharp focus.
+In a locked low wide shot, the walkers approach from the far bank. As they reach the bridge, focus shifts from the wet rail to their faces.
+```
+
+### Effects, light and materials
+
+For an intended effect, connect its trigger to its point of origin, shape, direction, spread and decay. Choose a visible consequence that fits the force and the surroundings. Give light a source and direction, then show how a surface catches, scatters or loses it. Reserve motion blur for fast movement and keep the decisive contact legible.
+
+```text
+As her fingertips meet the glass, a thin blue ring spreads out from the contact point. Its reflection sweeps across the polished counter and a soft blue wash climbs her sleeve. The high chime fades as the ring thins and the warm sidelight returns.
 ```
 
 ### Speakers and dialogue
@@ -67,9 +83,9 @@ The camera arcs around the two fighters with large amplitude at fast speed, keep
 - Each subject who speaks receives a stable ID `(S1)`, `(S2)`… in the order of the first vocal events, reused at every vocal event. A subject who never speaks gets no ID.
 - A referenced subject who speaks: `<Subject 2> (S1) turns toward her and says, <d>[English] Last summer, I went to my grandfather's house.</d>`
 - At the first vocal event, give the voice an identity outside `<d>` (age, gender, pitch, timbre, pace, emotion).
-- Inside `<d>`: only the language tag and the exact words, verbatim, never translated. End statements, questions and exclamations with `.`, `?` or `!`.
-- Voice-over: `says in an off-screen voiceover:` then the `<d>` block, immediately followed by `while his lips remain completely closed.`
-- A line crossing a cut: `<scenetrans>` at both connecting points, and say the audio continues across the cut. A line cut by the end of the video: `<cutoff>`.
+- Inside `<d>` keep only the language tag and exact words including their supplied punctuation. Time the visible speaker's mouth movement to that line. Keep each line in one block, even if the voice carries across a cut.
+- For voice-over, identify the voice and its ID before the words, e.g. `The narrator (S1) says in an off-screen voiceover, <d>[French] Enfin.</d>` If the speaker is visible, specify that their lips remain closed. An unseen narrator needs no invented on-screen subject.
+- For speech continuing across a cut, mark both connecting points with `<scenetrans>` outside the verbatim dialogue and state that the voice continues. Reserve `<cutoff>` for an intentional interruption at the end of the clip.
 
 ### On-screen text
 
@@ -77,33 +93,33 @@ Only text actually visible in the scene, in English double quotes, verbatim, in 
 
 ## `overall_soundscape`
 
-One to four sentences, one paragraph: ambience, physical action sounds, non-verbal human sounds (wind, footsteps, fabric, impacts, breathing, laughter). No dialogue. `N/A` only for complete silence.
+One paragraph of one to four sentences. Gather the ambience, physical sounds and non-verbal human sounds heard in the shots. Use the same timing cues as the action, including what continues or dies away across a cut. Keep dialogue in `detailed_description` and score in `non_diegetic_music`. Use `N/A` when there is no ambience or physical sound.
 
 ## `non_diegetic_music`
 
-One to three sentences: instrumentation, tempo, rhythm, dynamics; no abstract mood words. `N/A` when there is none. (In Cadence the film's score is written here from the film's music.)
+Copy `film.musique` as supplied, including `N/A` when there is no score.
 
-## A complete example (shape only)
+## Two shots, one gesture (condensed example)
 
 ```text
 subject_definitions:
-<Subject 1> is the coffee-shop environment in <Picture 1>, featuring an exposed brick wall, an orange tufted sofa with patterned pillows and a neon sign.
+<Subject 1> is the coffee shop in <Picture 1>, with an exposed brick wall, an orange tufted sofa and a tall window.
 <Subject 2> is the young blonde woman in <Picture 2>, with long blonde hair and a light-pink button-down shirt with rolled-up sleeves.
 
 summary:
-[reference generation] The target video shows <Subject 2> guarding a cookie from a curious dog inside <Subject 1>, in two shots.
+[reference generation] Inside <Subject 1>, a dog lunges for a cookie. <Subject 2> pulls it out of reach and relaxes into a smile.
 
 retention_analysis:
-<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - the brick wall, orange sofa and neon sign are retained.
+<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - the brick wall, orange sofa and window are retained.
 <Subject 2> (appears in [Shot 1], [Shot 2]): fully_preserved - her identity, long hair and pink shirt are retained.
 
 detailed_description:
-The target video uses a realistic multi-camera sitcom style with warm indoor lighting.
-[Shot 1] A medium shot establishes <Subject 1>, the coffee shop with its exposed brick wall and glowing neon sign. <Subject 2> (S1), the young woman with long blonde hair and a light-pink shirt, sits on the orange sofa holding a chocolate-chip cookie. A white dog lunges in from the left; she jerks her hand back and exclaims in a clear youthful voice, <d>[English] Hey! Watch your dog!</d>
-[Shot 2] At 00:03.000, the shot cuts to a close-up of <Subject 2>. Her annoyance softens into a smile as she raises the cookie out of reach; the camera pushes in with small amplitude at slow speed.
+Warm daylight from the left window picks out the nap of the orange upholstery.
+[Shot 1] A locked medium shot at cushion height frames the sofa against the brick wall of <Subject 1>. On the right, <Subject 2> leans forward, blonde hair falling over her pink collar, a cookie pinched in her right hand at knee level. A white dog lunges in from screen left. Its claws scrape the boards as it pushes off. Her eyes snap down and she tucks her elbow in, drawing the cookie up past her chest.
+[Shot 2] At 00:03.000, cut closer on the same axis. The cookie reaches her right shoulder as the dog's nose peaks below it on the left. The camera tilts up a few degrees with her hand and settles on her face against the orange sofa. Two soft thumps sound as the front paws land. Still looking down to the left, <Subject 2> (S1) exclaims in a bright, breathless young voice, <d>[English] Hey! Watch your dog!</d> Her shoulders drop and the corners of her mouth lift, the cookie still high in her right hand.
 
 overall_soundscape:
-Soft coffee-shop room tone continues throughout, with the scrape of claws on the floor and a short canned laugh at the end.
+Soft coffee-shop room tone continues across the cut. Claws scrape the boards at takeoff and two soft thumps mark the landing.
 
 non_diegetic_music:
 N/A

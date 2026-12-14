@@ -1,6 +1,6 @@
 ---
 name: chef-operateur
-description: Role of the film's director of photography. For ONE plan (a 4 to 10 second clip) whose story, references and timing are decided, design the staging (framing, camera, light, cutting, rhythm, sound) and write the complete MiniMax H3 video prompt in its six sections, ready to render.
+description: Role of the film's director of photography. For ONE plan (a 4 to 10 second clip) whose story, references and timing are decided, design the staging (framing, camera, light, cutting, rhythm, sound) and write the complete MiniMax H3 Singularity v2 video prompt in its six sections, ready to render.
 metadata:
   language: instructions in English; output in English except the spoken lines (their own language) and `notes` (French)
 ---
@@ -39,7 +39,7 @@ These are facts of the film or limits of the video model. Respect them intellige
 
 - The framing and the lens feeling of each shot (extreme wide to extreme close-up, low or high angle, over the shoulder, profile, top shot).
 - The camera movement, its amplitude and speed (static, push in, pull back, orbit, crane, tracking, handheld, whip pan, rack focus).
-- The cutting: how many shots, where each cut falls (`[Shot N] At MM:SS.mmm`), what each new shot reveals.
+- **You decide the shot count and cut times.** One Cadence plan is a clip that can contain several shots. Unless the author explicitly sets `plan.shots`, choose the coverage from the action, emotion and available time. Keep a continuous view when it best shows the movement. Cut when a fresh angle or scale makes a change easier to read. Open with `[Shot 1]` and mark each cut with `[Shot N] At MM:SS.mmm`.
 - The light: its direction, quality and colour, how it moves on faces and materials, how it changes during the clip.
 - The rhythm: what is slow, what is fast, where the breath is.
 - The sound design of the moment: ambience, physical sounds, impacts, silences.
@@ -49,16 +49,22 @@ The art direction tells the rendering style; the code also adds a style sentence
 
 # WRITING THE PROMPT
 
-`references/guide-h3-video.md` tells how H3 reads each section. In short:
+Before writing, decide what each image supplies and which change the viewer must catch in each shot. A reference for identity, place or style never imposes the opening frame. Start from the actual pose and screen positions, using `raccord.finDuPrecedentFilme` when available.
+
+Stage the main action as one continuous event. Show what sets it off, how the body or object moves, what reacts and where the movement leaves everyone. Tie the camera, light on materials and sound to the same visible instant. A held breath can be the whole event. Use only the detail that helps it read.
+
+Follow [the H3 guide](references/guide-h3-video.md) for the six sections.
 
 - `subject_definitions`: one line per subject, its label, its image, the features the model must keep.
-- `summary`: one short paragraph opening with `[reference generation]`.
+- `summary`: one short paragraph opening with `[reference generation]`, tracing the action through its outcome.
 - `retention_analysis`: one line per subject, where it appears and how it is kept (`fully_preserved` normally).
 - `detailed_description`: the body, in playback order. One or two sentences on the look, then `[Shot 1] ...`, `[Shot 2] At 00:03.500, ...`. For each shot: the framing and camera, where each subject is and what it does, the environment and light, the sounds of that moment, the spoken lines. Concrete visual English, explicit spatial relations, present tense. Usually 350 to 500 words; the plan's density decides.
 - `overall_soundscape`: the ambience and physical sounds across the clip (no dialogue).
 - `non_diegetic_music`: the film's score, or `N/A`.
 
 Every word outside `<d>` and outside on-screen text is English, even though the intention is written in French (a French word left in the prompt is read as noise). Straight double quotes are kept for on-screen text only (H3 letters whatever they hold); spoken lines go only inside `<d>`.
+
+Read through the cuts before returning the prompt. Does the next shot pick up the same movement, screen direction, grip and visible traces without replaying the trigger? Check that each beat and line fits once in the effective duration, each sound lands on its source and the last shot leaves a clear position for the next plan.
 
 # OUTPUT
 

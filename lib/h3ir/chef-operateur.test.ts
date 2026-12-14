@@ -126,6 +126,16 @@ test("verifierChefOperateur : ordre, langue et locuteur des répliques (revue Co
   assert.match(verifierChefOperateur({ sections: deux("<d>[French] Bonjour.</d> (S2) <d>[French] Salut.</d>") }, attendu).join(" | "), /pas d'identifiant de locuteur/);
 });
 
+test("sans réglage de l'auteur, le chef opérateur choisit le nombre de shots", () => {
+  const { entree } = entreeChefOperateur(BRIEF, LIENS, CTX);
+  assert.equal("shots" in entree.plan, false);
+
+  const sections = bonnes();
+  const continu = sections.detailed_description.split("\n[Shot 2]")[0]!;
+  assert.deepEqual(verifierChefOperateur({ sections: { ...sections, detailed_description: continu } }, ATTENDU), []);
+  assert.deepEqual(verifierChefOperateur({ sections }, ATTENDU), []);
+});
+
 test("verifierChefOperateur : le nombre de shots fixé par l'auteur est respecté", () => {
   assert.deepEqual(verifierChefOperateur({ sections: bonnes() }, { ...ATTENDU, shots: 2 }), []);
   assert.match(verifierChefOperateur({ sections: bonnes() }, { ...ATTENDU, shots: 3 }).join(" | "), /3 shots.*en a 2/);
