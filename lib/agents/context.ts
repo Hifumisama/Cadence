@@ -1,5 +1,5 @@
 import { directionArtistique } from "../projects/design";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt, type SQL } from "drizzle-orm";
 import { agentConversations, agentRuns, assets, briefs, episodes, jobs, planPromptSections, planRefs, plans, projects, propositionChangements, propositions, scenes } from "../../db/schema";
 import { horsAffiches } from "../assets/assets-visible";
 import { variantePromptAsset } from "../llm/variants";
@@ -559,23 +559,16 @@ export async function entreeReferencesPlan(
   };
 }
 
-/** The last FINISHED render of a clip (generated or imported) whose file is known, or null. */
-async function dernierRendu(db: Db, planId: number) {
+/** A FINISHED render with a known file: optionally identify an exact attempt, otherwise take the most recent. */
+async function renduIteration(db: Db, planId: number, choix?: SQL) {
   const [j] = await db
-    .select({ id: jobs.id, cheminSortie: jobs.cheminSortie, finishedAt: jobs.finishedAt, createdAt: jobs.createdAt, workflowFichier: jobs.workflowFichier })
+    .select({
+      id: jobs.id, cheminSortie: jobs.cheminSortie, finishedAt: jobs.finishedAt, createdAt: jobs.createdAt, workflowFichier: jobs.workflowFichier,
+      numero: jobs.numeroRendu, prompt: jobs.promptUtilise, intention: jobs.descriptionUtilisee, duree: jobs.dureeUtilisee,
+    })
     .from(jobs)
-    .where(and(eq(jobs.planId, planId), eq(jobs.statut, "termine"), isNotNull(jobs.cheminSortie)))
+    .where(and(eq(jobs.planId, planId), eq(jobs.statut, "termine"), isNotNull(jobs.cheminSortie), choix))
     .orderBy(desc(jobs.createdAt), desc(jobs.id))
-    .limit(1);
-  return j ?? null;
-}
-
-/** A specific FINISHED render of a clip (same shape as `dernierRendu`), or null if it does not exist, is not finished or has no file. */
-async function renduDuPlan(db: Db, planId: number, jobId: number) {
-  const [j] = await db
-    .select({ id: jobs.id, cheminSortie: jobs.cheminSortie, finishedAt: jobs.finishedAt, createdAt: jobs.createdAt, workflowFichier: jobs.workflowFichier })
-    .from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.planId, planId), eq(jobs.statut, "termine"), isNotNull(jobs.cheminSortie)))
     .limit(1);
   return j ?? null;
 }
@@ -635,15 +628,25 @@ export async function entreeIterationPlan(
   renduId?: number | null,
   /** Attach the render's contact sheet (ffprobe + ffmpeg at run time): "Montrer au chef opérateur" or "Analyser". */
   avecPlanche = false,
-): Promise<(EntreeSkill & { plan: { id: number; uuid: string; titre: string } }) | { erreur: string }> {
+  /** Discussion can start before a first render or sheet, and takes the exact attempt chosen by the author. */
+  discussion?: { essaiNumero?: number },
+): Promise<(EntreeSkill & { plan: { id: number; uuid: string; titre: string }; essaiNumero: number | null; omissions: string[] }) | { erreur: string }> {
   const [p] = await db.select().from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, projectId)));
   if (!p) return { erreur: "Plan introuvable dans ce projet." };
-  const rendu = renduId != null ? (await renduDuPlan(db, p.id, renduId)) ?? (await dernierRendu(db, p.id)) : await dernierRendu(db, p.id);
-  if (!rendu?.cheminSortie) return { erreur: "Ce plan n'a pas encore de rendu terminé : on ne corrige pas un prompt à l'aveugle. Génère (ou importe) le plan, regarde-le, puis reviens." };
+  const numero = discussion?.essaiNumero;
+  const rendu = numero != null
+    ? await renduIteration(db, p.id, eq(jobs.numeroRendu, numero))
+    : (renduId != null ? await renduIteration(db, p.id, eq(jobs.id, renduId)) : null) ?? await renduIteration(db, p.id);
+  if (!rendu?.cheminSortie) {
+    if (!discussion) return { erreur: "Ce plan n'a pas encore de rendu terminé : on ne corrige pas un prompt à l'aveugle. Génère (ou importe) le plan, regarde-le, puis reviens." };
+    if (numero != null) return { erreur: `L’essai n°${numero} n'est plus disponible sur ce plan.` };
+    if (avecPlanche) return { erreur: "Aucun essai terminé à montrer pour ce plan." };
+  }
   const lignes = await db.select({ section: planPromptSections.section, contenu: planPromptSections.contenu }).from(planPromptSections).where(eq(planPromptSections.planId, p.id));
   const sections: Record<string, string> = {};
   for (const l of lignes) sections[l.section] = sections[l.section] ? `${sections[l.section]}\n${l.contenu}` : l.contenu;
-  if (!Object.values(sections).some((s) => s.trim())) return { erreur: "Ce plan n'a pas de fiche (prompt vide) : écris-la d'abord (« Écrire la fiche »)." };
+  const aUneFiche = Object.values(sections).some((s) => s.trim());
+  if (!discussion && !aUneFiche) return { erreur: "Ce plan n'a pas de fiche (prompt vide) : écris-la d'abord (« Écrire la fiche »)." };
 
   // The neighbours, for the MATCH CUT (read-only): intent and end of the previous one, intent and start of the next one. Light context: 400 characters
   // of intent (the END of the previous one's, the START of the next one's: that is where the clips touch) and 450 of shot at most per neighbour.
@@ -673,7 +676,7 @@ export async function entreeIterationPlan(
       ...(r.retention ? { retention: r.retention } : {}),
     })),
   ];
-  const importe = rendu.workflowFichier === WORKFLOW_IMPORT_MANUEL;
+  const importe = rendu?.workflowFichier === WORKFLOW_IMPORT_MANUEL;
   // The registry: what is needed to ADD a reference (existing codes, never invented); without the voices (composite "keyframe" poses are cited like the other images).
   // `image`: the asset's file exists (a reference added without an image does not compile yet).
   const fichiers = new Map(
@@ -691,14 +694,16 @@ export async function entreeIterationPlan(
     },
   };
   const contexte: ContexteUtilise[] = [
-    { type: "plan", libelle: `Plan · ${p.titre} · prompt actuel (six sections)`, ref: p.uuid },
+    { type: "plan", libelle: `Plan · ${p.titre}${discussion ? (aUneFiche ? " · fiche actuelle" : "") : " · prompt actuel (six sections)"}`, ref: p.uuid },
     { type: "registre", libelle: `Registre : ${registre.length} asset${registre.length > 1 ? "s" : ""} à citer en référence` },
-    {
+    ...(discussion ? (rendu ? [{
+      type: "plan" as const, libelle: `Essai n°${rendu.numero} · ${importe ? "importé" : "généré"}`, ref: p.uuid,
+    }] : []) : [{
       type: "plan",
-      libelle: avecPlanche
+      libelle: avecPlanche && rendu
         ? `Rendu ${importe ? "importé" : "généré"} du ${(rendu.finishedAt ?? rendu.createdAt).toLocaleString("fr-FR")} · planche de vignettes (une par seconde), extraite à l'exécution`
         : "Sans planche de vignettes : la consigne et la fiche actuelle seulement",
-    },
+    } as const]),
     { type: "registre", libelle: `${refs.length} référence${refs.length > 1 ? "s" : ""} du plan` },
     ...(historique.length ? [{ type: "plan" as const, libelle: `${historique.length} correction${historique.length > 1 ? "s" : ""} déjà tentée${historique.length > 1 ? "s" : ""} sur ce plan` }] : []),
     ...(avant ? [{ type: "plan" as const, libelle: `Plan précédent · ${avant.titre} (lecture seule, pour le raccord)`, ref: avant.uuid }] : []),
@@ -708,6 +713,14 @@ export async function entreeIterationPlan(
     skill: "assistant-realisateur",
     contexte,
     plan: { id: p.id, uuid: p.uuid, titre: p.titre },
+    essaiNumero: rendu?.numero ?? null,
+    omissions: [
+      ...(!aUneFiche ? ["Fiche actuelle indisponible."] : []),
+      ...(!rendu ? ["Aucun essai terminé."] : []),
+      ...(rendu && !rendu.prompt ? ["Prompt de l’essai indisponible."] : []),
+      ...(rendu && !avecPlanche ? ["Vignettes de l’essai non jointes."] : []),
+      ...(discussion && (avant || apres) ? ["Raccords résumés à la fin du plan précédent et au début du suivant."] : []),
+    ],
     entree: {
       plan: { titre: p.titre, intention: sansEtatDeFin(p.description), liaison: liaisonOuDefaut(p.liaison), dureeVoulueSecondes: p.dureeGenerationSecondes, fps: p.fps },
       promptActuel: Object.fromEntries(ORDRE_SECTIONS.map((s) => [s, sections[s] ?? ""])),
@@ -715,12 +728,13 @@ export async function entreeIterationPlan(
       registre,
       reglages,
       retourVisionnage,
+      ...(discussion ? { essai: rendu ? { numero: rendu.numero, importe, intention: rendu.intention, prompt: rendu.prompt, dureeSecondes: rendu.duree } : null } : {}),
       historique,
       plansVoisins: {
         precedent: avant ? { titre: avant.titre, intention: avant.description.length > 400 ? `…${avant.description.slice(-399)}` : avant.description, ...(shotsAvant?.dernier ? { dernierShot: shotsAvant.dernier } : {}) } : null,
         suivant: apres ? { titre: apres.titre, liaison: apres.liaison, intention: apres.description.length > 400 ? `${apres.description.slice(0, 399)}…` : apres.description, ...(shotsApres?.premier ? { premierShot: shotsApres.premier } : {}) } : null,
       },
-      ...(avecPlanche
+      ...(avecPlanche && rendu?.cheminSortie
         ? { planche: { jobId: rendu.id, cheminSortie: rendu.cheminSortie, maxVignettes: MAX_VIGNETTES_ITERATION, importe } }
         : { sansPlanche: true }),
     },

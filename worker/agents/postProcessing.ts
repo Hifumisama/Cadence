@@ -85,7 +85,9 @@ type OptionsRunAgent = { modele?: string; variante?: string; position?: Position
 export async function postTraiterRun(tx: Tx, run: RunAgent, json: unknown, execution: InfosExecution = {}): Promise<void> {
   if (!run.but) return; // call outside the agents system (npm run llm:task): nothing to do
   if (run.but === "tour") {
-    if (run.skill === SKILL_DISCUSSION_PLAN && run.conversationId != null) return enregistrerTourDiscussion(tx, run.conversationId, json);
+    if (run.skill === SKILL_DISCUSSION_PLAN && run.conversationId != null) {
+      return enregistrerTourDiscussion(tx, { ...run, conversationId: run.conversationId }, json, execution.nbVignettes);
+    }
     if (run.skill === "notes-entretien") return postNotes(tx, run, json);
     // The screenwriter's hook (first message of a designed project) is filed like an agent turn: it opens the conversation.
     return postTour(tx, run, json as { reponse: string });
