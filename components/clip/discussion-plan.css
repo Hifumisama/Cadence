@@ -30,6 +30,33 @@
   gap: 7px;
 }
 
+.discussion-plan-actions,
+.discussion-plan-suivi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+
+.discussion-plan-suivi {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.discussion-plan-suivi:is([data-etat="acceptee"], [data-etat="rendu_en_file"], [data-etat="appliquee"]) > span {
+  color: var(--or-glow);
+}
+
+.discussion-plan-suivi:is([data-etat="en_reecriture"], [data-etat="echec"], [data-etat="perimee"]) > span,
+.discussion-plan-suivi > small[role="alert"] {
+  color: var(--ecarlate-glow);
+}
+
+.discussion-plan-suivi a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .discussion-plan-entete {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

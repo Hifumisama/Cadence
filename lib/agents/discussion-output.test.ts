@@ -45,3 +45,52 @@ test("une réponse seule ou une carte sans changement ne crée pas de décision"
   assert.deepEqual(traiterSortieDiscussion({ reponse }, entree), { reponse });
   assert.deepEqual(traiterSortieDiscussion({ reponse, carte: { dureeSecondes: { valeur: 6, raison: "Garder le rythme." } } }, entree), { reponse });
 });
+
+test("les références opposées et la durée déjà à 10 s laissent seulement la réponse", () => {
+  const actuelle = {
+    ...entree,
+    plan: { ...entree.plan, dureeVoulueSecondes: 10 },
+    references: [{ type: "picture", slot: 1, asset: "CHAR_avril_patiente" }],
+    registre: [{ code: "CHAR_avril_patiente", type: "personnage" }],
+  };
+  assert.deepEqual(traiterSortieDiscussion({ reponse, carte: {
+    intention: { valeur: actuelle.plan.intention.replace("regarde la porte", "regarde\nla porte"), raison: "Garder l’intention." },
+    dureeSecondes: { valeur: 10, raison: "Garder le temps de jeu." },
+    references: { valeur: { ajouter: ["CHAR_avril_patiente"], retirer: ["CHAR_avril_patiente"] }, raison: "Garder Avril." },
+    tempsFort: { valeur: false, raison: "Garder la mise en scène." },
+  } }, actuelle), { reponse });
+});
+
+test("la carte ne garde que les changements de référence réels et leur raison", () => {
+  const actuelle = {
+    ...entree,
+    references: [...entree.references, { type: "picture", slot: 2, asset: "PROP_moniteur" }],
+    registre: [...entree.registre, { code: "PROP_moniteur", type: "prop" }, { code: "PROP_ancien", type: "prop" }],
+  };
+  assert.deepEqual(traiterSortieDiscussion({ reponse, carte: {
+    dureeSecondes: { valeur: 6, raison: "Garder le rythme." },
+    references: {
+      valeur: { ajouter: ["CHAR_avril", "PROP_moniteur", "LOC_clinique"], retirer: ["PROP_moniteur", "PROP_ancien"] },
+      raison: "Donner un repère de lieu.",
+    },
+  } }, actuelle), {
+    reponse,
+    carte: {
+      decisions: { references: { ajouter: ["LOC_clinique"], retirer: [] } },
+      raisons: { references: "Donner un repère de lieu." },
+    },
+  });
+});
+
+test("une opération neutre sur les références n’écarte plus une modification réelle de la durée", () => {
+  assert.deepEqual(traiterSortieDiscussion({ reponse, carte: {
+    dureeSecondes: { valeur: 8, raison: "Laisser le temps au regard." },
+    references: { valeur: { ajouter: ["CHAR_avril"], retirer: ["CHAR_avril"] }, raison: "Garder Avril." },
+  } }, entree), {
+    reponse,
+    carte: {
+      decisions: { dureeSecondes: 8 },
+      raisons: { dureeSecondes: "Laisser le temps au regard." },
+    },
+  });
+});

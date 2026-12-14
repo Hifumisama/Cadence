@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { MessagesSquare, X } from "lucide-react";
-import { appliquerCarte, envoyerDiscussion, ouvrirDiscussion, reprendreDiscussion, viderDiscussion } from "@/app/plans/discussion-actions";
-import type { VueDiscussionPlan } from "@/lib/agents/discussion-plan";
+import { appliquerCarte, envoyerDiscussion, ouvrirDiscussion, reprendreDiscussion, suivreCarteDiscussion, viderDiscussion } from "@/app/plans/discussion-actions";
+import type { SuiviCarteDiscussion, VueDiscussionPlan } from "@/lib/agents/discussion-plan";
 import type { ContexteTourDiscussion } from "@/lib/agents/discussion-output";
 import type { Resultat } from "@/lib/agents/types";
 import { estTempsFort, LIBELLE_TEMPS_FORT } from "@/lib/h3ir/settings";
@@ -34,44 +34,118 @@ const ETATS: Record<Carte["etat"], string> = {
   remplacee: "Remplacée",
 };
 
-const Discussion = createContext<{ ouvrir: (bouton: HTMLButtonElement) => void; ouverte: boolean; id: string } | null>(null);
+const Discussion = createContext<{
+  ouvrir: (bouton: HTMLButtonElement) => void; ouverte: boolean; id: string;
+  suivi: SuiviCarteDiscussion | null; href: string; reprendre: () => void; repriseEnCours: boolean; erreurReprise: string | null;
+} | null>(null);
 
 export function BoutonDiscussionPlan() {
   const discussion = useContext(Discussion);
   if (!discussion) return null;
+  const { suivi } = discussion;
   return (
-    <button className="btn btn-ghost discussion-plan-bouton" type="button" aria-haspopup="dialog" aria-expanded={discussion.ouverte}
-      aria-controls={discussion.ouverte ? discussion.id : undefined} onClick={(e) => discussion.ouvrir(e.currentTarget)}>
-      <MessagesSquare size={16} aria-hidden="true" /> Discuter du plan
-    </button>
+    <div className="discussion-plan-actions">
+      <button className="btn btn-ghost discussion-plan-bouton" type="button" aria-haspopup="dialog" aria-expanded={discussion.ouverte}
+        aria-controls={discussion.ouverte ? discussion.id : undefined} onClick={(e) => discussion.ouvrir(e.currentTarget)}>
+        <MessagesSquare size={16} aria-hidden="true" /> Discuter du plan
+      </button>
+      {suivi && (
+        <div className="discussion-plan-suivi" data-etat={suivi.etat}>
+          <span role="status">Carte · {ETATS[suivi.etat]}</span>
+          {suivi.renduId != null && <Link href={`${discussion.href}?rendu=${suivi.renduId}`}>Essai n°{suivi.numeroRendu}</Link>}
+          {suivi.etat === "echec" && <button className="btn btn-ghost" type="button" disabled={discussion.repriseEnCours} onClick={discussion.reprendre}>Reprendre</button>}
+          {suivi.erreur && <small>{suivi.erreur}</small>}
+          {discussion.erreurReprise && <small role="alert">{discussion.erreurReprise}</small>}
+        </div>
+      )}
+    </div>
   );
 }
 
-export function DiscussionPlanProvider({ children, ...props }: Props & { children: ReactNode }) {
+export function DiscussionPlanProvider({ children, suiviInitial, ...props }: Props & { children: ReactNode; suiviInitial: SuiviCarteDiscussion | null }) {
+  const router = useRouter();
+  const { rafraichir } = useTaches();
   const [ouverte, setOuverte] = useState(false);
+  const [suiviLocal, setSuiviLocal] = useState<SuiviCarteDiscussion | null>(null);
+  const [erreurReprise, setErreurReprise] = useState<string | null>(null);
+  const [repriseEnCours, reprendreTransition] = useTransition();
   const declencheur = useRef<HTMLButtonElement>(null);
+  const planId = props.planId;
   const id = useId();
+  const suivi = suiviLocal && (!suiviInitial || suiviLocal.demandeId >= suiviInitial.demandeId) ? suiviLocal : suiviInitial;
+  const suiviActif = suivi?.etat === "acceptee" || suivi?.etat === "en_reecriture" || suivi?.etat === "rendu_en_file";
+  const cleSuivi = suivi ? `${suivi.demandeId}:${suivi.etat}:${suivi.renduId ?? ""}` : null;
+  const dernierSuivi = useRef(cleSuivi);
+
+  useEffect(() => {
+    if (!suiviActif) return;
+    let ferme = false;
+    let minuteur = setTimeout(actualiser, 3000);
+    async function actualiser() {
+      try {
+        const prochain = await suivreCarteDiscussion(planId);
+        if (!ferme && prochain) setSuiviLocal(prochain);
+      } catch {
+        // Keep the last known state while the next poll is pending.
+      } finally {
+        if (!ferme) minuteur = setTimeout(actualiser, 3000);
+      }
+    }
+    return () => { ferme = true; clearTimeout(minuteur); };
+  }, [planId, suiviActif]);
+
+  useEffect(() => {
+    if (cleSuivi !== dernierSuivi.current) {
+      dernierSuivi.current = cleSuivi;
+      router.refresh();
+    }
+  }, [cleSuivi, router]);
+
   function fermer() {
     setOuverte(false);
     requestAnimationFrame(() => declencheur.current?.focus({ preventScroll: true }));
   }
+  function suivre(uuidDiscussion: string, carte: Carte) {
+    if (carte.demandeId == null) return;
+    setErreurReprise(null);
+    setSuiviLocal({
+      uuidDiscussion, demandeId: carte.demandeId, id: carte.id, etat: carte.etat,
+      erreur: carte.erreur, renduId: carte.renduId, numeroRendu: carte.numeroRendu,
+    });
+  }
+  function reprendre() {
+    if (!suivi || repriseEnCours) return;
+    setErreurReprise(null);
+    reprendreTransition(async () => {
+      try {
+        const r = await appliquerCarte(suivi.uuidDiscussion, suivi.id);
+        if (r.ok) {
+          suivre(suivi.uuidDiscussion, r.carte);
+          void rafraichir();
+        } else {
+          setErreurReprise(r.erreur);
+          setSuiviLocal(await suivreCarteDiscussion(planId));
+        }
+      } catch {
+        setErreurReprise("Impossible de reprendre cette carte.");
+      }
+    });
+  }
   return (
-    <Discussion.Provider value={{ id, ouverte, ouvrir: (bouton) => { declencheur.current = bouton; setOuverte(true); } }}>
+    <Discussion.Provider value={{ id, ouverte, suivi, href: props.baseHref, reprendre, repriseEnCours, erreurReprise, ouvrir: (bouton) => { declencheur.current = bouton; setOuverte(true); } }}>
       <div className={ouverte ? "discussion-plan-layout is-open" : undefined}>
         {children}
-        {ouverte && <PanneauDiscussionPlan {...props} id={id} fermer={fermer} />}
+        {ouverte && <PanneauDiscussionPlan {...props} id={id} fermer={fermer} suivre={suivre} />}
       </div>
     </Discussion.Provider>
   );
 }
 
-function PanneauDiscussionPlan({ planId, cible, baseHref, registreHref, essais, essaiInitial, nomsReferences, id, fermer }: Props & { id: string; fermer: () => void }) {
-  const router = useRouter();
+function PanneauDiscussionPlan({ planId, cible, baseHref, registreHref, essais, essaiInitial, nomsReferences, id, fermer, suivre }: Props & { id: string; fermer: () => void; suivre: (uuid: string, carte: Carte) => void }) {
   const { rafraichir } = useTaches();
   const dialog = useRef<HTMLDialogElement>(null);
   const flux = useRef<HTMLDivElement>(null);
   const presDuBas = useRef(true);
-  const derniersRendus = useRef<string | null>(null);
   const [vue, setVue] = useState<VueDiscussionPlan | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(true);
@@ -85,8 +159,7 @@ function PanneauDiscussionPlan({ planId, cible, baseHref, registreHref, essais, 
   const numeroEssai = essais.find((e) => e.numero === essai)?.numero ?? essais[0]?.numero;
   const bloque = !uuid || actif || pending;
   const contexte = vue?.messages.slice().reverse().find((m) => m.discussion)?.discussion?.contexte;
-  const cartesRecentes = vue?.cartes.slice().reverse() ?? [];
-  const carteActionnable = cartesRecentes.find((c) => c.etat === "proposee") ?? cartesRecentes.find((c) => c.etat === "echec");
+  const carteActionnable = vue?.cartes.find((c) => c.etat === "proposee");
 
   useLayoutEffect(() => {
     const panneau = dialog.current;
@@ -159,27 +232,22 @@ function PanneauDiscussionPlan({ planId, cible, baseHref, registreHref, essais, 
     return () => { ferme = true; clearTimeout(minuteur); };
   }, [uuid, pending]);
 
-  const cleRendus = vue ? vue.cartes.filter((c) => c.renduId != null).map((c) => `${c.renduId}:${c.etat}`).join(",") : null;
-  useEffect(() => {
-    if (cleRendus == null) return;
-    if (derniersRendus.current != null && derniersRendus.current !== cleRendus) router.refresh();
-    derniersRendus.current = cleRendus;
-  }, [cleRendus, router]);
-
   useLayoutEffect(() => {
     if (presDuBas.current && flux.current) flux.current.scrollTop = flux.current.scrollHeight;
-  }, [vue?.messages.length, vue?.tour?.statut, cleRendus]);
+  }, [vue?.messages.length, vue?.tour?.statut]);
 
-  function agir(action: () => Promise<Resultat>, succes?: () => void) {
+  function agir<T extends object>(action: () => Promise<Resultat<T>>, succes?: (r: T) => void, fermerApres = false) {
     if (!uuid) return;
     setErreur(null);
     transition(async () => {
       try {
         const r = await action();
-        if (r.ok) succes?.();
-        else setErreur(r.erreur);
+        if (r.ok) {
+          succes?.(r);
+          void rafraichir();
+          if (fermerApres) { fermer(); return; }
+        } else setErreur(r.erreur);
         setVue(await reprendreDiscussion(uuid));
-        if (r.ok) void rafraichir();
       } catch {
         setErreur("La discussion est momentanément indisponible.");
       }
@@ -224,8 +292,8 @@ function PanneauDiscussionPlan({ planId, cible, baseHref, registreHref, essais, 
             <div className={`discussion-plan-tour is-${m.role}`} key={`${m.at}-${index}`}>
               <p>{m.content}</p>
               {carte && <CarteIntention carte={carte} noms={nomsReferences} baseHref={baseHref} fermer={fermer}
-                appliquer={carte.id === carteActionnable?.id && uuid ? () => agir(() => appliquerCarte(uuid, carte.id), () => router.refresh()) : undefined}
-                desactiver={pending} />}
+                appliquer={carte.id === carteActionnable?.id && uuid ? () => agir(() => appliquerCarte(uuid, carte.id), (r) => suivre(uuid, r.carte), true) : undefined}
+                desactiver={bloque} />}
             </div>
           );
         })}
@@ -267,6 +335,7 @@ function ContexteDiscussion({ contexte, baseHref, registreHref, ouvert, changer,
       <ul>
         {contexte.sources.map((s, index) => {
           const href = s.renduId != null ? `${baseHref}?rendu=${s.renduId}`
+            : s.type === "episode" && s.ref === "montage" ? montage
             : s.type === "registre" ? registreHref : s.type === "plan" && s.ref ? `${montage}/${s.ref}` : baseHref;
           return <li key={index}><Link href={href} onClick={fermer}>{s.libelle}</Link>
             {s.renduId != null && contexte.vignettes ? ` · ${contexte.vignettes} vignette${contexte.vignettes > 1 ? "s" : ""} transmise${contexte.vignettes > 1 ? "s" : ""}` : null}</li>;
@@ -312,7 +381,7 @@ function CarteIntention({ carte, noms, baseHref, fermer, appliquer, desactiver }
         <footer>
           {carte.etat === "proposee" && <p className="discussion-plan-note">Cette carte réécrit la fiche et lance un nouvel aperçu. Les essais précédents restent disponibles.</p>}
           <button className="btn tm-btn-ligne" type="button" disabled={desactiver} onClick={appliquer}>
-            {carte.etat === "echec" ? "Reprendre" : "Appliquer et relancer"}
+            Appliquer et relancer
           </button>
         </footer>
       )}

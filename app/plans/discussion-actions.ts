@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { accepterCarteDiscussion, envoyerTourDiscussion, lireDiscussionPlan, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "@/lib/agents/discussion-plan";
+import { accepterCarteDiscussion, envoyerTourDiscussion, lireDiscussionPlan, lireSuiviCarteDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "@/lib/agents/discussion-plan";
 import { idSchema, texteSchema, uuidSchema, verifier } from "@/lib/validation/args";
 
 const planIdSchema = idSchema.max(2_147_483_647);
@@ -14,6 +14,11 @@ export async function ouvrirDiscussion(planId: number) {
 export async function reprendreDiscussion(uuid: string) {
   const v = verifier(uuidSchema, uuid);
   return v.ok ? lireDiscussionPlan(v.data) : null;
+}
+
+export async function suivreCarteDiscussion(planId: number) {
+  const v = verifier(planIdSchema, planId);
+  return v.ok ? lireSuiviCarteDiscussion(v.data) : null;
 }
 
 export async function viderDiscussion(planId: number) {

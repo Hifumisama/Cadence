@@ -10,7 +10,7 @@ import { entreeIterationPlan } from "./context";
 import { traiterSortieDiscussion, type ContexteTourDiscussion } from "./discussion-output";
 import { ajouterCarteDiscussion, CARTE_PERIMEE, carteAvecDemande, relireEtatPlanDiscussion, transitionAcceptation, type CarteDiscussion, type EtatPlanDiscussion } from "./discussion-card";
 import { lancerDemandeIteration } from "../tasks/requests-iteration";
-import { lireContexte } from "../tasks/requests-shared";
+import { lireContexte, type LigneDemande } from "../tasks/requests-shared";
 
 export const SKILL_DISCUSSION_PLAN = "discussion-plan";
 export type OptionsTourDiscussion = { essaiNumero?: number; montrerEssai?: boolean };
@@ -20,6 +20,12 @@ export type VueDiscussionPlan = {
   messages: MessageDiscussion[];
   cartes: (CarteDiscussion & { renduId?: number; numeroRendu?: number })[];
   tour: { statut: typeof agentRuns.$inferSelect["statut"]; erreur: string | null } | null;
+};
+export type SuiviCarteDiscussion = Pick<CarteDiscussion, "id" | "etat" | "erreur"> & {
+  uuidDiscussion: string;
+  demandeId: number;
+  renduId?: number;
+  numeroRendu?: number;
 };
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE = 4_000;
@@ -54,6 +60,10 @@ function filDiscussion(tx: Tx, uuid: string) {
   )).for("update");
 }
 
+function derniereCarteAcceptee(cartes: CarteDiscussion[]) {
+  return cartes.slice().reverse().find((carte) => carte.demandeId != null);
+}
+
 export async function nouvelleDiscussionPlan(planId: number): Promise<Resultat<{ conversationUuid: string }>> {
   const ouverte = await ouvrirDiscussionPlan(planId);
   if (!ouverte.ok) return ouverte;
@@ -62,7 +72,8 @@ export async function nouvelleDiscussionPlan(planId: number): Promise<Resultat<{
     if (!fil) return ERR("Discussion introuvable.");
     const refus = await refusSiTacheActive(fil.id, "Un tour est déjà en cours. Attends la réponse.", ["tour"], tx);
     if (refus) return refus;
-    await tx.update(agentConversations).set({ messages: [], cartesDiscussion: [], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
+    const carte = derniereCarteAcceptee(fil.cartesDiscussion);
+    await tx.update(agentConversations).set({ messages: [], cartesDiscussion: carte ? [carte] : [], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
     return { ok: true, conversationUuid: fil.uuid };
   });
 }
@@ -133,7 +144,11 @@ export async function accepterCarteDiscussion(uuid: string, carteId: string): Pr
     const carte = carteAvecDemande(stockee, precedente);
     if (carte.etat === "perimee" || carte.etat === "remplacee") return ERR(carte.erreur ?? "Cette carte a été remplacée.");
     if (carte.etat !== "proposee" && carte.etat !== "echec") return { ok: true, carte };
-    if (carte.etat === "echec" && fil.cartesDiscussion.some((c) => c.etat === "proposee")) return ERR("Une carte plus récente attend ta décision.");
+    const premiereAcceptation = stockee.demandeId == null;
+    if (premiereAcceptation) {
+      const refus = await refusSiTacheActive(fil.id, "Un tour est déjà en cours. Attends la réponse.", ["tour"], tx);
+      if (refus) return refus;
+    }
     const courant = await relireEtatPlanDiscussion(tx, fil.cibleId);
     if (!courant) return ERR("Plan introuvable.");
     const apres = precedente ? lireContexte(precedente).carteDiscussion?.apres : undefined;
@@ -156,11 +171,32 @@ export async function accepterCarteDiscussion(uuid: string, carteId: string): Pr
       if (!relance.ok) return relance;
       suivante.demandeId = relance.demandeId;
     }
-    await tx.update(agentConversations).set({ cartesDiscussion: fil.cartesDiscussion.map((c) => c.id === carteId ? suivante : c), updatedAt: new Date() })
-      .where(eq(agentConversations.id, fil.id));
+    // Close the discussion only on a successful first launch. A retry or a duplicate click can arrive during a new discussion.
+    const clore = premiereAcceptation && suivante.etat === "acceptee";
+    await tx.update(agentConversations).set({
+      ...(clore ? { messages: [], cartesDiscussion: [suivante] } : { cartesDiscussion: fil.cartesDiscussion.map((c) => c.id === carteId ? suivante : c) }),
+      updatedAt: new Date(),
+    }).where(eq(agentConversations.id, fil.id));
     if (suivante.etat === "perimee") return ERR(CARTE_PERIMEE);
     return { ok: true, carte: suivante };
   });
+}
+
+function vueCarte(carte: CarteDiscussion, demande?: LigneDemande) {
+  const ctx = demande ? lireContexte(demande) : null;
+  return { ...carteAvecDemande(carte, demande), renduId: ctx?.jobId, numeroRendu: ctx?.numeroRendu };
+}
+
+export async function lireSuiviCarteDiscussion(planId: number): Promise<SuiviCarteDiscussion | null> {
+  const [fil] = await db.select({ uuid: agentConversations.uuid, cartes: agentConversations.cartesDiscussion })
+    .from(agentConversations).where(and(
+      eq(agentConversations.portee, "plan"), eq(agentConversations.profondeur, "discussion"), eq(agentConversations.cibleId, planId),
+    ));
+  const carte = fil ? derniereCarteAcceptee(fil.cartes) : undefined;
+  if (!fil || carte?.demandeId == null) return null;
+  const [demande] = await db.select().from(demandes).where(eq(demandes.id, carte.demandeId));
+  const { id, etat, erreur, renduId, numeroRendu } = vueCarte(carte, demande);
+  return { uuidDiscussion: fil.uuid, demandeId: carte.demandeId, id, etat, erreur, renduId, numeroRendu };
 }
 
 export async function lireDiscussionPlan(uuid: string): Promise<VueDiscussionPlan | null> {
@@ -174,10 +210,6 @@ export async function lireDiscussionPlan(uuid: string): Promise<VueDiscussionPla
       .where(and(eq(agentRuns.conversationId, fil.id), eq(agentRuns.skill, SKILL_DISCUSSION_PLAN))).orderBy(desc(agentRuns.id)).limit(1) : [],
   ]);
   const parId = new Map(lignes.map((d) => [d.id, d]));
-  const cartes = fil.cartesDiscussion.map((c) => {
-    const demande = c.demandeId != null ? parId.get(c.demandeId) : undefined;
-    const ctx = demande ? lireContexte(demande) : null;
-    return { ...carteAvecDemande(c, demande), renduId: ctx?.jobId, numeroRendu: ctx?.numeroRendu };
-  });
+  const cartes = fil.cartesDiscussion.map((c) => vueCarte(c, c.demandeId != null ? parId.get(c.demandeId) : undefined));
   return { uuid, messages, cartes, tour: tour ?? null };
 }
