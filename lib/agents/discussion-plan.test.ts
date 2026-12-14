@@ -4,7 +4,7 @@ import { getTableColumns } from "drizzle-orm";
 import { join, relative, resolve } from "node:path";
 import { db } from "../../db";
 import { agentConversations, demandes, plans } from "../../db/schema";
-import { accepterCarteDiscussion, envoyerTourDiscussion, lireSuiviCarteDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
+import { accepterCarteDiscussion, envoyerTourDiscussion, lireDiscussionPlan, lireSourcePlancheDiscussion, lireSuiviCarteDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
 import type { CarteDiscussion } from "./discussion-card";
 import { genererReecriturePlan } from "./service-clips";
 import { MEDIA_ROOT } from "../media";
@@ -14,7 +14,8 @@ const fil = {
   id: 8, uuid, projectId: 2, portee: "plan", cibleId: 42, profondeur: "discussion",
   messages: [{ role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" }], cartesDiscussion: [],
 };
-const versLigneFil = (cartesDiscussion: CarteDiscussion[]) => Object.keys(getTableColumns(agentConversations)).map((cle) => ({ ...fil, cartesDiscussion })[cle as keyof typeof fil] ?? null);
+const versLigneFil = (cartesDiscussion: CarteDiscussion[], messages: unknown[] = fil.messages) => Object.keys(getTableColumns(agentConversations))
+  .map((cle) => ({ ...fil, cartesDiscussion, messages })[cle as keyof typeof fil] ?? null);
 const ligneFil = versLigneFil([]);
 const ligneDemande = (donnees: Partial<typeof demandes.$inferSelect>) => Object.keys(getTableColumns(demandes)).map((cle) => donnees[cle as keyof typeof donnees] ?? null);
 
@@ -38,7 +39,7 @@ const rechercheFil = /from "agent_conversations".*"profondeur" = \$\d/;
 const verrouFil = /from "agent_conversations".*for update$/;
 const lecturePlan: Requete = [/from "plans"/, [[2]]];
 const resolutionCible: Requete = [/from "plans"/, [[42, "Le réveil"]]];
-const plan = { id: 42, uuid, projectId: 2, episodeId: 3, titre: "Le réveil", description: "Elle ouvre les yeux.", dureeGenerationSecondes: 6 };
+const plan = { id: 42, uuid, projectId: 2, episodeId: 3, ordre: 4, titre: "Le réveil", description: "Elle ouvre les yeux.", dureeGenerationSecondes: 6 };
 const lignePlan = Object.keys(getTableColumns(plans)).map((cle) => plan[cle as keyof typeof plan] ?? null);
 
 test("la contrainte du fil réunit deux ouvertures concurrentes, puis la réouverture reprend le même fil", async (t) => {
@@ -59,8 +60,20 @@ test("le tour réserve le fil dans la même transaction que le run et bloque un 
     [/from "plans"/, [lignePlan]],
     [/from "jobs".*"numero_rendu" = /, [[9, "test.webm", null, "2026-12-14 14:00:00", "gen", 2, "Un ancien prompt", "Ancienne intention", 7]]],
     [/from "plan_prompt_sections"/, []], [/from "plans"/, []],
-    [/from "propositions"/, []], [/from "plan_refs"/, []], [/from "jobs"/, []],
-    [/from "assets"/, []], [/from "assets"/, []],
+    [/from "propositions"/, []], [/from "plan_refs"/, [
+      ["picture", 1, 21, "Au premier plan", null, "CHAR_avril", "personnage"],
+      ["audio", 1, 22, null, null, "VOIX_avril", "voix"],
+    ]], [/from "jobs"/, []],
+    [/from "assets"/, [
+      [21, "CHAR_avril", "Avril à la clinique", "personnage", "Amnésique après le choc.", null, null],
+      [22, "VOIX_avril", "Voix d’Avril", "voix", "Elle parle bas.", null, null],
+      [23, "DEC_clinique", "Clinique", "decor", "Un couloir blanc.", null, null],
+      ...Array.from({ length: 60 }, (_, i) => [100 + i, `PROP_${i}`, null, "prop", null, null, null]),
+    ]],
+    [/from "plan_refs".*join "plans".*"episode_id"/, [
+      ...Array.from({ length: 5 }, (_, i) => [21, `voisin-${i}`, `Plan ${i + 1}`, i + 5]),
+      [23, "debut", "Arrivée à la clinique", 0],
+    ], (p) => assert.deepEqual(p, [3, 2, 42])],
     [/"plan_id".*from "montage_entrees".*"episode_id"/, [[0, 5]], (p) => assert.deepEqual(p, [42, 3])],
     [/insert into "agent_runs"/, [[19, uuid]], (p) => {
       assert.ok(p.includes("discussion-plan"));
@@ -68,8 +81,22 @@ test("le tour réserve le fil dans la même transaction que le run et bloque un 
       assert.ok(p.some((v) => typeof v === "string" && v.includes('"jobId":9')));
       assert.ok(p.some((v) => typeof v === "string" && v.includes('"montage":{"initialise":true,"nbEntreesPlan":0}')));
       assert.ok(p.some((v) => typeof v === "string" && v.includes("Montage · 0 entrée")));
+      const e = JSON.parse(String(p.find((v) => typeof v === "string" && v.includes('"historiqueDiscussion"'))));
+      assert.equal(e.references[0].type, "picture");
+      assert.equal(e.references[0].nom, "Avril à la clinique");
+      assert.equal(e.references[0].nbAutresUsages, 5);
+      assert.deepEqual(e.references[0].autresUsages.map((u: { uuid: string }) => u.uuid), ["voisin-0", "voisin-1", "voisin-2", "voisin-3"]);
+      assert.equal(e.references[1].nom, "Voix d’Avril");
+      assert.equal(e.registre.length, 60);
+      assert.deepEqual(e.registre[1].autresUsages, [{ uuid: "debut", titre: "Arrivée à la clinique" }]);
+      assert.ok(p.some((v) => typeof v === "string" && v.includes("Usages limités à 4")));
+      assert.ok(p.some((v) => typeof v === "string" && v.includes("Registre limité à 60")));
     }],
-    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s)],
+    [/update "agent_conversations"/, [], (p) => {
+      assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s);
+      assert.deepEqual(JSON.parse(String(p[0])).at(-1).essaiMontre, { renduId: 9, numero: 2, maxVignettes: 15 });
+      assert.doesNotMatch(String(p[0]), /test\.webm|imageBase64/);
+    }],
     [verrouFil, [ligneFil]], [/from "agent_runs"/, [[uuid, "discussion-plan", "en_attente", "tour", "Discussion du plan"]]],
   ]);
   assert.deepEqual(await envoyerTourDiscussion(uuid, " Avec un geste ? ", { essaiNumero: 2, montrerEssai: true }), { ok: true, runUuid: uuid });
@@ -90,6 +117,45 @@ test("nouvelle discussion reprend l'identité du fil et efface les messages", as
     }],
   ]);
   assert.deepEqual(await nouvelleDiscussionPlan(42), { ok: true, conversationUuid: uuid });
+});
+
+const isolationLecture: Requete = [/set transaction .*repeatable read.*read only/i, []];
+
+test("la réouverture relie les vignettes des anciens tours à leurs essais et signale un essai retiré", async (t) => {
+  const actuel = { renduId: 8, numero: 3, maxVignettes: 15 };
+  const messages = [
+    { role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" },
+    { role: "assistant", content: "Fais durer le regard.", at: "2026-12-14T14:00:05Z" },
+    { role: "user", content: "Regarde cet essai aussi.", at: "2026-12-14T14:00:10Z", essaiMontre: actuel },
+    { role: "user", content: "Et sans les images ?", at: "2026-12-14T14:00:50Z", essaiMontre: null },
+  ];
+  simulerRequetes(t, [
+    isolationLecture,
+    [/from "agent_conversations".*"uuid" = /, [versLigneFil([], messages)]],
+    [/from "agent_runs".*order by.*limit/, [
+      ["termine", null, null, null, null], ["termine", null, 8, 3, 15], ["termine", null, 7, 2, 15],
+    ], (p) => assert.equal(p.at(-1), 3)],
+    [/from "jobs".*"plan_id".*"id" in /, [[8]]],
+  ]);
+  const vue = await lireDiscussionPlan(uuid);
+  assert.deepEqual(vue?.messages[0]?.essaiMontre, { renduId: 7, numero: 2, maxVignettes: 15 });
+  assert.equal(vue?.messages[0]?.essaiRetire, true);
+  assert.equal(vue?.messages[1]?.essaiMontre, undefined);
+  assert.deepEqual(vue?.messages[2]?.essaiMontre, actuel);
+  assert.equal(vue?.messages[2]?.essaiRetire, undefined);
+  assert.equal(vue?.messages[3]?.essaiMontre, null);
+});
+
+test("la source de la planche doit appartenir à un message du fil courant et au plan", async (t) => {
+  const message = { ...fil.messages[0], essaiMontre: { renduId: 9, numero: 2, maxVignettes: 15 } };
+  simulerRequetes(t, [
+    isolationLecture, [/from "agent_conversations"/, [versLigneFil([], [message])]],
+    [/from "agent_runs"/, [["termine", null, 9, 2, 15]]],
+    [/from "jobs".*"plan_id"/, [["plans/42/essai-2.mp4"]], (p) => assert.deepEqual(p, [9, 42, "termine"])],
+    isolationLecture, [/from "agent_conversations"/, [versLigneFil([], [])]],
+  ]);
+  assert.deepEqual(await lireSourcePlancheDiscussion(uuid, 9), { cheminSortie: "plans/42/essai-2.mp4", maxVignettes: 15 });
+  assert.equal(await lireSourcePlancheDiscussion(uuid, 9), null);
 });
 
 const carte: CarteDiscussion = {

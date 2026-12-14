@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, agentRuns, demandes, plans } from "../../db/schema";
+import { agentConversations, agentRuns, demandes, jobs, plans } from "../../db/schema";
 import type { Tx } from "../clips/clip-order";
 import { creerRun } from "./runs";
-import { conversationParUuid, ouvrirConversation } from "./service-conversation";
+import { conversationParUuid, ouvrirConversation, type ConversationRow } from "./service-conversation";
 import { ERR, refusSiTacheActive } from "./service-shared";
 import type { MessageConversation, Resultat } from "./types";
 import { entreeIterationPlan } from "./context";
@@ -11,13 +11,18 @@ import { traiterSortieDiscussion, type ContexteTourDiscussion } from "./discussi
 import { ajouterCarteDiscussion, CARTE_PERIMEE, carteAvecDemande, relireEtatPlanDiscussion, transitionAcceptation, type CarteDiscussion, type EtatPlanDiscussion } from "./discussion-card";
 import { lancerDemandeIteration } from "../tasks/requests-iteration";
 import { lireContexte, type LigneDemande } from "../tasks/requests-shared";
+import { MAX_VIGNETTES_ITERATION } from "./iteration-clip";
 
 export const SKILL_DISCUSSION_PLAN = "discussion-plan";
 export type OptionsTourDiscussion = { essaiNumero?: number; montrerEssai?: boolean };
-type MessageDiscussion = MessageConversation & { discussion?: { contexte: ContexteTourDiscussion; carteId?: string } };
+export type EssaiMontreDiscussion = { renduId: number; numero: number; maxVignettes: number };
+type MessageDiscussion = MessageConversation & {
+  discussion?: { contexte: ContexteTourDiscussion; carteId?: string };
+  essaiMontre?: EssaiMontreDiscussion | null;
+};
 export type VueDiscussionPlan = {
   uuid: string;
-  messages: MessageDiscussion[];
+  messages: (MessageDiscussion & { essaiRetire?: boolean })[];
   cartes: (CarteDiscussion & { renduId?: number; numeroRendu?: number })[];
   tour: { statut: typeof agentRuns.$inferSelect["statut"]; erreur: string | null } | null;
 };
@@ -91,11 +96,17 @@ export async function envoyerTourDiscussion(uuid: string, texte: string, options
     if (refus) return refus;
     const [plan] = await tx.select({ uuid: plans.uuid }).from(plans).where(and(eq(plans.id, fil.cibleId), eq(plans.projectId, fil.projectId)));
     if (!plan) return ERR("Plan introuvable.");
-    const message = { role: "user", content, at: new Date().toISOString() } satisfies MessageConversation;
     const precedent = fil.messages as MessageDiscussion[];
     const historique = historiqueDiscussion(precedent, fil.cartesDiscussion);
     const contexte = await entreeIterationPlan(tx, fil.projectId, plan.uuid, content, null, options.montrerEssai === true, { essaiNumero: options.essaiNumero });
     if ("erreur" in contexte) return ERR(contexte.erreur);
+    const { planche } = contexte.entree as { planche?: { jobId: number; maxVignettes: number } };
+    const message: MessageDiscussion = {
+      role: "user", content, at: new Date().toISOString(),
+      essaiMontre: planche && contexte.essaiNumero != null
+        ? { renduId: planche.jobId, numero: contexte.essaiNumero, maxVignettes: planche.maxVignettes }
+        : null,
+    };
     const sources: ContexteTourDiscussion = {
       sources: contexte.contexte,
       omissions: [...contexte.omissions, ...(historique.length < precedent.length ? ["Les messages les plus anciens ont été omis."] : [])],
@@ -199,17 +210,64 @@ export async function lireSuiviCarteDiscussion(planId: number): Promise<SuiviCar
   return { uuidDiscussion: fil.uuid, demandeId: carte.demandeId, id, etat, erreur, renduId, numeroRendu };
 }
 
-export async function lireDiscussionPlan(uuid: string): Promise<VueDiscussionPlan | null> {
-  const fil = await conversationParUuid(uuid);
-  if (!fil || fil.profondeur !== "discussion" || fil.portee !== "plan") return null;
+async function lireMessagesDiscussion(tx: Tx, fil: ConversationRow) {
   const messages = fil.messages as MessageDiscussion[];
-  const ids = fil.cartesDiscussion.flatMap((c) => c.demandeId != null ? [c.demandeId] : []);
-  const [lignes, [tour]] = await Promise.all([
-    ids.length ? db.select().from(demandes).where(inArray(demandes.id, ids)) : [],
-    messages.length ? db.select({ statut: agentRuns.statut, erreur: agentRuns.erreur }).from(agentRuns)
-      .where(and(eq(agentRuns.conversationId, fil.id), eq(agentRuns.skill, SKILL_DISCUSSION_PLAN))).orderBy(desc(agentRuns.id)).limit(1) : [],
-  ]);
-  const parId = new Map(lignes.map((d) => [d.id, d]));
-  const cartes = fil.cartesDiscussion.map((c) => vueCarte(c, c.demandeId != null ? parId.get(c.demandeId) : undefined));
-  return { uuid, messages, cartes, tour: tour ?? null };
+  const envoyes = messages.filter((m) => m.role === "user");
+  const anciens = envoyes.some((m) => m.essaiMontre === undefined);
+  const runs = messages.length ? await tx.select({
+    statut: agentRuns.statut,
+    erreur: agentRuns.erreur,
+    renduId: sql<number | null>`(${agentRuns.entree}->'planche'->>'jobId')::int`,
+    numero: sql<number | null>`(${agentRuns.entree}->'essai'->>'numero')::int`,
+    maxVignettes: sql<number | null>`(${agentRuns.entree}->'planche'->>'maxVignettes')::int`,
+  }).from(agentRuns).where(and(eq(agentRuns.conversationId, fil.id), eq(agentRuns.skill, SKILL_DISCUSSION_PLAN)))
+    .orderBy(desc(agentRuns.id)).limit(anciens ? envoyes.length : 1) : [];
+  const dernier = runs[0];
+  if (!anciens) return { messages, tour: dernier ? { statut: dernier.statut, erreur: dernier.erreur } : null };
+
+  // Every send posts a run in the same transaction. The last N runs match the N user messages since the last reset.
+  let index = envoyes.length - 1;
+  const complets = messages.map((message): MessageDiscussion => {
+    if (message.role !== "user") return message;
+    const run = runs[index--];
+    if (message.essaiMontre !== undefined || run?.renduId == null || run.numero == null) return message;
+    return { ...message, essaiMontre: { renduId: run.renduId, numero: run.numero, maxVignettes: run.maxVignettes ?? MAX_VIGNETTES_ITERATION } };
+  });
+  return { messages: complets, tour: dernier ? { statut: dernier.statut, erreur: dernier.erreur } : null };
+}
+
+export async function lireDiscussionPlan(uuid: string): Promise<VueDiscussionPlan | null> {
+  return db.transaction(async (tx) => {
+    const fil = await conversationParUuid(uuid, tx);
+    if (!fil || fil.profondeur !== "discussion" || fil.portee !== "plan" || fil.cibleId == null) return null;
+    const ids = fil.cartesDiscussion.flatMap((c) => c.demandeId != null ? [c.demandeId] : []);
+    const [lignes, { messages, tour }] = await Promise.all([
+      ids.length ? tx.select().from(demandes).where(inArray(demandes.id, ids)) : [],
+      lireMessagesDiscussion(tx, fil),
+    ]);
+    const rendus = [...new Set(messages.flatMap((m) => m.essaiMontre ? [m.essaiMontre.renduId] : []))];
+    const presents = rendus.length ? await tx.select({ id: jobs.id }).from(jobs)
+      .where(and(eq(jobs.planId, fil.cibleId), inArray(jobs.id, rendus), eq(jobs.statut, "termine"), isNotNull(jobs.cheminSortie))) : [];
+    const disponibles = new Set(presents.map((r) => r.id));
+    const parId = new Map(lignes.map((d) => [d.id, d]));
+    const cartes = fil.cartesDiscussion.map((c) => vueCarte(c, c.demandeId != null ? parId.get(c.demandeId) : undefined));
+    return {
+      uuid, cartes, tour,
+      messages: messages.map((m) => m.essaiMontre && !disponibles.has(m.essaiMontre.renduId) ? { ...m, essaiRetire: true } : m),
+    };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+/** Authorize the requested attempt against the live thread, including turns saved before the message stored its attempt. */
+export async function lireSourcePlancheDiscussion(uuid: string, renduId: number) {
+  return db.transaction(async (tx) => {
+    const fil = await conversationParUuid(uuid, tx);
+    if (!fil || fil.profondeur !== "discussion" || fil.portee !== "plan" || fil.cibleId == null) return null;
+    const { messages } = await lireMessagesDiscussion(tx, fil);
+    const essai = messages.find((m) => m.essaiMontre?.renduId === renduId)?.essaiMontre;
+    if (!essai) return null;
+    const [rendu] = await tx.select({ cheminSortie: jobs.cheminSortie }).from(jobs)
+      .where(and(eq(jobs.id, renduId), eq(jobs.planId, fil.cibleId), eq(jobs.statut, "termine")));
+    return rendu?.cheminSortie ? { cheminSortie: rendu.cheminSortie, maxVignettes: essai.maxVignettes } : null;
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
