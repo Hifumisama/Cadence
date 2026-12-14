@@ -6,6 +6,8 @@ import { sansEtatDeFin } from "../clips/intent";
 import { creativiteDuPlan } from "../h3ir/settings";
 import type { Db } from "./appliers/common";
 import type { PropositionDiscussion } from "./discussion-output";
+import type { LigneDemande } from "../tasks/requests-shared";
+import { etapeCouranteDemande, type ContexteIteration, type EtapeDemande } from "../tasks/requests";
 
 type RefObservee = Pick<typeof planRefs.$inferSelect, "type" | "slot" | "assetId" | "role" | "retention"> & { code: string | null };
 export type EtatPlanDiscussion = {
@@ -23,9 +25,10 @@ export type CarteDiscussion = PropositionDiscussion & {
   essaiNumero: number | null;
   etat: EtatCarteDiscussion;
   erreur?: string;
+  demandeId?: number;
 };
 
-const CARTE_PERIMEE = "Le plan a changé depuis cette carte. Demande une nouvelle proposition.";
+export const CARTE_PERIMEE = "Le plan a changé depuis cette carte. Demande une nouvelle proposition.";
 
 export function referencesObservees(db: Db, planId: number) {
   return db.select({
@@ -56,8 +59,30 @@ export function ajouterCarteDiscussion(cartes: CarteDiscussion[], carte: CarteDi
   return [...cartes.map((c): CarteDiscussion => c.etat === "proposee" ? { ...c, etat: "remplacee" } : c), carte];
 }
 
-export function transitionAcceptation(carte: CarteDiscussion, etatCourant: EtatPlanDiscussion): CarteDiscussion {
+export function transitionAcceptation(carte: CarteDiscussion, etatCourant: EtatPlanDiscussion, apres?: EtatPlanDiscussion): CarteDiscussion {
   if (carte.etat !== "proposee" && carte.etat !== "echec") return carte;
-  if (!isDeepStrictEqual(carte.observe, etatCourant)) return { ...carte, etat: "perimee", erreur: CARTE_PERIMEE };
+  if (!isDeepStrictEqual(apres ?? carte.observe, etatCourant)) return { ...carte, etat: "perimee", erreur: CARTE_PERIMEE };
   return { ...carte, etat: "acceptee", erreur: undefined };
+}
+
+export async function verifierEtatCarte(tx: Tx, planId: number, observe: EtatPlanDiscussion) {
+  const etat = await relireEtatPlanDiscussion(tx, planId);
+  if (!isDeepStrictEqual(etat, observe)) throw new Error(CARTE_PERIMEE);
+}
+
+/** Once accepted, the request has the authoritative runtime state. */
+export function carteAvecDemande(carte: CarteDiscussion, demande?: Pick<LigneDemande, "statut" | "contexte" | "etapes" | "erreur">): CarteDiscussion {
+  if (carte.etat !== "acceptee" || !demande) return carte;
+  if (demande.statut === "en_attente") return carte;
+  if (demande.statut === "termine") return { ...carte, etat: "appliquee" };
+  if (demande.statut === "echoue" || demande.statut === "annulee") {
+    return {
+      ...carte,
+      etat: demande.erreur?.includes(CARTE_PERIMEE) ? "perimee" : "echec",
+      erreur: demande.erreur ?? "L’itération a été annulée.",
+    };
+  }
+  const ctx = demande.contexte as ContexteIteration;
+  const rendu = ctx.jobId != null || etapeCouranteDemande(demande.etapes as EtapeDemande[])?.cle === "rendu";
+  return { ...carte, etat: rendu ? "rendu_en_file" : "en_reecriture" };
 }

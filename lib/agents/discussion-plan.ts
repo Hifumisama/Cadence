@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, plans } from "../../db/schema";
+import { agentConversations, demandes, plans } from "../../db/schema";
 import type { Tx } from "../clips/clip-order";
 import { creerRun } from "./runs";
 import { ouvrirConversation } from "./service-conversation";
@@ -8,7 +8,9 @@ import { ERR, refusSiTacheActive } from "./service-shared";
 import type { MessageConversation, Resultat } from "./types";
 import { entreeIterationPlan } from "./context";
 import { traiterSortieDiscussion, type ContexteTourDiscussion } from "./discussion-output";
-import { ajouterCarteDiscussion, relireEtatPlanDiscussion, transitionAcceptation, type CarteDiscussion, type EtatPlanDiscussion } from "./discussion-card";
+import { ajouterCarteDiscussion, CARTE_PERIMEE, carteAvecDemande, relireEtatPlanDiscussion, transitionAcceptation, type CarteDiscussion, type EtatPlanDiscussion } from "./discussion-card";
+import { lancerDemandeIteration } from "../tasks/requests-iteration";
+import { lireContexte } from "../tasks/requests-shared";
 
 export const SKILL_DISCUSSION_PLAN = "discussion-plan";
 export type OptionsTourDiscussion = { essaiNumero?: number; montrerEssai?: boolean };
@@ -119,16 +121,38 @@ export async function accepterCarteDiscussion(uuid: string, carteId: string): Pr
   return db.transaction(async (tx) => {
     const [fil] = await filDiscussion(tx, uuid);
     if (!fil || fil.cibleId == null) return ERR("Discussion introuvable.");
-    const carte = fil.cartesDiscussion.find((c) => c.id === carteId);
-    if (!carte) return ERR("Cette carte n’est plus dans la discussion.");
+    const stockee = fil.cartesDiscussion.find((c) => c.id === carteId);
+    if (!stockee) return ERR("Cette carte n’est plus dans la discussion.");
+    const [precedente] = stockee.demandeId != null ? await tx.select().from(demandes).where(eq(demandes.id, stockee.demandeId)) : [];
+    const carte = carteAvecDemande(stockee, precedente);
     if (carte.etat === "perimee" || carte.etat === "remplacee") return ERR(carte.erreur ?? "Cette carte a été remplacée.");
     if (carte.etat !== "proposee" && carte.etat !== "echec") return { ok: true, carte };
+    if (carte.etat === "echec" && fil.cartesDiscussion.some((c) => c.etat === "proposee")) return ERR("Une carte plus récente attend ta décision.");
     const courant = await relireEtatPlanDiscussion(tx, fil.cibleId);
     if (!courant) return ERR("Plan introuvable.");
-    const suivante = transitionAcceptation(carte, courant);
+    const apres = precedente ? lireContexte(precedente).carteDiscussion?.apres : undefined;
+    const suivante = transitionAcceptation(carte, courant, apres);
+    if (suivante.etat === "acceptee") {
+      const { description, dureeSecondes, references, reglages } = carte.decisions;
+      const resume = [
+        description ? `Intention : ${description.slice(0, 200)}${description.length > 200 ? "…" : ""}` : "",
+        dureeSecondes != null ? `Durée : ${dureeSecondes} s` : "",
+        references?.ajouter.length ? `Ajouter ${references.ajouter.join(", ")}` : "",
+        references?.retirer.length ? `Retirer ${references.retirer.join(", ")}` : "",
+        reglages?.creativite ? (reglages.creativite === "extreme" ? "Temps fort" : "Mise en scène normale") : "",
+      ].filter(Boolean).join(" · ");
+      const raisons = Object.values(carte.raisons).join(" ");
+      const relance = await lancerDemandeIteration(fil.uuid, {
+        retour: `${resume}. ${raisons}`.trim().slice(0, 800),
+        depuisNumero: carte.essaiNumero,
+        carte: { decisions: carte.decisions, suivi: { id: carte.id, observe: carte.observe, ...(apres ? { apres, reprendreRendu: true } : {}) } },
+      }, tx);
+      if (!relance.ok) return relance;
+      suivante.demandeId = relance.demandeId;
+    }
     await tx.update(agentConversations).set({ cartesDiscussion: fil.cartesDiscussion.map((c) => c.id === carteId ? suivante : c), updatedAt: new Date() })
       .where(eq(agentConversations.id, fil.id));
-    if (suivante.etat === "perimee") return ERR(suivante.erreur!);
+    if (suivante.etat === "perimee") return ERR(CARTE_PERIMEE);
     return { ok: true, carte: suivante };
   });
 }

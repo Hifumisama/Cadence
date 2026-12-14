@@ -8,6 +8,7 @@ import { langueDesDialogues } from "./dialogue-language";
 import { cheminAssetMedia, MEDIA_ROOT } from "../media";
 import { briefDepuisPlan, type OptionsBrief, type PersonnageEntree, type ReferenceEntree, type ResultatBrief } from "./brief";
 import { creativiteDuPlan, type Creativite } from "./settings";
+import type { Tx } from "../clips/clip-order";
 
 /** The absolute path of a file under MEDIA_ROOT if it exists, otherwise null. */
 function cheminSiExiste(relatif: string): string | null {
@@ -34,10 +35,11 @@ export async function referencesApresDecisions(
   projectId: number,
   planUuid: string,
   ops: { ajouter?: string[]; retirer?: string[] },
+  d: typeof db | Tx = db,
 ): Promise<{ codes: string[]; inconnus: string[]; pasDesImages: string[]; sansImage: string[] } | null> {
-  const [plan] = await db.select({ id: plans.id }).from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, projectId)));
+  const [plan] = await d.select({ id: plans.id }).from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, projectId)));
   if (!plan) return null;
-  const actuelles = await db
+  const actuelles = await d
     .select({ type: planRefs.type, code: assets.code, fichier: assets.fichier })
     .from(planRefs)
     .innerJoin(assets, eq(assets.id, planRefs.assetId))
@@ -45,7 +47,7 @@ export async function referencesApresDecisions(
   const retires = new Set(ops.retirer ?? []);
   const gardees = actuelles.filter((r) => r.type !== "audio" && !retires.has(r.code));
   const voulus = [...new Set(ops.ajouter ?? [])].filter((c) => !gardees.some((g) => g.code === c));
-  const ajoutes = voulus.length ? await db.select({ code: assets.code, type: assets.type, fichier: assets.fichier }).from(assets).where(and(eq(assets.projectId, projectId), inArray(assets.code, voulus))) : [];
+  const ajoutes = voulus.length ? await d.select({ code: assets.code, type: assets.type, fichier: assets.fichier }).from(assets).where(and(eq(assets.projectId, projectId), inArray(assets.code, voulus))) : [];
   const inconnus = voulus.filter((c) => !ajoutes.some((a) => a.code === c));
   const pasDesImages = ajoutes.filter((a) => a.type === "voix").map((a) => a.code);
   const finales = [...gardees, ...ajoutes.filter((a) => !pasDesImages.includes(a.code))];

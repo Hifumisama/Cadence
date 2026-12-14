@@ -111,9 +111,9 @@ async function trouver(projectId: number, portee: Portee, cibleId: number | null
   return c ?? null;
 }
 
-export async function conversationParUuid(uuid: string): Promise<ConversationRow | null> {
+export async function conversationParUuid(uuid: string, d: typeof db | Transaction = db): Promise<ConversationRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(uuid)) return null;
-  const [c] = await db.select().from(agentConversations).where(eq(agentConversations.uuid, uuid));
+  const [c] = await d.select().from(agentConversations).where(eq(agentConversations.uuid, uuid));
   return c ?? null;
 }
 

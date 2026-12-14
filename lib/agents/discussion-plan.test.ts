@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { getTableColumns } from "drizzle-orm";
+import { join, relative, resolve } from "node:path";
 import { db } from "../../db";
 import { agentConversations, plans } from "../../db/schema";
 import { accepterCarteDiscussion, envoyerTourDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
 import type { CarteDiscussion } from "./discussion-card";
+import { genererReecriturePlan } from "./service-clips";
+import { MEDIA_ROOT } from "../media";
 
 const uuid = "eaf14651-d5c7-49bd-8840-53362d13c72e";
 const fil = {
@@ -99,12 +102,45 @@ test("l’acceptation verrouille le plan, marque la carte périmée et refuse le
 });
 
 test("un échec peut être repris, un double clic sur la carte acceptée ne la modifie plus", async (t) => {
-  const acceptee: CarteDiscussion = { ...carte, etat: "acceptee", erreur: undefined };
+  const acceptee: CarteDiscussion = { ...carte, etat: "acceptee", erreur: undefined, demandeId: 7 };
   simulerRequetes(t, [
     [verrouFil, [versLigneFil([{ ...carte, etat: "echec", erreur: "Échec de la réécriture." }])]], [/from "plans".*for update$/, [[plan.description, 6, null]]],
-    [/from "plan_refs".*for update/, []], [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /"etat":"acceptee"/)],
-    [verrouFil, [versLigneFil([acceptee])]],
+    [/from "plan_refs".*for update/, []],
+    [/from "agent_conversations".*"uuid" = /, [ligneFil]], [/pg_advisory_xact_lock/, []], [/from "demandes"/, []],
+    [/insert into "demandes"/, [[7, uuid]], (p) => {
+      const etapes = p.map(String).find((v) => v.includes('"cle":"agent"'));
+      assert.deepEqual(JSON.parse(etapes!).map((e: { statut: string }) => e.statut), ["fait", "a_venir", "a_venir"]);
+      const contexte = p.map(String).find((v) => v.includes('"decisionsARecompiler"'));
+      assert.deepEqual(JSON.parse(contexte!).decisionsARecompiler, carte.decisions);
+      assert.match(contexte!, /Laisser un silence/);
+    }],
+    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /"etat":"acceptee"/)],
+    [verrouFil, [versLigneFil([acceptee])]], [/from "demandes"/, []],
   ]);
   assert.deepEqual(await accepterCarteDiscussion(uuid, carte.id), { ok: true, carte: acceptee });
   assert.deepEqual(await accepterCarteDiscussion(uuid, carte.id), { ok: true, carte: acceptee });
+});
+
+test("le chef opérateur reçoit les décisions de la carte, même si la discussion concernait un ancien essai", async (t) => {
+  const courte = [...ligneFil];
+  courte[5] = "courte";
+  const fichier = relative(join(MEDIA_ROOT, "assets"), resolve("package.json"));
+  const decisions = {
+    description: "Avril ouvre les yeux et laisse son regard errer avant de fixer la porte.",
+    dureeSecondes: 8, references: { ajouter: ["LOC_clinique"], retirer: ["LOC_chambre"] }, reglages: { creativite: "extreme" },
+  };
+  simulerRequetes(t, [
+    [/from "agent_conversations"/, [courte]], [/from "agent_runs"/, []],
+    [/from "plans"/, [[uuid]]], [/from "plans"/, [[42]]], [/from "plan_refs"/, [["picture", "LOC_chambre", fichier]]],
+    [/from "assets"/, [["LOC_clinique", "decor", fichier]]],
+    [/from "propositions"/, []], [/update "propositions"/, []], [/insert into "propositions"/, [[71]]], [/update "agent_conversations"/, []],
+    [/insert into "agent_runs"/, [[19, uuid]], (p) => {
+      assert.equal(p[0], "plan-h3ir");
+      const e = JSON.parse(String(p.find((v) => typeof v === "string" && v.includes('"planUuid"'))));
+      assert.deepEqual(e, { planUuid: uuid, shots: null, creativity: null, description: decisions.description, dureeSecondes: 8, references: decisions.references, reglagesPlan: decisions.reglages });
+    }],
+    [/update "propositions"/, []], [/from "propositions"/, [[uuid]]],
+  ]);
+  const r = await db.transaction((tx) => genererReecriturePlan(uuid, { consigne: "Carte d’intention", decisions, depuisCarte: true, depuisNumero: 2, demandeId: 7 }, tx));
+  assert.deepEqual(r, { ok: true, propositionUuid: uuid, runUuid: uuid });
 });

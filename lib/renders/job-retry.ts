@@ -46,7 +46,7 @@ export async function creerJobRelance(
     sourceJobId = (retenu ?? dernier)?.id ?? null;
   }
 
-  await exec.insert(jobs).values({
+  const [job] = await exec.insert(jobs).values({
     planId: plan.id,
     statut: "en_attente",
     tentative: 1,
@@ -62,7 +62,7 @@ export async function creerJobRelance(
     depuisNumeroRendu: options.depuisNumero ?? null,
     alertesIteration: options.alertesIteration?.length ? options.alertesIteration : null,
     demandeId: options.demandeId ?? null,
-  });
+  }).returning({ jobId: jobs.id, numeroRendu: jobs.numeroRendu });
 
   // A new attempt puts a « ready to upscale » clip back into iteration (clip sheet 2026-10-12); only the upscale of the kept attempt
   // (`garderPret`) leaves the marker in place.
@@ -75,6 +75,7 @@ export async function creerJobRelance(
       updatedAt: new Date(),
     })
     .where(eq(plans.id, plan.id));
+  return job!;
 }
 
 /** A clip seed: an integer of 15 digits at most (safe as a JavaScript number, accepted by the seed nodes). */
