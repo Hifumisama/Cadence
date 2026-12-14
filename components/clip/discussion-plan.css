@@ -1,0 +1,261 @@
+.discussion-plan-layout.is-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 430px);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.discussion-plan[open] {
+  position: sticky;
+  inset: auto;
+  top: var(--discussion-barre, 84px);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  height: calc(100dvh - var(--discussion-barre, 84px) - 16px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.discussion-plan-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.discussion-plan-entete {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 7px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.discussion-plan h2,
+.discussion-plan h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.discussion-plan-entete p {
+  margin: 3px 0 0;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.discussion-plan .btn {
+  white-space: normal;
+}
+
+.discussion-plan-fermer {
+  padding: 5px;
+}
+
+.discussion-plan-contexte {
+  flex-shrink: 0;
+  max-height: min(25dvh, 185px);
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.discussion-plan-contexte summary {
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.discussion-plan-contexte ul {
+  margin: 7px 0 0;
+  padding-left: 18px;
+}
+
+.discussion-plan a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.discussion-plan-flux {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+}
+
+.discussion-plan-tour {
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+  overflow-wrap: anywhere;
+}
+
+.discussion-plan-tour.is-user {
+  align-self: flex-end;
+  max-width: 90%;
+  background: var(--surface-3);
+}
+
+.discussion-plan-tour > p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.discussion-plan-carte {
+  display: grid;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.discussion-plan-carte header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px 10px;
+}
+
+.discussion-plan-carte header span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.discussion-plan-carte:is([data-etat="acceptee"], [data-etat="en_reecriture"], [data-etat="rendu_en_file"], [data-etat="appliquee"]) header span {
+  color: var(--or-glow);
+}
+
+.discussion-plan-carte:is([data-etat="echec"], [data-etat="perimee"]) header span,
+.discussion-plan-erreur {
+  color: var(--ecarlate-glow);
+}
+
+.discussion-plan-carte dl,
+.discussion-plan-carte dd,
+.discussion-plan-note,
+.discussion-plan-erreur {
+  margin: 0;
+}
+
+.discussion-plan-carte dl > div {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.discussion-plan-carte dt {
+  font-weight: 650;
+}
+
+.discussion-plan-carte dd {
+  margin-top: 5px;
+  white-space: pre-wrap;
+}
+
+.discussion-plan-note {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.discussion-plan-carte footer .btn {
+  margin-top: 7px;
+}
+
+.discussion-plan-saisie {
+  flex-shrink: 0;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.discussion-plan-essai,
+.discussion-plan-essai label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.discussion-plan-essai select,
+.discussion-plan-envoi textarea {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.discussion-plan-envoi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: end;
+}
+
+.discussion-plan-envoi textarea {
+  width: 100%;
+  max-height: 24dvh;
+  resize: vertical;
+  font: inherit;
+}
+
+@media (max-width: 1300px) {
+  .discussion-plan-layout.is-open .tm-poste {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .discussion-plan-layout.is-open {
+    display: block;
+  }
+
+  body:has(.discussion-plan:modal) {
+    overflow: hidden;
+  }
+
+  .discussion-plan[open] {
+    position: fixed;
+    inset: var(--discussion-haut, 0) 0 auto;
+    height: var(--discussion-hauteur, 100dvh);
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .discussion-plan-saisie {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .discussion-plan-envoi textarea,
+  .discussion-plan-essai select {
+    font-size: 16px;
+  }
+
+  .discussion-plan-fermer {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

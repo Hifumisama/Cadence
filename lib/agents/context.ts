@@ -693,14 +693,14 @@ export async function entreeIterationPlan(
     { type: "plan", libelle: `Plan · ${p.titre}${discussion ? (aUneFiche ? " · fiche actuelle" : "") : " · prompt actuel (six sections)"}`, ref: p.uuid },
     { type: "registre", libelle: `Registre : ${registre.length} asset${registre.length > 1 ? "s" : ""} à citer en référence` },
     ...(discussion ? (rendu ? [{
-      type: "plan" as const, libelle: `Essai n°${rendu.numero} · ${importe ? "importé" : "généré"}`, ref: p.uuid,
+      type: "plan" as const, libelle: `Essai n°${rendu.numero} · ${importe ? "importé" : "généré"}`, ref: p.uuid, renduId: rendu.id,
     }] : []) : [{
       type: "plan",
       libelle: avecPlanche && rendu
         ? `Rendu ${importe ? "importé" : "généré"} du ${(rendu.finishedAt ?? rendu.createdAt).toLocaleString("fr-FR")} · planche de vignettes (une par seconde), extraite à l'exécution`
         : "Sans planche de vignettes : la consigne et la fiche actuelle seulement",
     } as const]),
-    { type: "registre", libelle: `${refs.length} référence${refs.length > 1 ? "s" : ""} du plan` },
+    { type: discussion ? "plan" : "registre", libelle: `${discussion ? references.length : refs.length} référence${(discussion ? references.length : refs.length) > 1 ? "s" : ""} du plan`, ...(discussion ? { ref: p.uuid } : {}) },
     ...(historique.length ? [{ type: "plan" as const, libelle: `${historique.length} correction${historique.length > 1 ? "s" : ""} déjà tentée${historique.length > 1 ? "s" : ""} sur ce plan` }] : []),
     ...(avant ? [{ type: "plan" as const, libelle: `Plan précédent · ${avant.titre} (lecture seule, pour le raccord)`, ref: avant.uuid }] : []),
     ...(apres ? [{ type: "plan" as const, libelle: `Plan suivant · ${apres.titre} (lecture seule, pour le raccord)`, ref: apres.uuid }] : []),
@@ -716,6 +716,7 @@ export async function entreeIterationPlan(
       ...(!rendu ? ["Aucun essai terminé."] : []),
       ...(rendu && !rendu.prompt ? ["Prompt de l’essai indisponible."] : []),
       ...(rendu && !avecPlanche ? ["Vignettes de l’essai non jointes."] : []),
+      ...(refs.some((r) => r.type === "audio") ? ["Références audio non transmises."] : []),
       ...(discussion && (avant || apres) ? ["Raccords résumés à la fin du plan précédent et au début du suivant."] : []),
     ],
     entree: {

@@ -318,6 +318,7 @@ export type ContexteUtilise = {
   type: "brief" | "projet" | "episode" | "plan" | "asset" | "registre";
   libelle: string;
   ref?: string;
+  renduId?: number;
 };
 
 /** A neighbouring clip whose rank changes because of an insertion (review: "the following

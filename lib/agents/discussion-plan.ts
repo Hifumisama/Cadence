@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db";
-import { agentConversations, demandes, plans } from "../../db/schema";
+import { agentConversations, agentRuns, demandes, plans } from "../../db/schema";
 import type { Tx } from "../clips/clip-order";
 import { creerRun } from "./runs";
-import { ouvrirConversation } from "./service-conversation";
+import { conversationParUuid, ouvrirConversation } from "./service-conversation";
 import { ERR, refusSiTacheActive } from "./service-shared";
 import type { MessageConversation, Resultat } from "./types";
 import { entreeIterationPlan } from "./context";
@@ -15,6 +15,12 @@ import { lireContexte } from "../tasks/requests-shared";
 export const SKILL_DISCUSSION_PLAN = "discussion-plan";
 export type OptionsTourDiscussion = { essaiNumero?: number; montrerEssai?: boolean };
 type MessageDiscussion = MessageConversation & { discussion?: { contexte: ContexteTourDiscussion; carteId?: string } };
+export type VueDiscussionPlan = {
+  uuid: string;
+  messages: MessageDiscussion[];
+  cartes: (CarteDiscussion & { renduId?: number; numeroRendu?: number })[];
+  tour: { statut: typeof agentRuns.$inferSelect["statut"]; erreur: string | null } | null;
+};
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE = 4_000;
 const MAX_HISTORIQUE = 8_000;
@@ -155,4 +161,23 @@ export async function accepterCarteDiscussion(uuid: string, carteId: string): Pr
     if (suivante.etat === "perimee") return ERR(CARTE_PERIMEE);
     return { ok: true, carte: suivante };
   });
+}
+
+export async function lireDiscussionPlan(uuid: string): Promise<VueDiscussionPlan | null> {
+  const fil = await conversationParUuid(uuid);
+  if (!fil || fil.profondeur !== "discussion" || fil.portee !== "plan") return null;
+  const messages = fil.messages as MessageDiscussion[];
+  const ids = fil.cartesDiscussion.flatMap((c) => c.demandeId != null ? [c.demandeId] : []);
+  const [lignes, [tour]] = await Promise.all([
+    ids.length ? db.select().from(demandes).where(inArray(demandes.id, ids)) : [],
+    messages.length ? db.select({ statut: agentRuns.statut, erreur: agentRuns.erreur }).from(agentRuns)
+      .where(and(eq(agentRuns.conversationId, fil.id), eq(agentRuns.skill, SKILL_DISCUSSION_PLAN))).orderBy(desc(agentRuns.id)).limit(1) : [],
+  ]);
+  const parId = new Map(lignes.map((d) => [d.id, d]));
+  const cartes = fil.cartesDiscussion.map((c) => {
+    const demande = c.demandeId != null ? parId.get(c.demandeId) : undefined;
+    const ctx = demande ? lireContexte(demande) : null;
+    return { ...carteAvecDemande(c, demande), renduId: ctx?.jobId, numeroRendu: ctx?.numeroRendu };
+  });
+  return { uuid, messages, cartes, tour: tour ?? null };
 }
