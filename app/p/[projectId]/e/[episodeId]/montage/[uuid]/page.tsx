@@ -20,6 +20,7 @@ import { PelliculePlans, type CadrePlan } from "@/components/clip/ClipsFilmstrip
 import { PlateauEssais, type EssaiCarte } from "@/components/clip/AttemptsBoard";
 import { IntentionPlan } from "@/components/clip/ClipIntention";
 import { BoutonDiscussionPlan, DiscussionPlanProvider } from "@/components/clip/DiscussionPlan";
+import { lireSuiviCarteDiscussion } from "@/lib/agents/discussion-plan";
 import { iterationDuPlan, iterationEnAttenteDuPlan } from "@/lib/tasks/requests-iteration";
 import { CartePrompt } from "@/components/clip/PromptCard";
 import { TiroirPlan } from "@/components/clip/ClipDrawer";
@@ -206,7 +207,7 @@ export default async function PlanPage({
   // What the server knows about the attempt in progress; the board then reads its progress LIVE from the tasks (useTaches), without reloading the page.
   const suiviEnCours = vueEnCours ?? enFile;
   // The clip's iteration (in progress or queued): its instruction is visible from the start, before the attempt even exists.
-  const iteration = await iterationDuPlan(plan.id);
+  const [iteration, suiviCarte] = await Promise.all([iterationDuPlan(plan.id), lireSuiviCarteDiscussion(plan.id)]);
   const enCours = suiviEnCours
     ? {
         jobId: suiviEnCours.id,
@@ -352,7 +353,7 @@ export default async function PlanPage({
     <div className="tm">
       <SuiviRendus planUuid={plan.uuid} jobs={jobHistory.map((j) => ({ id: j.id, statut: j.statut }))} />
 
-      <DiscussionPlanProvider key={plan.id} planId={plan.id} cible={`Plan ${position}${scene ? ` · ${scene.titre}` : ""} · ${plan.titre}`}
+      <DiscussionPlanProvider key={plan.id} planId={plan.id} suiviInitial={suiviCarte} cible={`Plan ${position}${scene ? ` · ${scene.titre}` : ""} · ${plan.titre}`}
         baseHref={baseHref} registreHref={`/p/${pid}/assets`} essais={trierEssais(lisibles).map(({ id, numeroRendu }) => ({ id, numero: numeroRendu }))}
         essaiInitial={principal?.numeroRendu} nomsReferences={Object.fromEntries(assetsPicker.map((a) => [a.code, a.libelle]))}>
       {estBrouillon ? (
