@@ -7,22 +7,23 @@ import { appliquerProposition } from "./proposal-db";
 import { SKILL_REFERENCES_PLAN } from "./references-clip";
 import { ecrireReferencesDuSkill } from "../h3ir/preparation-db";
 import { ConversationRow } from "./service-conversation";
+import type { Db } from "./appliers/common";
 
 // --- proposal ------------------------------------------------------------
 
-export async function nouvelleProposition(conv: ConversationRow, p: { skill: string; consigne: string; contexte: unknown[]; parentId?: number | null; retour?: string | null; lot?: boolean }): Promise<number> {
+export async function nouvelleProposition(conv: ConversationRow, p: { skill: string; consigne: string; contexte: unknown[]; parentId?: number | null; retour?: string | null; lot?: boolean }, d: Db = db): Promise<number> {
   // A single current proposal: the previous one, if it is still waiting, is rejected — and if
   // it is still in generation, its tasks (a batch has several) are stopped.
-  const enCours = await db
+  const enCours = await d
     .select({ id: propositions.id })
     .from(propositions)
     .where(and(eq(propositions.conversationId, conv.id), eq(propositions.statut, "en_generation")));
-  await annulerRunsDePropositions(db, enCours.map((x) => x.id));
-  await db
+  await annulerRunsDePropositions(d, enCours.map((x) => x.id));
+  await d
     .update(propositions)
     .set({ statut: "annulee" })
     .where(and(eq(propositions.conversationId, conv.id), inArray(propositions.statut, ["en_generation", "prete"])));
-  const [prop] = await db
+  const [prop] = await d
     .insert(propositions)
     .values({
       conversationId: conv.id,
@@ -37,7 +38,7 @@ export async function nouvelleProposition(conv: ConversationRow, p: { skill: str
       lot: p.lot ?? false,
     })
     .returning({ id: propositions.id });
-  await db.update(agentConversations).set({ propositionId: prop!.id, consigne: p.consigne, etape: "proposition", updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
+  await d.update(agentConversations).set({ propositionId: prop!.id, consigne: p.consigne, etape: "proposition", updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
   return prop!.id;
 }
 

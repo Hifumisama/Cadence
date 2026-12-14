@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "required": ["reponse"],
+  "additionalProperties": false,
+  "properties": {
+    "reponse": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A brief reply in French, grounded in the shot and the discussion."
+    },
+    "carte": {
+      "description": "Optional intent card with only changed fields: intention, dureeSecondes, references, tempsFort. Each field has valeur and raison. Omit when the decision is still open."
+    }
+  }
+}

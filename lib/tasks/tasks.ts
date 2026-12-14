@@ -22,6 +22,7 @@ export const LIBELLE_SKILL: Record<string, string> = {
   "accessoiriste": "Choix des références d'un plan",
   "assets-manquants": "Assets manquants d'un plan",
   "assistant-realisateur": "Correction après visionnage",
+  "discussion-plan": "Discussion du plan",
   scenarios: "Scénarios des épisodes",
   registre: "Registre d'assets",
   fiches: "Fiches de plan",

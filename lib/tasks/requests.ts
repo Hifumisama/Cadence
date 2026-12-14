@@ -1,6 +1,7 @@
 import { ERREUR_ANNULEE } from "./cancellation";
 import type { DecisionsAffichees, DecisionsIteration, PlaceScene } from "../agents/types";
 import type { DecisionIteration } from "../clips/clip-sheet";
+import type { EtatPlanDiscussion } from "../agents/discussion-card";
 
 /** `en_attente` (2026-11-09, docs/PLAN_FILE_CONSIGNES.md): an iteration posted while another holds the place. It does not yet post any task; its instruction
  * remains editable; the pilot makes it `en_cours` when no iteration is in progress any more (the oldest first). */
@@ -19,6 +20,12 @@ export type EtapeDemande = { cle: string; libelle: string; statut: StatutEtapeDe
 export const etapesIterationPlan = (): EtapeDemande[] => ETAPES_ITERATION_PLAN.map((e, i) => ({ cle: e.cle, libelle: e.libelle, statut: i === 0 ? ("en_cours" as const) : ("a_venir" as const) }));
 /** The steps of a waiting iteration: none has started. */
 export const etapesIterationEnAttente = (): EtapeDemande[] => ETAPES_ITERATION_PLAN.map((e) => ({ cle: e.cle, libelle: e.libelle, statut: "a_venir" as const }));
+
+export function etapesIterationCarte(enAttente: boolean, reprendreRendu = false): EtapeDemande[] {
+  const etapes = avancerEtapes(etapesIterationEnAttente(), "agent", "fait", reprendreRendu ? ["reecriture"] : [])
+    .map((e) => e.cle === "agent" ? { ...e, libelle: "Décisions de la carte" } : e);
+  return enAttente ? etapes.map((e) => e.statut === "en_cours" ? { ...e, statut: "a_venir" } : e) : etapes;
+}
 
 /** « Itérer » that adds references without an image or creates missing assets (wave 4a): the steps `assets`, `prompts` and `images` are inserted between
  * the agent and the recompilation, which only leaves once all the images are there. `assetsCrees`: the number of assets created (0: the step is passed). Pure;
@@ -50,6 +57,7 @@ export type ContexteIteration = {
   decisions?: DecisionsAffichees | null;
   /** The decisions TO RECOMPILE (references added included, assets created included), kept while the images are awaited. */
   decisionsARecompiler?: DecisionsIteration;
+  carteDiscussion?: { id: string; observe: EtatPlanDiscussion; apres?: EtatPlanDiscussion; reprendreRendu?: boolean };
   /** Assets created, prompts and images expected before the recompilation (same mechanism as a clip's sheet). */
   preparation?: { assetsCrees?: string[]; promptsPropositionUuid?: string; imagesLancees?: string[] };
   /** What the agent reported (decisions, low confidence): kept on the attempt with the application's notes. */

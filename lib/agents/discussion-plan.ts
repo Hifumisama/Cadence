@@ -1,0 +1,183 @@
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { db } from "../../db";
+import { agentConversations, agentRuns, demandes, plans } from "../../db/schema";
+import type { Tx } from "../clips/clip-order";
+import { creerRun } from "./runs";
+import { conversationParUuid, ouvrirConversation } from "./service-conversation";
+import { ERR, refusSiTacheActive } from "./service-shared";
+import type { MessageConversation, Resultat } from "./types";
+import { entreeIterationPlan } from "./context";
+import { traiterSortieDiscussion, type ContexteTourDiscussion } from "./discussion-output";
+import { ajouterCarteDiscussion, CARTE_PERIMEE, carteAvecDemande, relireEtatPlanDiscussion, transitionAcceptation, type CarteDiscussion, type EtatPlanDiscussion } from "./discussion-card";
+import { lancerDemandeIteration } from "../tasks/requests-iteration";
+import { lireContexte } from "../tasks/requests-shared";
+
+export const SKILL_DISCUSSION_PLAN = "discussion-plan";
+export type OptionsTourDiscussion = { essaiNumero?: number; montrerEssai?: boolean };
+type MessageDiscussion = MessageConversation & { discussion?: { contexte: ContexteTourDiscussion; carteId?: string } };
+export type VueDiscussionPlan = {
+  uuid: string;
+  messages: MessageDiscussion[];
+  cartes: (CarteDiscussion & { renduId?: number; numeroRendu?: number })[];
+  tour: { statut: typeof agentRuns.$inferSelect["statut"]; erreur: string | null } | null;
+};
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_MESSAGE = 4_000;
+const MAX_HISTORIQUE = 8_000;
+
+function historiqueDiscussion(messages: MessageDiscussion[], cartes: CarteDiscussion[]) {
+  const historique: { role: string; contenu: string; carte?: unknown }[] = [];
+  let total = 0;
+  const cartesParId = new Map(cartes.map((carte) => [carte.id, carte]));
+  for (const message of [...messages].reverse()) {
+    const carteId = message.discussion?.carteId;
+    const carte = carteId ? cartesParId.get(carteId) : undefined;
+    const tour = { role: message.role, contenu: message.content, ...(carte ? { carte: { decisions: carte.decisions, raisons: carte.raisons, etat: carte.etat } } : {}) };
+    total += JSON.stringify(tour).length;
+    if (total > MAX_HISTORIQUE) break;
+    historique.unshift(tour);
+  }
+  return historique;
+}
+
+export async function ouvrirDiscussionPlan(planId: number) {
+  const [plan] = await db.select({ projectId: plans.projectId }).from(plans).where(eq(plans.id, planId));
+  if (!plan) return ERR("Plan introuvable.");
+  return ouvrirConversation(plan.projectId, "plan", { id: planId }, "discussion");
+}
+
+function filDiscussion(tx: Tx, uuid: string) {
+  return tx.select().from(agentConversations).where(and(
+    eq(agentConversations.uuid, uuid),
+    eq(agentConversations.portee, "plan"),
+    eq(agentConversations.profondeur, "discussion"),
+  )).for("update");
+}
+
+export async function nouvelleDiscussionPlan(planId: number): Promise<Resultat<{ conversationUuid: string }>> {
+  const ouverte = await ouvrirDiscussionPlan(planId);
+  if (!ouverte.ok) return ouverte;
+  return db.transaction(async (tx) => {
+    const [fil] = await filDiscussion(tx, ouverte.conversationUuid);
+    if (!fil) return ERR("Discussion introuvable.");
+    const refus = await refusSiTacheActive(fil.id, "Un tour est déjà en cours. Attends la réponse.", ["tour"], tx);
+    if (refus) return refus;
+    await tx.update(agentConversations).set({ messages: [], cartesDiscussion: [], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
+    return { ok: true, conversationUuid: fil.uuid };
+  });
+}
+
+export async function envoyerTourDiscussion(uuid: string, texte: string, options: OptionsTourDiscussion = {}): Promise<Resultat<{ runUuid: string }>> {
+  if (!UUID.test(uuid)) return ERR("Discussion introuvable.");
+  const content = texte.trim();
+  if (!content) return ERR("Le message est vide.");
+  if (content.length > MAX_MESSAGE) return ERR("Message trop long (4 000 caractères au plus).");
+  if (options.essaiNumero != null && (!Number.isSafeInteger(options.essaiNumero) || options.essaiNumero < 1 || options.essaiNumero > 2_147_483_647)) return ERR("Numéro d’essai invalide.");
+  return db.transaction(async (tx) => {
+    const [fil] = await filDiscussion(tx, uuid);
+    if (!fil || fil.cibleId == null) return ERR("Discussion introuvable.");
+    const refus = await refusSiTacheActive(fil.id, "Un tour est déjà en cours. Attends la réponse.", ["tour"], tx);
+    if (refus) return refus;
+    const [plan] = await tx.select({ uuid: plans.uuid }).from(plans).where(and(eq(plans.id, fil.cibleId), eq(plans.projectId, fil.projectId)));
+    if (!plan) return ERR("Plan introuvable.");
+    const message = { role: "user", content, at: new Date().toISOString() } satisfies MessageConversation;
+    const precedent = fil.messages as MessageDiscussion[];
+    const historique = historiqueDiscussion(precedent, fil.cartesDiscussion);
+    const contexte = await entreeIterationPlan(tx, fil.projectId, plan.uuid, content, null, options.montrerEssai === true, { essaiNumero: options.essaiNumero });
+    if ("erreur" in contexte) return ERR(contexte.erreur);
+    const sources: ContexteTourDiscussion = {
+      sources: contexte.contexte,
+      omissions: [...contexte.omissions, ...(historique.length < precedent.length ? ["Les messages les plus anciens ont été omis."] : [])],
+      essaiNumero: contexte.essaiNumero,
+    };
+    const run = await creerRun(tx, {
+      skill: SKILL_DISCUSSION_PLAN, but: "tour", projectId: fil.projectId, conversationId: fil.id,
+      entree: { ...contexte.entree, retourVisionnage: undefined, historiqueDiscussion: historique, message: content },
+      options: { contexteDiscussion: sources, observe: contexte.observe },
+      libelleSousTache: "Discussion du plan",
+    });
+    await tx.update(agentConversations).set({ messages: [...precedent, message], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
+    return { ok: true, runUuid: run.uuid };
+  });
+}
+
+export async function enregistrerTourDiscussion(tx: Tx, run: { uuid: string; conversationId: number; entree: unknown; options: unknown }, sortie: unknown, vignettes?: number) {
+  const { reponse, carte } = traiterSortieDiscussion(sortie, run.entree);
+  const [fil] = await tx.select({ messages: agentConversations.messages, cartes: agentConversations.cartesDiscussion }).from(agentConversations)
+    .where(and(eq(agentConversations.id, run.conversationId), eq(agentConversations.profondeur, "discussion"))).for("update");
+  if (!fil) return;
+  const { contexteDiscussion: contexte, observe } = (run.options ?? {}) as { contexteDiscussion?: ContexteTourDiscussion; observe?: EtatPlanDiscussion };
+  const proposition: CarteDiscussion | null = carte && contexte && observe
+    ? { ...carte, id: run.uuid, observe, essaiNumero: contexte.essaiNumero, etat: "proposee" }
+    : null;
+  const message: MessageDiscussion = {
+    role: "assistant", content: reponse, at: new Date().toISOString(),
+    ...(contexte ? { discussion: { contexte: { ...contexte, vignettes }, carteId: proposition?.id } } : {}),
+  };
+  await tx.update(agentConversations).set({
+    messages: [...(fil.messages as MessageDiscussion[]), message],
+    ...(proposition ? { cartesDiscussion: ajouterCarteDiscussion(fil.cartes, proposition) } : {}),
+    updatedAt: new Date(),
+  })
+    .where(eq(agentConversations.id, run.conversationId));
+}
+
+export async function accepterCarteDiscussion(uuid: string, carteId: string): Promise<Resultat<{ carte: CarteDiscussion }>> {
+  if (!UUID.test(uuid)) return ERR("Discussion introuvable.");
+  return db.transaction(async (tx) => {
+    const [fil] = await filDiscussion(tx, uuid);
+    if (!fil || fil.cibleId == null) return ERR("Discussion introuvable.");
+    const stockee = fil.cartesDiscussion.find((c) => c.id === carteId);
+    if (!stockee) return ERR("Cette carte n’est plus dans la discussion.");
+    const [precedente] = stockee.demandeId != null ? await tx.select().from(demandes).where(eq(demandes.id, stockee.demandeId)) : [];
+    const carte = carteAvecDemande(stockee, precedente);
+    if (carte.etat === "perimee" || carte.etat === "remplacee") return ERR(carte.erreur ?? "Cette carte a été remplacée.");
+    if (carte.etat !== "proposee" && carte.etat !== "echec") return { ok: true, carte };
+    if (carte.etat === "echec" && fil.cartesDiscussion.some((c) => c.etat === "proposee")) return ERR("Une carte plus récente attend ta décision.");
+    const courant = await relireEtatPlanDiscussion(tx, fil.cibleId);
+    if (!courant) return ERR("Plan introuvable.");
+    const apres = precedente ? lireContexte(precedente).carteDiscussion?.apres : undefined;
+    const suivante = transitionAcceptation(carte, courant, apres);
+    if (suivante.etat === "acceptee") {
+      const { description, dureeSecondes, references, reglages } = carte.decisions;
+      const resume = [
+        description ? `Intention : ${description.slice(0, 200)}${description.length > 200 ? "…" : ""}` : "",
+        dureeSecondes != null ? `Durée : ${dureeSecondes} s` : "",
+        references?.ajouter.length ? `Ajouter ${references.ajouter.join(", ")}` : "",
+        references?.retirer.length ? `Retirer ${references.retirer.join(", ")}` : "",
+        reglages?.creativite ? (reglages.creativite === "extreme" ? "Temps fort" : "Mise en scène normale") : "",
+      ].filter(Boolean).join(" · ");
+      const raisons = Object.values(carte.raisons).join(" ");
+      const relance = await lancerDemandeIteration(fil.uuid, {
+        retour: `${resume}. ${raisons}`.trim().slice(0, 800),
+        depuisNumero: carte.essaiNumero,
+        carte: { decisions: carte.decisions, suivi: { id: carte.id, observe: carte.observe, ...(apres ? { apres, reprendreRendu: true } : {}) } },
+      }, tx);
+      if (!relance.ok) return relance;
+      suivante.demandeId = relance.demandeId;
+    }
+    await tx.update(agentConversations).set({ cartesDiscussion: fil.cartesDiscussion.map((c) => c.id === carteId ? suivante : c), updatedAt: new Date() })
+      .where(eq(agentConversations.id, fil.id));
+    if (suivante.etat === "perimee") return ERR(CARTE_PERIMEE);
+    return { ok: true, carte: suivante };
+  });
+}
+
+export async function lireDiscussionPlan(uuid: string): Promise<VueDiscussionPlan | null> {
+  const fil = await conversationParUuid(uuid);
+  if (!fil || fil.profondeur !== "discussion" || fil.portee !== "plan") return null;
+  const messages = fil.messages as MessageDiscussion[];
+  const ids = fil.cartesDiscussion.flatMap((c) => c.demandeId != null ? [c.demandeId] : []);
+  const [lignes, [tour]] = await Promise.all([
+    ids.length ? db.select().from(demandes).where(inArray(demandes.id, ids)) : [],
+    messages.length ? db.select({ statut: agentRuns.statut, erreur: agentRuns.erreur }).from(agentRuns)
+      .where(and(eq(agentRuns.conversationId, fil.id), eq(agentRuns.skill, SKILL_DISCUSSION_PLAN))).orderBy(desc(agentRuns.id)).limit(1) : [],
+  ]);
+  const parId = new Map(lignes.map((d) => [d.id, d]));
+  const cartes = fil.cartesDiscussion.map((c) => {
+    const demande = c.demandeId != null ? parId.get(c.demandeId) : undefined;
+    const ctx = demande ? lireContexte(demande) : null;
+    return { ...carteAvecDemande(c, demande), renduId: ctx?.jobId, numeroRendu: ctx?.numeroRendu };
+  });
+  return { uuid, messages, cartes, tour: tour ?? null };
+}

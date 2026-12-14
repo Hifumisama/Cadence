@@ -11,6 +11,7 @@ import { insererTrace } from "../lib/llm/traces";
 import { surveillerAnnulation } from "./cancellation";
 import { limiteur } from "./comfyui/limiter";
 import { postTraiterRun, surEchecRun } from "./agents/postProcessing";
+import { SKILL_DISCUSSION_PLAN } from "../lib/agents/discussion-plan";
 import { preparerEntree, type DepsPreparation } from "./agents/preparation";
 import { controleurPourSkill } from "../lib/llm/checks";
 import { SKILL_REFERENCES_PLAN, TEMPERATURE_REFERENCES_PLAN } from "../lib/agents/references-clip";
@@ -42,7 +43,7 @@ export async function tachesLlmEnAttente(): Promise<AgentRun[]> {
 }
 
 /** The skills of a conversation turn: the user is waiting in front of the screen (worker/admission.ts gives them the card first). */
-const SKILLS_INTERACTIFS: ReadonlySet<string> = new Set(["conversation-agent", "notes-entretien"]);
+const SKILLS_INTERACTIFS: ReadonlySet<string> = new Set(["conversation-agent", "notes-entretien", SKILL_DISCUSSION_PLAN]);
 export const estInteractif = (run: Pick<AgentRun, "skill">): boolean => SKILLS_INTERACTIFS.has(run.skill);
 
 /** A notes turn under a card decision makes no model call (`sansAppel`, worker/llm.ts below): it does not need the graphics card. */

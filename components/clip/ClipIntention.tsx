@@ -9,6 +9,7 @@ import { intentAffichee } from "@/lib/clips/intent";
 import { CONSIGNE_TEXTE_MODIFIE, EVENEMENT_ITERER_TEXTE } from "@/lib/clips/iteration-text";
 import { useBrouillon } from "@/components/clip/ClipDraft";
 import { DecisionsIteration } from "@/components/clip/DecisionsIteration";
+import { BoutonDiscussionPlan } from "@/components/clip/DiscussionPlan";
 import type { DecisionsAffichees } from "@/lib/agents/types";
 import type { EtatPlan } from "@/lib/clips/clip-sheet";
 
@@ -64,7 +65,7 @@ export function IntentionPlan({
   iterationEnCours,
 }: {
   /** The iteration of this clip waiting its turn in the queue: its directive can be corrected here until it starts. */
-  enAttente: { demandeId: number; consigne: string } | null;
+  enAttente: { demandeId: number; consigne: string; depuisCarte?: boolean } | null;
   /** The iteration of this clip in progress (agent, recompilation, render): its directive stays displayed until the end, even after leaving the page. */
   iterationEnCours: { consigne: string; etape: string | null } | null;
   projectId: number;
@@ -83,7 +84,7 @@ export function IntentionPlan({
 }) {
   const router = useRouter();
   const b = useBrouillon();
-  const [consigne, setConsigne] = useState(enAttente?.consigne ?? "");
+  const [consigne, setConsigne] = useState(enAttente && !enAttente.depuisCarte ? enAttente.consigne : "");
   const [montrer, setMontrer] = useState(false);
   const [phase, setPhase] = useState<Phase>("repos");
   const [vision, setVision] = useState<Vision>("fiche");
@@ -350,6 +351,7 @@ export function IntentionPlan({
           <button type="button" className="btn tm-btn-ligne" disabled={pending} onClick={validerOuRouvrir}>
             {libellePret}
           </button>
+          <BoutonDiscussionPlan />
           {hrefSuivant ? (
             <button type="button" className="btn tm-btn-ligne" onClick={() => router.push(hrefSuivant, { scroll: false })}>
               Plan suivant →
@@ -377,7 +379,7 @@ export function IntentionPlan({
         rows={3}
         value={consigne}
         placeholder={placeholder}
-        disabled={!aUnRendu || phase === "agent" || iterationEnCours != null}
+        disabled={!aUnRendu || phase === "agent" || iterationEnCours != null || enAttente?.depuisCarte}
         onChange={(e) => setConsigne(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -412,15 +414,18 @@ export function IntentionPlan({
       {enAttente ? (
         <>
           <p className="tm-base">
-            <b>Cette itération attend son tour</b> dans la file : tu peux encore corriger sa consigne, elle partira telle qu&rsquo;elle est à ce moment-là.
+            {enAttente.depuisCarte ? <b>La carte acceptée attend son tour.</b> : <>
+              <b>Cette itération attend son tour</b> dans la file : tu peux encore corriger sa consigne, elle partira telle qu&rsquo;elle est à ce moment-là.
+            </>}
           </p>
           <div className="tm-actions">
-            <button type="button" className="btn tm-btn-itere" disabled={pending || !texte || texte === enAttente.consigne} onClick={corrigerEnAttente}>
+            {!enAttente.depuisCarte && <button type="button" className="btn tm-btn-itere" disabled={pending || !texte || texte === enAttente.consigne} onClick={corrigerEnAttente}>
               Enregistrer la consigne
-            </button>
+            </button>}
             <button type="button" className="btn tm-btn-ligne" disabled={pending} onClick={retirerDeLaFile}>
               Retirer de la file
             </button>
+            <BoutonDiscussionPlan />
           </div>
         </>
       ) : (
@@ -428,6 +433,7 @@ export function IntentionPlan({
         <button type="button" className="btn tm-btn-itere" disabled={occupe || enCours || consigneAbsente} onClick={() => void iterer()} title={titreIterer}>
           {libelleIterer}
         </button>
+        <BoutonDiscussionPlan />
         <button type="button" className="btn tm-btn-ligne" disabled={occupe || enCours || !base} onClick={validerOuRouvrir}>
           {libellePret}
         </button>

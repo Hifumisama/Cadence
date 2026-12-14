@@ -18,6 +18,7 @@ import { preparerDepart } from "../h3ir/retouch";
 import { conversationParUuid } from "./service-conversation";
 import { CONSIGNE_FICHE, CONSIGNE_REFERENCES, ERR, refusSiTacheActive } from "./service-shared";
 import { nouvelleProposition } from "./service-proposals";
+import type { Db } from "./appliers/common";
 
 /** The clips of a scope (project, episode or a clip) that can be offered for writing their sheet, in
  * reading order, with what they already have: filled sections, references, render, lines of dialogue. A clip
@@ -250,9 +251,10 @@ export async function genererReecriturePlan(
   conversationUuid: string,
   /** `depuisNumero`: the attempt the user started from. When the decisions only touch the description, the instruction is played on THAT attempt's PROMPT
    * (skill `chef-operateur-retouche`, worker/h3ir.ts) instead of a recompilation; the skill may answer "refonte", and the compilation then takes over. */
-  options: { consigne: string; decisions: DecisionsIteration; demandeId?: number; depuisNumero?: number | null },
+  options: { consigne: string; decisions: DecisionsIteration; demandeId?: number; depuisNumero?: number | null; depuisCarte?: boolean },
+  d: Db = db,
 ): Promise<Resultat<{ propositionUuid: string; runUuid: string }>> {
-  const conv = await conversationParUuid(conversationUuid);
+  const conv = await conversationParUuid(conversationUuid, d);
   if (!conv) return ERR("Conversation introuvable.");
   if (conv.portee !== "plan" || conv.cibleId == null) return ERR("La réécriture d'un plan se demande depuis la page d'un plan.");
   const dec = options.decisions ?? {};
@@ -262,10 +264,10 @@ export async function genererReecriturePlan(
   const creativite = dec.reglages?.creativite && estCreativite(dec.reglages.creativite) ? dec.reglages.creativite : null;
   const reglagesPlan = creativite ? { creativite } : null;
   if (!description && duree == null && !references && !reglagesPlan) return ERR("L'agent n'a rien décidé de changer : rien à réécrire.");
-  { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur ce plan."); if (refus) return refus; }
-  const [p] = await db.select({ uuid: plans.uuid }).from(plans).where(eq(plans.id, conv.cibleId));
+  { const refus = await refusSiTacheActive(conv.id, "Une tâche de l'agent est déjà en cours sur ce plan.", undefined, d); if (refus) return refus; }
+  const [p] = await d.select({ uuid: plans.uuid }).from(plans).where(eq(plans.id, conv.cibleId));
   if (!p) return ERR("Plan introuvable.");
-  const finales = await referencesApresDecisions(conv.projectId, p.uuid, references ?? {});
+  const finales = await referencesApresDecisions(conv.projectId, p.uuid, references ?? {}, d);
   if (!finales) return ERR("Plan introuvable.");
   if (finales.inconnus.length) return ERR(`Références inconnues du registre : ${finales.inconnus.join(", ")}. Rien n'a été écrit.`);
   if (finales.pasDesImages.length) return ERR(`Ces assets ne sont pas des images : ${finales.pasDesImages.join(", ")}. Rien n'a été écrit.`);
@@ -273,17 +275,18 @@ export async function genererReecriturePlan(
   if (finales.sansImage.length) return ERR(`En attente d'images : ${finales.sansImage.join(", ")} (la réécriture part quand elles existent) ; rien n'a été écrit.`);
 
   // Starting from an attempt: retouch its prompt when the decisions only touch the description (lib/h3ir/retouch.ts, `preparerDepart`).
+  const depuisNumero = options.depuisCarte ? null : options.depuisNumero;
   const [essai] =
-    options.depuisNumero != null && !references && !reglagesPlan && duree == null
-      ? await db
+    depuisNumero != null && !references && !reglagesPlan && duree == null
+      ? await d
           .select({ prompt: jobs.promptUtilise, description: jobs.descriptionUtilisee, duree: jobs.dureeUtilisee })
           .from(jobs)
-          .where(and(eq(jobs.planId, conv.cibleId), eq(jobs.numeroRendu, options.depuisNumero)))
+          .where(and(eq(jobs.planId, conv.cibleId), eq(jobs.numeroRendu, depuisNumero)))
           .limit(1)
       : [];
   const depart = preparerDepart(
     { description, duree, references: !!references, reglages: !!reglagesPlan },
-    options.depuisNumero,
+    depuisNumero,
     essai,
     options.consigne,
     (n) => n >= DUREE_GENERATION_MIN && n <= DUREE_GENERATION_MAX,
@@ -302,9 +305,9 @@ export async function genererReecriturePlan(
     ...(reglagesPlan ? { reglagesPlan } : {}),
     ...(retouche ? { retouche } : {}),
   };
-  const contexte: ContexteUtilise[] = [{ type: "plan", libelle: "Décisions de l'agent d'itération, reprises par le chef opérateur (écrites avec la fiche)", ref: p.uuid }];
-  const propId = await nouvelleProposition(conv, { skill: SKILL_H3IR, consigne: options.consigne.trim(), contexte });
-  const run = await creerRun(db, {
+  const contexte: ContexteUtilise[] = [{ type: "plan", libelle: options.depuisCarte ? "Décisions de la carte d’intention" : "Décisions de l'agent d'itération, reprises par le chef opérateur (écrites avec la fiche)", ref: p.uuid }];
+  const propId = await nouvelleProposition(conv, { skill: SKILL_H3IR, consigne: options.consigne.trim(), contexte }, d);
+  const run = await creerRun(d, {
     skill: SKILL_H3IR,
     entree,
     but: "proposition",
@@ -314,8 +317,8 @@ export async function genererReecriturePlan(
     options: { ...(descriptionVoulue ? { descriptionNouvelle: descriptionVoulue } : {}), ...(dureeVoulue != null ? { dureeNouvelle: dureeVoulue } : {}), ...(reglagesPlan ? { reglagesNouveaux: reglagesPlan } : {}) },
     demandeId: options.demandeId,
   });
-  await db.update(propositions).set({ runId: run.id }).where(eq(propositions.id, propId));
-  const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
+  await d.update(propositions).set({ runId: run.id }).where(eq(propositions.id, propId));
+  const [prop] = await d.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));
   return { ok: true, propositionUuid: prop!.uuid, runUuid: run.uuid };
 }
 

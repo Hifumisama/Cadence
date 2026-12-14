@@ -19,6 +19,7 @@ import { ControlesEntete, type AlerteControle } from "@/components/clip/ChecksHe
 import { PelliculePlans, type CadrePlan } from "@/components/clip/ClipsFilmstrip";
 import { PlateauEssais, type EssaiCarte } from "@/components/clip/AttemptsBoard";
 import { IntentionPlan } from "@/components/clip/ClipIntention";
+import { BoutonDiscussionPlan, DiscussionPlanProvider } from "@/components/clip/DiscussionPlan";
 import { iterationDuPlan, iterationEnAttenteDuPlan } from "@/lib/tasks/requests-iteration";
 import { CartePrompt } from "@/components/clip/PromptCard";
 import { TiroirPlan } from "@/components/clip/ClipDrawer";
@@ -351,11 +352,15 @@ export default async function PlanPage({
     <div className="tm">
       <SuiviRendus planUuid={plan.uuid} jobs={jobHistory.map((j) => ({ id: j.id, statut: j.statut }))} />
 
+      <DiscussionPlanProvider key={plan.id} planId={plan.id} cible={`Plan ${position}${scene ? ` · ${scene.titre}` : ""} · ${plan.titre}`}
+        baseHref={baseHref} registreHref={`/p/${pid}/assets`} essais={trierEssais(lisibles).map(({ id, numeroRendu }) => ({ id, numero: numeroRendu }))}
+        essaiInitial={principal?.numeroRendu} nomsReferences={Object.fromEntries(assetsPicker.map((a) => [a.code, a.libelle]))}>
       {estBrouillon ? (
         <div className="tm-brouillon">
           {titre}
           <p className="tiny-note">Cette fiche n&rsquo;est pas encore développée : complète le scénario du plan, puis développe-le : l&rsquo;agent écrit la fiche (prompt vidéo, références) en arrière-plan.</p>
           <PlanScenarioPanel planId={plan.id} projectId={pid} planUuid={plan.uuid} brouillon initial={scenarioInitial} demandeEnCours={ficheEnCours?.id ?? null} dureeGeneration={plan.dureeGenerationSecondes} premierPlan={position === 1} />
+          <BoutonDiscussionPlan />
         </div>
       ) : (
         <BrouillonProvider planId={plan.id} serveur={serveur} prochainRendu={jobHistory.reduce((m, j) => Math.max(m, j.numeroRendu), 0) + 1}>
@@ -457,7 +462,7 @@ export default async function PlanPage({
                 nbEssais={jobHistory.length}
                 hrefSuivant={suivant ? lienPlan(suivant.uuid) : null}
                 hrefApresLancement={baseHref}
-                enAttente={iteration?.statut === "en_attente" ? { demandeId: iteration.demandeId, consigne: iteration.consigne } : null}
+                enAttente={iteration?.statut === "en_attente" ? { demandeId: iteration.demandeId, consigne: iteration.consigne, depuisCarte: iteration.depuisCarte } : null}
                 iterationEnCours={iteration?.statut === "en_cours" ? { consigne: iteration.consigne, etape: iteration.etape } : null}
               />
             </main>
@@ -465,6 +470,7 @@ export default async function PlanPage({
           </div>
         </BrouillonProvider>
       )}
+      </DiscussionPlanProvider>
 
       <PelliculePlans plans={cadres} courant={uuid} />
     </div>

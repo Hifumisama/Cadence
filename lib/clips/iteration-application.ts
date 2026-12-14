@@ -1,4 +1,4 @@
-import { and, eq, inArray, max } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../db";
 import { jobs, plans } from "../../db/schema";
 import { appliquerSelection, propositionParUuid } from "../agents/service-proposals";
@@ -8,6 +8,7 @@ import { SKILL_H3IR } from "../h3ir/result";
 import { creerJobRelance } from "../renders/job-retry";
 import { DUREE_GENERATION_MAX, DUREE_GENERATION_MIN } from "./clip-checks";
 import { lireProposition } from "../agents/queries-agents";
+import type { Tx } from "./clip-order";
 
 export type Reglages = { dureeGenerationSecondes?: number; fps?: number; seed?: string };
 
@@ -23,6 +24,10 @@ export async function appliquerIterationEtGenererCore(
   essai: { consigne: string | null; depuisNumero: number | null; demandeId?: number; notes?: string[] },
   /** Settings edited by hand on the page (duration, FPS, seed), written in the same transaction as the attempt. */
   reglages: Reglages = {},
+  suivi?: {
+    avantApplication: (tx: Tx) => Promise<void>;
+    apresApplication: (tx: Tx, resultat: { numeroRendu: number; jobId: number; notes: string[] }) => Promise<void>;
+  },
 ): Promise<{ ok: true; numeroRendu: number; jobId: number; notes: string[] } | { ok: false; erreur: string }> {
   const { dureeGenerationSecondes: duree, fps, seed } = reglages;
   if (duree != null && (!Number.isInteger(duree) || duree < DUREE_GENERATION_MIN || duree > DUREE_GENERATION_MAX)) {
@@ -45,11 +50,13 @@ export async function appliquerIterationEtGenererCore(
   if (enFile.length > 0) return { ok: false, erreur: "Un essai est déjà en file ou en cours sur ce plan : rien n'a été appliqué." };
 
   const notesEssai = [...(essai.notes ?? []), ...decision.notes.filter((n) => !(essai.notes ?? []).includes(n))];
+  const bilan: { rendu?: { numeroRendu: number; jobId: number } } = {};
   try {
     const r = await appliquerSelection(propositionUuid, {
       ids: decision.ids,
       // Lancer « Itérer » consent à écraser le prompt actuel : il reste dans l'essai précédent.
       confirmeEcrasement: true,
+      avantApplication: suivi?.avantApplication,
       dansTransaction: async (tx) => {
         if (fps != null || duree != null || seed != null) {
           await tx
@@ -57,7 +64,8 @@ export async function appliquerIterationEtGenererCore(
             .set({ ...(fps != null ? { fps } : {}), ...(duree != null ? { dureeGenerationSecondes: duree, dureeMontageSecondes: duree } : {}), ...(seed != null ? { seed } : {}), updatedAt: new Date() })
             .where(eq(plans.id, planId));
         }
-        await creerJobRelance(planId, false, false, { consigne: essai.consigne, depuisNumero: essai.depuisNumero, alertesIteration: notesEssai, demandeId: essai.demandeId }, tx);
+        bilan.rendu = await creerJobRelance(planId, false, false, { consigne: essai.consigne, depuisNumero: essai.depuisNumero, alertesIteration: notesEssai, demandeId: essai.demandeId }, tx);
+        if (suivi) await suivi.apresApplication(tx, { ...bilan.rendu, notes: notesEssai });
       },
     });
     if (!r.ok) return { ok: false, erreur: r.erreur };
@@ -72,6 +80,6 @@ export async function appliquerIterationEtGenererCore(
     const g = await genererPromptsAssetsCrees(propositionUuid).catch((e: unknown) => ({ ok: false as const, erreur: e instanceof Error ? e.message : "erreur inattendue" }));
     notes.push(g.ok ? "Les prompts d'image des assets créés s'écrivent dans la conversation du projet : relis-les, puis génère les images." : `Les prompts d'image des assets créés n'ont pas été lancés (${g.erreur}) : lance-les depuis la proposition.`);
   }
-  const [dernier] = await db.select({ n: max(jobs.numeroRendu), id: max(jobs.id) }).from(jobs).where(eq(jobs.planId, planId));
-  return { ok: true, numeroRendu: dernier?.n ?? 1, jobId: dernier?.id ?? 0, notes };
+  if (!bilan.rendu) throw new Error("Le rendu de l’itération est introuvable.");
+  return { ok: true, ...bilan.rendu, notes };
 }

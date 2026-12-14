@@ -8,6 +8,7 @@ import { partieImageJpeg, type MessageLlm } from "../../lib/llm/types";
 
 import { agentRuns } from "../../db/schema";
 import { SKILL_DESCRIPTION } from "../../lib/agents/sheet-description";
+import { SKILL_DISCUSSION_PLAN } from "../../lib/agents/discussion-plan";
 
 
 
@@ -47,7 +48,7 @@ type DescripteurPlanche = { jobId?: number; cheminSortie?: string; maxVignettes?
 const arrondi = (n: number) => Math.round(n * 100) / 100;
 
 export async function preparerEntree(run: RunAgent, deps: DepsPreparation = {}): Promise<EntreePreparee> {
-  if (run.skill === "assistant-realisateur") return preparerIteration(run, deps);
+  if (run.skill === "assistant-realisateur" || run.skill === SKILL_DISCUSSION_PLAN) return preparerIteration(run, deps);
   if (run.skill === SKILL_DESCRIPTION) return preparerDescription(run);
   return { entree: run.entree as string | object, controle: run.entree };
 }
@@ -71,7 +72,8 @@ async function preparerIteration(run: RunAgent, deps: DepsPreparation): Promise<
   }
   if (planche.vignettes.length === 0) throw new Error(`Planche de vignettes vide pour ${d.cheminSortie} : pas de diagnostic sans images.`);
 
-  const voulue = stockee.plan?.dureeVoulueSecondes ?? 0;
+  const dureeEssai = (stockee.essai as { dureeSecondes?: number } | null)?.dureeSecondes;
+  const voulue = dureeEssai ?? stockee.plan?.dureeVoulueSecondes ?? 0;
   const { planche: _descripteur, ...reste } = stockee;
   void _descripteur;
   const texte = {

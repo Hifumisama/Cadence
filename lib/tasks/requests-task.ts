@@ -30,6 +30,7 @@ export type EntreeTacheDemande = {
   detailFin?: { termine: string; echoue: string };
   /** The instructions of the iteration, each as given (expandable in the line). */
   consignes?: string[];
+  consigneFigee?: boolean;
 };
 
 export function tacheDeDemande(e: EntreeTacheDemande): Tache {
@@ -44,7 +45,7 @@ export function tacheDeDemande(e: EntreeTacheDemande): Tache {
   // A clip sheet waiting for the clip before it (its references first) is queued too: no task of its own yet, it waits its turn.
   const enFile = enCours && (e.tacheEnFile || attendPlanPrecedent(e.etapes));
   const detail = enAttente
-    ? "En file · consigne modifiable jusqu'au départ"
+    ? (e.consigneFigee ? "En file · carte acceptée" : "En file · consigne modifiable jusqu'au départ")
     : !enCours
     ? e.statut === "termine"
       ? (e.detailFin?.termine ?? "Essai terminé")

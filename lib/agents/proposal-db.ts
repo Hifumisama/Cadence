@@ -179,6 +179,7 @@ export async function appliquerProposition(
     confirmeEcrasement?: boolean;
     /** Only these changes (ids of `proposition_changements`) instead of those ticked by default. */
     ids?: number[];
+    avantApplication?: (tx: Tx) => Promise<void>;
     /** Runs in the SAME transaction, after the writes: if it fails, nothing is applied ("Itérer": application + creation of the attempt). */
     dansTransaction?: (tx: Tx) => Promise<void>;
   } = {},
@@ -205,6 +206,7 @@ export async function appliquerProposition(
 
   try {
     await db.transaction(async (tx) => {
+      if (options.avantApplication) await options.avantApplication(tx);
       const ctx: CtxAppli = { projectId: prop.projectId, scope, cles: new Map() };
       for (const c of retenus) {
         const manquant = clesParent(c.apres).find((cle) => !clesRetenues.has(cle));

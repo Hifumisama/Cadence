@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { demandes, plans } from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { etapeCouranteDemande, avancerEtapes, type CleEtapeIteration, deciderIteration, insererEtapesImagesIteration, type StatutDemande, type EtapeDemande } from "./requests";
 import { appliquerIterationEtGenererCore } from "../clips/iteration-application";
 import { creerAssetsManquants, genererReecriturePlan } from "../agents/service-clips";
@@ -9,7 +9,7 @@ import { referencesApresDecisions } from "../h3ir/brief-clip";
 import { demanderAnnulation } from "./cancellation-db";
 import { cleVideo, cleLlm } from "./tasks";
 import { annulerLot } from "../agents/batches";
-import { avancerImagesIteration, demarrerProchaineIteration, observer } from "./requests-iteration";
+import { appliquerReecritureCarte, avancerImagesIteration, avancerReecritureCarte, demarrerProchaineIteration, observer, reprendreRenduCarte } from "./requests-iteration";
 import { LigneDemande, ecrire, lireContexte, lireEtapes } from "./requests-shared";
 import { avancerFichePlan } from "./requests-sheets";
 import { avancerAjoutPlan, avancerAjoutScene } from "./requests-additions";
@@ -56,6 +56,8 @@ async function avancer(d: LigneDemande): Promise<boolean> {
   }
   if (cur.cle === "prompts" || cur.cle === "images") return avancerImagesIteration(d, ctx, etapes, cur.cle);
   const cle = cur.cle as CleEtapeIteration;
+  if (ctx.carteDiscussion && cle === "reecriture" && !ctx.runUuid) return avancerReecritureCarte(d, ctx, etapes);
+  if (ctx.carteDiscussion?.reprendreRendu && cle === "rendu" && ctx.jobId == null) return reprendreRenduCarte(d, ctx);
   const { obs, propositionUuid, conversationUuid } = await observer(d, cle, ctx);
   const decision = deciderIteration(cle, obs);
 
@@ -76,6 +78,7 @@ async function avancer(d: LigneDemande): Promise<boolean> {
         await ecrire(d, { statut: "echoue", erreur: "La proposition de cette étape est introuvable." });
         return true;
       }
+      if (ctx.carteDiscussion) return appliquerReecritureCarte(d, ctx, etapes, propositionUuid);
       const r = await appliquerIterationEtGenererCore(d.cibleId, propositionUuid, { consigne: ctx.consigne, depuisNumero: ctx.depuisNumero, demandeId: d.id, notes: ctx.notesAgent ?? [] }, ctx.reglages ?? {});
       if (!r.ok) {
         await ecrire(d, { statut: "echoue", erreur: r.erreur });
@@ -128,14 +131,11 @@ async function avancer(d: LigneDemande): Promise<boolean> {
 /** Cancels the request: it goes to « annulée » at once (the pilot no longer touches it) and the task in progress is cancelled with it
  * (queued: removed; in progress: the worker interrupts it). What has already been written is not undone. */
 export async function annulerDemande(demandeId: number): Promise<"annulee" | "rien"> {
-  const [d] = await db.select().from(demandes).where(eq(demandes.id, demandeId));
-  if (d?.statut === "en_attente") {
-    // It posted no task: there is nothing to interrupt.
-    await db.update(demandes).set({ statut: "annulee", erreur: null, finishedAt: new Date(), updatedAt: new Date() }).where(and(eq(demandes.id, d.id), eq(demandes.statut, "en_attente")));
-    return "annulee";
-  }
-  if (!d || d.statut !== "en_cours") return "rien";
-  await ecrire(d, { statut: "annulee", erreur: null });
+  // Read the task to interrupt from the same write that cancels the request. A card can queue its render
+  // in the transaction immediately before this one.
+  const [d] = await db.update(demandes).set({ statut: "annulee", erreur: null, finishedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(demandes.id, demandeId), inArray(demandes.statut, ["en_attente", "en_cours"]))).returning();
+  if (!d) return "rien";
   const ctx = lireContexte(d);
   const cur = etapeCouranteDemande(lireEtapes(d));
   const lotPrompts = (d.contexte as { preparation?: { promptsPropositionUuid?: string } }).preparation?.promptsPropositionUuid;

@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { getTableColumns } from "drizzle-orm";
+import { join, relative, resolve } from "node:path";
+import { db } from "../../db";
+import { agentConversations, plans } from "../../db/schema";
+import { accepterCarteDiscussion, envoyerTourDiscussion, nouvelleDiscussionPlan, ouvrirDiscussionPlan } from "./discussion-plan";
+import type { CarteDiscussion } from "./discussion-card";
+import { genererReecriturePlan } from "./service-clips";
+import { MEDIA_ROOT } from "../media";
+
+const uuid = "eaf14651-d5c7-49bd-8840-53362d13c72e";
+const fil = {
+  id: 8, uuid, projectId: 2, portee: "plan", cibleId: 42, profondeur: "discussion",
+  messages: [{ role: "user", content: "Comment jouer ce silence ?", at: "2026-12-14T14:00:00Z" }], cartesDiscussion: [],
+};
+const versLigneFil = (cartesDiscussion: CarteDiscussion[]) => Object.keys(getTableColumns(agentConversations)).map((cle) => ({ ...fil, cartesDiscussion })[cle as keyof typeof fil] ?? null);
+const ligneFil = versLigneFil([]);
+
+type Requete = [sql: RegExp, lignes: unknown[][], verifier?: (params: unknown[]) => void];
+
+function simulerRequetes(t: TestContext, requetes: Requete[]) {
+  const client = db.$client;
+  t.mock.method(client, "begin", (agir: (c: unknown) => unknown) => agir(client));
+  t.mock.method(client, "unsafe", (sql: string, params: unknown[]) => {
+    const requete = requetes.shift();
+    assert.ok(requete, sql);
+    const [attendue, lignes, verifier] = requete;
+    assert.match(sql, attendue);
+    verifier?.(params);
+    return Object.assign(Promise.resolve(lignes), { values: async () => lignes });
+  });
+  t.after(() => assert.equal(requetes.length, 0));
+}
+
+const rechercheFil = /from "agent_conversations".*"profondeur" = \$\d/;
+const verrouFil = /from "agent_conversations".*for update$/;
+const lecturePlan: Requete = [/from "plans"/, [[2]]];
+const resolutionCible: Requete = [/from "plans"/, [[42, "Le réveil"]]];
+const plan = { id: 42, uuid, projectId: 2, episodeId: 3, titre: "Le réveil", description: "Elle ouvre les yeux.", dureeGenerationSecondes: 6 };
+const lignePlan = Object.keys(getTableColumns(plans)).map((cle) => plan[cle as keyof typeof plan] ?? null);
+
+test("la contrainte du fil réunit deux ouvertures concurrentes, puis la réouverture reprend le même fil", async (t) => {
+  simulerRequetes(t, [
+    lecturePlan, resolutionCible, [rechercheFil, []],
+    [/insert into "agent_conversations".*on conflict do nothing/, [], (p) => assert.ok(p.includes("discussion"))],
+    [rechercheFil, [ligneFil]],
+    lecturePlan, resolutionCible, [rechercheFil, [ligneFil], (p) => assert.deepEqual(p, [2, "plan", "discussion", 42])],
+  ]);
+  const attendu = { ok: true, conversationUuid: uuid, reprise: true };
+  assert.deepEqual(await ouvrirDiscussionPlan(42), attendu);
+  assert.deepEqual(await ouvrirDiscussionPlan(42), attendu);
+});
+
+test("le tour réserve le fil dans la même transaction que le run et bloque un second envoi", async (t) => {
+  simulerRequetes(t, [
+    [verrouFil, [ligneFil]], [/from "agent_runs"/, []], [/from "plans"/, [[uuid]]],
+    [/from "plans"/, [lignePlan]],
+    [/from "jobs".*"numero_rendu" = /, [[9, "test.webm", null, "2026-12-14 14:00:00", "gen", 2, "Un ancien prompt", "Ancienne intention", 7]]],
+    [/from "plan_prompt_sections"/, []], [/from "plans"/, []],
+    [/from "propositions"/, []], [/from "plan_refs"/, []], [/from "jobs"/, []],
+    [/from "assets"/, []], [/from "assets"/, []],
+    [/insert into "agent_runs"/, [[19, uuid]], (p) => {
+      assert.ok(p.includes("discussion-plan"));
+      assert.match(String(p.find((v) => typeof v === "string" && v.includes("historiqueDiscussion"))), /"essai":\{"numero":2,.*"prompt":"Un ancien prompt"/);
+      assert.ok(p.some((v) => typeof v === "string" && v.includes('"jobId":9')));
+    }],
+    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s)],
+    [verrouFil, [ligneFil]], [/from "agent_runs"/, [[uuid, "discussion-plan", "en_attente", "tour", "Discussion du plan"]]],
+  ]);
+  assert.deepEqual(await envoyerTourDiscussion(uuid, " Avec un geste ? ", { essaiNumero: 2, montrerEssai: true }), { ok: true, runUuid: uuid });
+  const refuse = await envoyerTourDiscussion(uuid, "Un autre message");
+  assert.equal(refuse.ok, false);
+  if (!refuse.ok) assert.match(refuse.erreur, /tour est déjà en cours/);
+});
+
+test("nouvelle discussion reprend l'identité du fil et efface les messages", async (t) => {
+  simulerRequetes(t, [
+    lecturePlan, resolutionCible, [rechercheFil, [ligneFil]],
+    [verrouFil, [ligneFil]], [/from "agent_runs"/, []],
+    [/update "agent_conversations"/, [], (p) => assert.equal(p[0], "[]")],
+  ]);
+  assert.deepEqual(await nouvelleDiscussionPlan(42), { ok: true, conversationUuid: uuid });
+});
+
+const carte: CarteDiscussion = {
+  id: uuid, etat: "proposee", essaiNumero: 2, decisions: { dureeSecondes: 8 }, raisons: { dureeSecondes: "Laisser un silence." },
+  observe: { intention: plan.description, duree: 6, references: [], creativite: "balanced" },
+};
+
+test("l’acceptation verrouille le plan, marque la carte périmée et refuse le clic suivant", async (t) => {
+  simulerRequetes(t, [
+    [verrouFil, [versLigneFil([carte])]], [/from "plans".*for update$/, [[plan.description, 7, null]]],
+    [/from "plan_refs".*for update of "plan_refs"$/, []],
+    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /"etat":"perimee"/)],
+    [verrouFil, [versLigneFil([{ ...carte, etat: "perimee", erreur: "Le plan a changé." }])]],
+  ]);
+  for (let i = 0; i < 2; i++) {
+    const r = await accepterCarteDiscussion(uuid, carte.id);
+    assert.ok(!r.ok && r.erreur.includes("Le plan a changé"));
+  }
+});
+
+test("un échec peut être repris, un double clic sur la carte acceptée ne la modifie plus", async (t) => {
+  const acceptee: CarteDiscussion = { ...carte, etat: "acceptee", erreur: undefined, demandeId: 7 };
+  simulerRequetes(t, [
+    [verrouFil, [versLigneFil([{ ...carte, etat: "echec", erreur: "Échec de la réécriture." }])]], [/from "plans".*for update$/, [[plan.description, 6, null]]],
+    [/from "plan_refs".*for update/, []],
+    [/from "agent_conversations".*"uuid" = /, [ligneFil]], [/pg_advisory_xact_lock/, []], [/from "demandes"/, []],
+    [/insert into "demandes"/, [[7, uuid]], (p) => {
+      const etapes = p.map(String).find((v) => v.includes('"cle":"agent"'));
+      assert.deepEqual(JSON.parse(etapes!).map((e: { statut: string }) => e.statut), ["fait", "a_venir", "a_venir"]);
+      const contexte = p.map(String).find((v) => v.includes('"decisionsARecompiler"'));
+      assert.deepEqual(JSON.parse(contexte!).decisionsARecompiler, carte.decisions);
+      assert.match(contexte!, /Laisser un silence/);
+    }],
+    [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /"etat":"acceptee"/)],
+    [verrouFil, [versLigneFil([acceptee])]], [/from "demandes"/, []],
+  ]);
+  assert.deepEqual(await accepterCarteDiscussion(uuid, carte.id), { ok: true, carte: acceptee });
+  assert.deepEqual(await accepterCarteDiscussion(uuid, carte.id), { ok: true, carte: acceptee });
+});
+
+test("le chef opérateur reçoit les décisions de la carte, même si la discussion concernait un ancien essai", async (t) => {
+  const courte = [...ligneFil];
+  courte[5] = "courte";
+  const fichier = relative(join(MEDIA_ROOT, "assets"), resolve("package.json"));
+  const decisions = {
+    description: "Avril ouvre les yeux et laisse son regard errer avant de fixer la porte.",
+    dureeSecondes: 8, references: { ajouter: ["LOC_clinique"], retirer: ["LOC_chambre"] }, reglages: { creativite: "extreme" },
+  };
+  simulerRequetes(t, [
+    [/from "agent_conversations"/, [courte]], [/from "agent_runs"/, []],
+    [/from "plans"/, [[uuid]]], [/from "plans"/, [[42]]], [/from "plan_refs"/, [["picture", "LOC_chambre", fichier]]],
+    [/from "assets"/, [["LOC_clinique", "decor", fichier]]],
+    [/from "propositions"/, []], [/update "propositions"/, []], [/insert into "propositions"/, [[71]]], [/update "agent_conversations"/, []],
+    [/insert into "agent_runs"/, [[19, uuid]], (p) => {
+      assert.equal(p[0], "plan-h3ir");
+      const e = JSON.parse(String(p.find((v) => typeof v === "string" && v.includes('"planUuid"'))));
+      assert.deepEqual(e, { planUuid: uuid, shots: null, creativity: null, description: decisions.description, dureeSecondes: 8, references: decisions.references, reglagesPlan: decisions.reglages });
+    }],
+    [/update "propositions"/, []], [/from "propositions"/, [[uuid]]],
+  ]);
+  const r = await db.transaction((tx) => genererReecriturePlan(uuid, { consigne: "Carte d’intention", decisions, depuisCarte: true, depuisNumero: 2, demandeId: 7 }, tx));
+  assert.deepEqual(r, { ok: true, propositionUuid: uuid, runUuid: uuid });
+});
