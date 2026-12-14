@@ -8,12 +8,6 @@ import { recomposerOrdre } from "@/lib/clips/clip-order";
 import { conserverConsigneAuteur, intentAffichee, memeDescription, normaliserGuillemetsRepliques } from "@/lib/clips/intent";
 import { z } from "zod";
 import { exiger, idSchema, texteSchema, uuidSchema, verifier } from "@/lib/validation/args";
-import { lancerRelectureScene } from "@/lib/agents/scene-review-db";
-
-export async function relireScene(sceneId: number) {
-  const v = verifier(idSchema.max(2_147_483_647), sceneId);
-  return v.ok ? lancerRelectureScene(v.data) : v;
-}
 
 /** Places a clip in a scene (or « sans scène » if `sceneId` is null),
  * right before `avantPlanId` — or, without a reference, at the end of the clips of the target

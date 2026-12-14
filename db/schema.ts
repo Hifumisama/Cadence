@@ -17,7 +17,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import type { CarteDiscussion } from "../lib/agents/discussion-card";
-import type { RelectureScene } from "../lib/agents/scene-review";
 
 // Root of every hierarchy: a project is a film, with its single episode (never shown in the nav). The series concept
 // (seasons, project type) was removed on 2026-10-20; the episode remains the unit to which scenes and clips attach.
@@ -122,7 +121,6 @@ export const scenes = pgTable("scenes", {
   momentJournee: text("moment_journee"),
   // The treatment of the scene (lib/agents/treatment.ts): what it tells, where it starts, where it ends, its target duration.
   traitement: jsonb("traitement").$type<{ intention: string; etatEntree: string; etatSortie: string; dureeCibleSecondes: number; momentsDeLAuteur: string; moments?: string[] }>(),
-  relecture: jsonb("relecture").$type<RelectureScene>(),
 });
 
 // The clip is the pivot table of the system. Identification (revised 2026-09-29,

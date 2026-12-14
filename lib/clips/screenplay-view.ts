@@ -1,5 +1,4 @@
 import type { EtatPlan } from "./clip-sheet";
-import type { RemarqueScene } from "../agents/scene-review";
 
 /** The states of a clip as the Scénario page states them. « Brouillon » would be misleading there: the episode header calls a clip whose sheet
  * is not developed a draft, whereas the state derived here only says that no attempt has been launched. */
@@ -50,10 +49,6 @@ export type SceneVue = {
   momentJournee: string | null;
   duree: number;
   plans: PlanVue[];
-  relecture: {
-    remarques: RemarqueScene[] | null;
-    tache: { uuid: string; statut: string; erreur: string | null } | null;
-  } | null;
 };
 
 /** A clip being written (« Ajouter un plan »): the page keeps its place for it, as a ghost card, until it is added. */

@@ -5,7 +5,6 @@ import type { CarteChangement } from "./chat-change";
 import type { QuestionsCarte } from "./chat-questions";
 import type { CouleurNommee, PieceTenue } from "./palette";
 import type { ViaMessage } from "./chat-trace";
-import type { ButRun } from "./runs";
 import type { CreatureVariant, HumanoidVariant, PlaceVariant, SheetCard, SheetSkip, SheetValidation } from "./visual-sheet";
 /** Agent system — types shared by the server, the worker and the interface
  * (conversation → brief → proposal → review → application). No database, disk
@@ -114,7 +113,7 @@ export type MessageConversation = {
 export type EtatTache = {
   runUuid: string;
   /** The task's `but`: what it produces. */
-  but: ButRun;
+  but: "tour" | "brief" | "proposition" | "affiche" | "essai" | "prompt-fiche" | "decrit-asset";
   statut: "en_attente" | "en_cours" | "termine" | "echoue" | "annulee";
   /** Output tokens received (the maximum is unknown: a counter, not a bar). */
   progressionJetons: number | null;
