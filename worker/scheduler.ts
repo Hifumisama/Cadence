@@ -4,7 +4,8 @@ import { DOMAINE_GENRE, PRIORITE_GENRE, type DomaineGpu, type GenreTache } from 
  * ComfyUI and the local LLM: the worker does only one thing at a time, so it chooses
  * the next one at each turn.
  *
- * - **A request step first** (2026-10-17): the task that an ongoing request has posed (an iteration's agent, the rewrite of the sheet, the render) goes before the background work of the same lane (batch of 20 prompts, 20 images of a project in
+ * - **An interactive task first** (2026-12-14): an interview turn or its notes, the user waits in front of the screen.
+ * - **Then a request step** (2026-10-17): the task that an ongoing request has posed (an iteration's agent, the rewrite of the sheet, the render) goes before the background work of the same lane (batch of 20 prompts, 20 images of a project in
  *   creation): we clicked, we are waiting for the result. This is not preemption: nothing is cut, we only choose between
  *   two tasks that have not started.
  * - **Image before LLM before video**: the short tasks first. During the
@@ -24,12 +25,23 @@ import { DOMAINE_GENRE, PRIORITE_GENRE, type DomaineGpu, type GenreTache } from 
 
 export type { DomaineGpu,  };
 
-export type TacheEnAttente = { genre: GenreTache; id: number; createdAt: Date; /** Step of an ongoing request (iteration): goes before the background work. */ demande?: boolean };
+export type TacheEnAttente = {
+  genre: GenreTache;
+  id: number;
+  createdAt: Date;
+  /** Step of an ongoing request (iteration): goes before the background work. */
+  demande?: boolean;
+  /** The user is waiting in front of the screen (an interview turn, its notes): goes before everything, and may make the GPU change domain early
+   * (worker/admission.ts). */
+  interactif?: boolean;
+};
 
 function comparerTaches(a: TacheEnAttente, b: TacheEnAttente, precedent: DomaineGpu | null = null): number {
   const collant = (t: TacheEnAttente) => (precedent != null && DOMAINE_GENRE[t.genre] === precedent ? 0 : 1);
   const demande = (t: TacheEnAttente) => (t.demande ? 0 : 1);
+  const interactif = (t: TacheEnAttente) => (t.interactif ? 0 : 1);
   return (
+    interactif(a) - interactif(b) ||
     demande(a) - demande(b) ||
     PRIORITE_GENRE[a.genre] - PRIORITE_GENRE[b.genre] ||
     collant(a) - collant(b) ||
@@ -37,6 +49,11 @@ function comparerTaches(a: TacheEnAttente, b: TacheEnAttente, precedent: Domaine
     a.id - b.id ||
     a.genre.localeCompare(b.genre)
   );
+}
+
+/** The tasks in the order they would be taken (same rules as `choisirProchaineTache`). */
+export function trierTaches(enAttente: TacheEnAttente[], precedent: DomaineGpu | null = null): TacheEnAttente[] {
+  return [...enAttente].sort((a, b) => comparerTaches(a, b, precedent));
 }
 
 /** The next task to process among those waiting, or null if there is none.

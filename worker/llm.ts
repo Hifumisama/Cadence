@@ -29,17 +29,25 @@ const INTERVALLE_PROGRESSION_MS = 1_000;
 
 export type AgentRun = typeof agentRuns.$inferSelect;
 
-/** The next pending call (`ordreFileLlm`), or null. The worker compares it with the
+/** The pending calls, in queue order (`ordreFileLlm`). The worker compares it with the
  * images and videos (worker/scheduler.ts) before choosing. A call whose options carry
  * `suspendu: true` is never taken on its own: the end-to-end tests
  * handle it themselves with a fake model, without racing against the dev worker. */
-export async function prochaineTacheLlmEnAttente(): Promise<AgentRun | null> {
+export async function tachesLlmEnAttente(): Promise<AgentRun[]> {
   const enAttente = await db
     .select()
     .from(agentRuns)
     .where(and(eq(agentRuns.statut, "en_attente"), sql`coalesce(${agentRuns.options}->>'suspendu', 'false') <> 'true'`));
-  return enAttente.sort(ordreFileLlm)[0] ?? null;
+  return enAttente.sort(ordreFileLlm);
 }
+
+/** The skills of a conversation turn: the user is waiting in front of the screen (worker/admission.ts gives them the card first). */
+const SKILLS_INTERACTIFS: ReadonlySet<string> = new Set(["conversation-agent", "notes-entretien"]);
+export const estInteractif = (run: Pick<AgentRun, "skill">): boolean => SKILLS_INTERACTIFS.has(run.skill);
+
+/** A notes turn under a card decision makes no model call (`sansAppel`, worker/llm.ts below): it does not need the graphics card. */
+export const sansCarte = (run: Pick<AgentRun, "skill" | "options">): boolean =>
+  run.skill === "notes-entretien" && (run.options as { sansAppel?: boolean } | null)?.sansAppel === true;
 
 /** The LLM server has been unreachable for too long: the pending calls fail (instead of waiting
  * indefinitely and blocking the conversation, `tacheActive`). Each one follows the path of an ordinary failure

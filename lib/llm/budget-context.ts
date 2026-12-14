@@ -57,6 +57,11 @@ export class BudgetContexte {
     if (e != null && retenir) this.retenus = [...this.retenus, e].slice(-this.slots);
   }
 
+  /** The server unloaded its models: no slot retains anything anymore. */
+  vider(): void {
+    this.retenus = [];
+  }
+
   /** Occupied cells: the calls in flight, plus what the slots nobody uses keep (the biggest retained first: caution). */
   utilise(): number {
     let s = 0;

@@ -12,7 +12,7 @@ import { db } from "../db";
 import { assets, jobs, planPromptSections, planRefs, plans } from "../db/schema";
 import { finaliserLotsOrphelins } from "../lib/agents/batches";
 import { annulationDemandeeVideo, finirAnnulationVideo } from "../lib/tasks/cancellation-db";
-import { domaineDe } from "../lib/renders/gpu";
+import { domaineDe, type DomaineGpu } from "../lib/renders/gpu";
 import { configLlm } from "../lib/llm/config";
 import { cheminAssetMedia } from "../lib/media";
 import { assemblerPrompt } from "../lib/clips/prompt";
@@ -35,17 +35,18 @@ import { creerRelaisJob } from "./progress";
 import { libererAvant } from "./gpu";
 import { VerrouGpu } from "./gpu-lock";
 import { demarrerSondeVram, journaliserTache, noterEvenement } from "./log";
-import { prochaineGenerationEnAttente, traiterGenerationImage } from "./images";
+import { prochaineGenerationEnAttente, traiterGenerationImage, type Generation } from "./images";
 import { preparerRaccord } from "./continuity";
 import { decharger, llmJoignable } from "./llamaSwap";
-import { echouerAppelsEnAttente, prochaineTacheLlmEnAttente, traiterTacheLlm } from "./llm";
+import { echouerAppelsEnAttente, estInteractif, sansCarte, tachesLlmEnAttente, traiterTacheLlm, type AgentRun } from "./llm";
 import { SKILL_H3IR } from "./h3ir";
 import { SKILL_CHEF_OPERATEUR } from "../lib/h3ir/chef-operateur";
 import { attenteDepassee, effacerSonde, noterSonde } from "./availability";
 import { piloterCreations } from "../lib/agents/creation-db";
 import { projetEnCreation } from "./creation";
 import { piloterDemandes } from "../lib/tasks/requests-pilot";
-import { choisirProchaineTache, type TacheEnAttente } from "./scheduler";
+import type { TacheEnAttente } from "./scheduler";
+import { REGLAGES_PAR_DEFAUT, apresBascule, apresFin, apresLancement, decider, etatInitial, observer, type EtatAdmission, type MotifBascule, type ReglagesAdmission } from "./admission";
 import { INTERVALLE_PURGE_MS, purgerEchecs } from "./purge";
 import { reprendreExports, traiterProchainExport } from "./montage-export";
 import { reprendreOrphelines } from "./resume";
@@ -369,107 +370,171 @@ async function gererEchecReel(job: typeof jobs.$inferSelect, message: string) {
   }
 }
 
-/** ComfyUI may have kept models in memory since the last release (true at startup: unknown). A creation task,
- * which takes the card alone, only releases it in that case. */
-let comfyuiPeutEtreCharge = true;
-
 const urlLlm = () => configLlm().url;
 
-/** The tasks that do not fit next to the other lane (the upscale goes up to 13 GB) take the exclusive lock. */
+/** Project creation (2026-10-19): its calls are exclusive against the other LLM calls, not among themselves (they share the server's slots). */
 const verrou = new VerrouGpu();
 
 const journalLiberation = (message: string) => {
   console.log(message);
   noterEvenement("liberation", { message });
 };
+const liberateurs = { comfyui: () => client.libererMemoire(), llm: () => decharger(urlLlm()) };
 
-export type Voie = "comfyui" | "llm";
+/** The card belongs to one domain at a time (worker/admission.ts decides, this loop reads the queues and starts the tasks). */
+const reglagesGpu: ReglagesAdmission = { capaciteLlm: LLM_PARALLELE, ...REGLAGES_PAR_DEFAUT };
+let etatGpu: EtatAdmission = etatInitial();
+/** Tasks started and not finished (`image:12`, `llm:40`, `video:7`): a run still « en_attente » in the database between its start and its taking is not
+ * started twice (four LLM calls used to read the same head of queue). */
+const enCours = new Set<string>();
+let reveilGpu: (() => void) | null = null;
+const reveillerGpu = () => {
+  const r = reveilGpu;
+  reveilGpu = null;
+  r?.();
+};
+let drainageNote: string | null = null;
 
-/** One task per call on the given lane: one loop per lane, ComfyUI and LLM work at the same time (the card's VRAM accommodates them together; only the upscale and the creation of a project take the card alone). The choice (image, then LLM, then video; FIFO; no preemption; same domain on a
- * tie) lives in scheduler.ts. An unreachable domain does not block the other: its tasks stay pending,
- * we take what can run. Returns `true` if a task was processed. */
-async function traiterProchaineTache(voie: Voie): Promise<boolean> {
-  const avecComfyui = voie === "comfyui";
-  const avecLlm = voie === "llm";
-  const [gen, job, runBrut] = await Promise.all([
-    avecComfyui ? prochaineGenerationEnAttente() : null,
-    avecComfyui ? prochainJobEnAttente() : null,
-    avecLlm ? prochaineTacheLlmEnAttente() : null,
-  ]);
-  // Parallel calls share the server's context: it is only taken if it fits next to those in flight (lib/llm/budget-context.ts).
-  // The room is reserved right away (no `await` between the test and the reservation) and returned at the end of the turn, whatever it is.
-  // `plan-h3ir` (the clip sheet) has no skill folder: we count that of the director of photography, who writes it.
-  const run = runBrut && budgetContexte.reserver(runBrut.id, estimerContexte(runBrut.skill, chargerSkill(runBrut.skill === SKILL_H3IR ? SKILL_CHEF_OPERATEUR : runBrut.skill).jetonsEstimes, runBrut.entree)) ? runBrut : null;
-  let parti = false; // the call was actually sent: its context stays in the server's cache
-  try {
+type Lecture = {
+  pret: TacheEnAttente[];
+  /** Calls that make no model call (a notes turn under a card decision): they start at once, whoever has the card. */
+  horsCarte: TacheEnAttente[];
+  gens: Map<number, Generation>;
+  jobsPrets: Map<number, typeof jobs.$inferSelect>;
+  runs: Map<number, AgentRun>;
+};
 
-  const comfyuiAttend = gen != null || job != null;
+/** A fresh reading of what can start now: eligible, server reachable, not already running. Also the unavailability bookkeeping. */
+async function lireTachesPretes(): Promise<Lecture> {
+  const [gen, job, runsBruts] = await Promise.all([prochaineGenerationEnAttente(), prochainJobEnAttente(), tachesLlmEnAttente()]);
+  const libres = runsBruts.filter((r) => !enCours.has(`llm:${r.id}`));
+  const horsCarteRuns = libres.filter(sansCarte);
+  const runsLibres = libres.filter((r) => !sansCarte(r));
+  const genLibre = gen && !enCours.has(`image:${gen.id}`) ? gen : null;
+  const jobLibre = job && !enCours.has(`video:${job.id}`) ? job : null;
+  const comfyuiAttend = genLibre != null || jobLibre != null;
   const [comfyuiOk, llmOk] = await Promise.all([
     comfyuiAttend ? client.healthcheck() : Promise.resolve(false),
-    run ? llmJoignable(urlLlm(), fetch, configLlm().routeSante).catch(() => false) : Promise.resolve(false),
+    runsLibres.length ? llmJoignable(urlLlm(), fetch, configLlm().routeSante).catch(() => false) : Promise.resolve(false),
   ]);
-
   // Availability recorded for the header (« injoignable » badge); with nothing pending, nothing to report.
   const [, depuisLlm] = await Promise.all([
-    avecComfyui ? (comfyuiAttend ? noterSonde("comfyui", comfyuiOk) : effacerSonde("comfyui")) : null,
-    avecLlm ? (run ? noterSonde("llm", llmOk) : effacerSonde("llm")) : null,
+    comfyuiAttend ? noterSonde("comfyui", comfyuiOk) : etatGpu.enVol.comfyui === 0 ? effacerSonde("comfyui") : null,
+    runsLibres.length ? noterSonde("llm", llmOk) : etatGpu.enVol.llm === 0 ? effacerSonde("llm") : null,
   ]);
   // An LLM server silent for too long: the pending calls fail (restartable), they no longer block
   // the conversation. ComfyUI keeps its wait (a video or an image is put back in the queue by hand).
   const { injoignableMaxMs } = configLlm();
-  if (run && !llmOk && attenteDepassee(depuisLlm, Date.now(), injoignableMaxMs)) {
+  if (runsLibres.length && !llmOk && attenteDepassee(depuisLlm, Date.now(), injoignableMaxMs)) {
     const n = await echouerAppelsEnAttente(
       `Serveur LLM injoignable depuis plus de ${Math.round(injoignableMaxMs / 60_000)} min (${urlLlm()}) : relance quand il répond.`,
     );
     console.log(`[worker] Serveur LLM injoignable depuis trop longtemps — ${n} appel(s) en attente passé(s) en échec`);
   }
-
-  const candidates: TacheEnAttente[] = [];
-  if (gen && comfyuiOk) candidates.push({ genre: "image", id: gen.id, createdAt: gen.createdAt });
-  if (run && llmOk) candidates.push({ genre: "llm", id: run.id, createdAt: run.createdAt, demande: run.demandeId != null });
-  if (job && comfyuiOk) candidates.push({ genre: "video", id: job.id, createdAt: job.createdAt, demande: job.demandeId != null });
-  if (candidates.length === 0) {
-    // Nothing runnable: we keep the unavailability message of each domain.
-    if (comfyuiAttend) console.log("[worker] ComfyUI injoignable — les tâches d'images et de vidéo restent en attente");
-    if (run) console.log("[worker] Serveur LLM injoignable — les appels d'agent restent en attente");
-    return false;
+  const pret: TacheEnAttente[] = [];
+  const gens = new Map<number, Generation>();
+  const jobsPrets = new Map<number, typeof jobs.$inferSelect>();
+  const runs = new Map<number, AgentRun>();
+  if (genLibre && comfyuiOk) {
+    pret.push({ genre: "image", id: genLibre.id, createdAt: genLibre.createdAt });
+    gens.set(genLibre.id, genLibre);
   }
-
-  const choix = choisirProchaineTache(candidates);
-  if (!choix) return false;
-  const domaine = domaineDe(choix.genre);
-  const upscale = choix.genre === "video" && job!.activerUpscale;
-  // Project creation (2026-10-19): the installer's large model fits in VRAM, ComfyUI must not be loaded. Its calls
-  // take the card alone (running tasks finish, nothing starts next to them) and ComfyUI is released before the first one.
-  const creation = choix.genre === "llm" && (await projetEnCreation(run!.projectId));
-
-  noterEvenement("choix", { genre: choix.genre, id: choix.id, voie, enAttente: candidates.map((c) => `${c.genre}:${c.id}`) });
-  return await verrou.avec(upscale || creation, async () => {
-    // Same GPU: only the upscale unloads the LLM (it does not fit next to it), and the creation unloads ComfyUI. Best effort, never blocking.
-    const debutLiberation = Date.now();
-    const liberateurs = { comfyui: () => client.libererMemoire(), llm: () => decharger(urlLlm()) };
-    const liberee = upscale
-      ? await libererAvant(null, "comfyui", liberateurs, journalLiberation)
-      : creation && comfyuiPeutEtreCharge
-        ? await libererAvant(null, "llm", liberateurs, journalLiberation)
-        : null;
-    if (liberee === "comfyui") comfyuiPeutEtreCharge = false;
-    if (liberee) noterEvenement("liberation_duree", { liberee, dureeMs: Date.now() - debutLiberation });
-
-    const fait = await journaliserTache(choix.genre, choix.id, domaine, async () =>
-      choix.genre === "image"
-        ? await traiterGenerationImage(client, gen!, MEDIA_ROOT)
-        : choix.genre === "llm"
-          ? ((parti = true), await traiterTacheLlm(run!))
-          : await traiterJob(job!),
-    );
-    if (domaine === "comfyui") comfyuiPeutEtreCharge = true;
-    return fait;
-    // The calls of a creation share the LLM server's slots: exclusive against the rest, not among themselves.
-  }, creation && !upscale ? "creation" : null);
-  } finally {
-    if (runBrut) budgetContexte.liberer(runBrut.id, parti);
+  if (jobLibre && comfyuiOk) {
+    pret.push({ genre: "video", id: jobLibre.id, createdAt: jobLibre.createdAt, demande: jobLibre.demandeId != null });
+    jobsPrets.set(jobLibre.id, jobLibre);
   }
+  if (llmOk) {
+    for (const r of runsLibres) {
+      pret.push({ genre: "llm", id: r.id, createdAt: r.createdAt, demande: r.demandeId != null, interactif: estInteractif(r) });
+      runs.set(r.id, r);
+    }
+  }
+  for (const r of horsCarteRuns) runs.set(r.id, r);
+  return { pret, horsCarte: horsCarteRuns.map((r) => ({ genre: "llm" as const, id: r.id, createdAt: r.createdAt, interactif: true })), gens, jobsPrets, runs };
+}
+
+/** Starts one task without waiting for it; its end wakes the loop up. */
+function demarrer(t: TacheEnAttente, l: Lecture, carte = true): boolean {
+  const cle = `${t.genre}:${t.id}`;
+  let execution: () => Promise<boolean>;
+  if (t.genre === "llm") {
+    const run = l.runs.get(t.id)!;
+    // Parallel calls share the server's context: it is only taken if it fits next to those in flight (lib/llm/budget-context.ts).
+    // `plan-h3ir` (the clip sheet) has no skill folder: we count that of the director of photography, who writes it.
+    const estimation = estimerContexte(run.skill, chargerSkill(run.skill === SKILL_H3IR ? SKILL_CHEF_OPERATEUR : run.skill).jetonsEstimes, run.entree);
+    if (!budgetContexte.reserver(run.id, estimation)) return false;
+    execution = async () => {
+      let parti = false; // the call was actually sent: its context stays in the server's cache
+      try {
+        const creation = await projetEnCreation(run.projectId);
+        return await verrou.avec(creation, () => journaliserTache("llm", run.id, "llm", async () => ((parti = true), await traiterTacheLlm(run))), creation ? "creation" : null);
+      } finally {
+        budgetContexte.liberer(run.id, parti);
+      }
+    };
+  } else if (t.genre === "image") {
+    const gen = l.gens.get(t.id)!;
+    execution = () => journaliserTache("image", gen.id, "comfyui", () => traiterGenerationImage(client, gen, MEDIA_ROOT));
+  } else {
+    const job = l.jobsPrets.get(t.id)!;
+    execution = () => journaliserTache("video", job.id, "comfyui", () => traiterJob(job));
+  }
+  enCours.add(cle);
+  if (carte) etatGpu = apresLancement(etatGpu, t);
+  noterEvenement("choix", { genre: t.genre, id: t.id, domaine: domaineDe(t.genre), enAttente: l.pret.map((c) => `${c.genre}:${c.id}`) });
+  void (async () => {
+    try {
+      await execution();
+    } catch (err) {
+      console.error(`[worker] Erreur de tâche (${cle}) :`, err);
+    } finally {
+      enCours.delete(cle);
+      if (carte) etatGpu = apresFin(etatGpu, t);
+      reveillerGpu();
+    }
+  })();
+  return true;
+}
+
+/** The card changes hands: the other side is unloaded once (best effort, bounded: worker/gpu.ts), then the new owner starts. */
+async function basculer(vers: DomaineGpu, motif: MotifBascule) {
+  const de = etatGpu.proprietaire;
+  const debut = Date.now();
+  const liberee = await libererAvant(de, vers, liberateurs, journalLiberation);
+  // The LLM's models are gone: so is the context its slots retained.
+  if (liberee === "llm") budgetContexte.vider();
+  etatGpu = apresBascule(etatGpu, vers);
+  drainageNote = null;
+  console.log(`[worker] GPU : ${de ?? "démarrage"} → ${vers} (${motif}, ${Math.round((Date.now() - debut) / 1000)} s)`);
+  noterEvenement("bascule", { de, vers, motif, liberee, dureeMs: Date.now() - debut });
+}
+
+/** One turn of the GPU loop. Returns the pause before the next one (0 = at once). */
+async function tourGpu(): Promise<number> {
+  const l = await lireTachesPretes();
+  for (const t of l.horsCarte) demarrer(t, l, false);
+  const maintenant = Date.now();
+  etatGpu = observer(etatGpu, l.pret, maintenant);
+  const d = decider(etatGpu, l.pret, maintenant, reglagesGpu);
+  if (d.action === "basculer") {
+    await basculer(d.vers, d.motif);
+    return 0;
+  }
+  if (d.action === "lancer") {
+    const partis = d.taches.filter((t) => demarrer(t, l)).length;
+    return partis > 0 ? PAUSE_ENTRE_TACHES_MS : INTERVALLE_POLL_MS;
+  }
+  if (d.drainage) {
+    const note = `${d.drainage.vers}:${d.drainage.motif}`;
+    if (drainageNote !== note) {
+      drainageNote = note;
+      console.log(`[worker] GPU : passage à ${d.drainage.vers} demandé (${d.drainage.motif}), les tâches en cours finissent`);
+      noterEvenement("drainage", { vers: d.drainage.vers, motif: d.drainage.motif });
+    }
+  }
+  // Something is ready but must wait (grace, drainage, no room): read again soon. Only running tasks: their end wakes us up.
+  if (l.pret.length > 0) return PAUSE_ENTRE_TACHES_MS;
+  return etatGpu.enVol.llm + etatGpu.enVol.comfyui > 0 ? INTERVALLE_POLL_MS : INTERVALLE_MS;
 }
 
 async function boucle() {
@@ -506,22 +571,26 @@ async function boucle() {
   };
   await purger();
 
-  // The loops: one per lane (ComfyUI, LLM). The installer and the purge never touch the GPU: they have their own loop and do not
-  // delay any task.
-  // Several LLM loops = several calls at the same time: as many as there are slots (`--parallel`) on the llama.cpp server.
-  const voies: Voie[] = ["comfyui", ...Array.from({ length: LLM_PARALLELE }, (): Voie => "llm")];
+  // The GPU loop (worker/admission.ts: one domain at a time, up to LLM_PARALLELE calls together). The installer and the purge never touch the GPU:
+  // they have their own loop and do not delay any task.
   await Promise.all([
-    ...voies.map(async (v) => {
+    (async () => {
       while (true) {
-        let fait = false;
+        let pause = INTERVALLE_MS;
         try {
-          fait = await traiterProchaineTache(v);
+          pause = await tourGpu();
         } catch (err) {
-          console.error(`[worker] Erreur de boucle (${v}) :`, err);
+          console.error("[worker] Erreur de la boucle GPU :", err);
         }
-        await new Promise((r) => setTimeout(r, fait ? PAUSE_ENTRE_TACHES_MS : INTERVALLE_MS));
+        if (pause > 0) await new Promise<void>((r) => {
+          const t = setTimeout(r, pause);
+          reveilGpu = () => {
+            clearTimeout(t);
+            r();
+          };
+        });
       }
-    }),
+    })(),
     (async () => {
       while (true) {
         if (Date.now() - dernierePurge >= INTERVALLE_PURGE_MS) await purger();

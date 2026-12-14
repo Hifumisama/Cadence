@@ -37,7 +37,7 @@ const CHEMIN_WORKFLOW = () =>
   resolve(process.env.COMFYUI_WORKFLOW_IMAGE_PATH ?? "./workflows/image-refs/IMG_01_TextToImage.json");
 const CHEMIN_WORKFLOW_EDITION = () =>
   resolve(process.env.COMFYUI_WORKFLOW_EDITION_PATH ?? "./workflows/image-refs/IMG_Simple_Edit.json");
-type Generation = typeof assetGenerations.$inferSelect;
+export type Generation = typeof assetGenerations.$inferSelect;
 
 /** Sends the generation's sources to ComfyUI's input folder and returns
  * their remote names, in order. A source gone from the storage is a
