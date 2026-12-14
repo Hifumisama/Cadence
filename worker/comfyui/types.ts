@@ -16,7 +16,7 @@ export type SubmissionInput = {
   refsImage: RefMedia[]; // max 6 (images + videos), slot 1 to 6
   refsVideo: RefMedia[]; // slot 1 to 3
   activerUpscale: boolean;
-  /** Resolution (0.2 / 0.3 / 0.4 MP, node `22:9`); absent = that of the file. Above 0.2 MP, a final render is native: without upscale. */
+  /** Resolution snapshot. The three-step mapping sets the first pass to MEGAPIXELS_VIDEO. */
   megapixels?: number;
 };
 
@@ -46,10 +46,8 @@ export interface Suivi {
   fermer(): void;
 }
 
-/** Stable interface behind which all the knowledge of the ComfyUI graph's node IDs lives — see
- * workflows/README.md ("the workflow and the submission code live in the same commit") and the implementation plan
- * (section "Prérequis bloquant" (blocking prerequisite)). Allows developing web/worker against a
- * stub as long as VID_REF2VA.json has not been re-exported in API format. */
+/** Live and stub clients accept API graphs assembled by the worker. See workflows/README.md
+ * for the video and image graph contracts. */
 export interface ComfyUIClient {
   healthcheck(): Promise<boolean>;
   uploadRef(cheminLocal: string, nomDistant: string): Promise<void>;

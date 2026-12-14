@@ -41,6 +41,24 @@ test("les nœuds cartographiés existent dans chacun des trois workflows", () =>
   for (const [nom, id] of Object.entries(NODE_IDS_FINITION)) assert.ok(finition[id], `nœud ${id} (${nom}) absent de VID_Finition.json`);
 });
 
+test("la durée alimente le nombre d'images à 24 ips, de la forme 17k+5", () => {
+  const { dureeVideo, nombreImages, refNode } = NODE_IDS_GENERATION;
+  for (const graphe of [generation, generationSuite, upscale]) {
+    assert.equal(graphe[nombreImages].inputs.expression, "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17");
+    assert.deepEqual(graphe[nombreImages].inputs["values.a"], [dureeVideo, 0]);
+    assert.deepEqual(graphe[refNode].inputs.length, [nombreImages, 1]);
+  }
+});
+
+test("les brouillons sortent à 24 ips et la finition à 48 ips", () => {
+  for (const graphe of [generation, generationSuite]) {
+    assert.equal(graphe[NODE_IDS_GENERATION.apercu].inputs.frame_rate, 24);
+  }
+  for (const graphe of [finition, finitionSuite]) {
+    assert.equal(graphe[NODE_IDS_FINITION.sortie].inputs.frame_rate, 48);
+  }
+});
+
 test("les nœuds de latent sont de la bonne classe", () => {
   assert.equal(generation[NODE_IDS_GENERATION.latentSauve].class_type, "MiniMaxH3MotionContextSaveLatent");
   assert.equal(upscale[NODE_IDS_UPSCALE.latentCharge].class_type, "MiniMaxH3MotionContextLoadLatent");
