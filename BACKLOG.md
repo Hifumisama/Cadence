@@ -132,6 +132,7 @@ Chacun se cadre avec l'utilisateur avant de coder (risque classé à ce moment-l
 
 ## Repères (ce qu'on a mesuré, à ne pas refaire)
 - **LLM en parallèle (2026-12-14, Basalt Q6, `max-running 4`)** : les 5 planches de concept art du projet 86 rejouées (`.scratch/bench-parallele/`) : une par une 258 s (163 jetons/s), 4 en même temps 156 s (276 jetons/s, ×1,7), même pic de VRAM (15,2 Go). Chaque planche est plus lente seule (69 à 138 s au lieu de 35 à 76 s), le lot va 40 % plus vite. `LLM_PARALLELE=4` réglé dans `.env`.
+- **low-vram (même banc, 2026-12-14)** : une par une 363 s (108 jetons/s), 4 en même temps 293 s (134 jetons/s, ×1,24 seulement) ; le LLM low-vram monte à ~15 Go de VRAM avec 4 requêtes (pas 8 Go : le contexte grandit). Avec un rendu vidéo H3 lancé à côté (pic 15,8 Go sur 16,3), la vidéo ralentit nettement : banc arrêté. Cohabitation LLM + vidéo non viable sur 16 Go ; on garde le mode normal, en alternance avec la vidéo.
 - **Prod** : un push sur `main` redémarre la prod via Watchtower ; l'arrêter avant de pousser quand une migration de données se fait à la main.
 - **Open H3 IR** : 1 traduction + 1 à 3 essais de compilation ; 92 % des fiches en un essai, 87 s en moyenne (81 compilations).
 - **Rythme** (13/11, 25 projets) : le rythme demandé ne change pas la durée des plans ; d'où son retrait de l'assistant.
