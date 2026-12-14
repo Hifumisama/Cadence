@@ -61,10 +61,13 @@ test("le tour réserve le fil dans la même transaction que le run et bloque un 
     [/from "plan_prompt_sections"/, []], [/from "plans"/, []],
     [/from "propositions"/, []], [/from "plan_refs"/, []], [/from "jobs"/, []],
     [/from "assets"/, []], [/from "assets"/, []],
+    [/"plan_id".*from "montage_entrees".*"episode_id"/, [[0, 5]], (p) => assert.deepEqual(p, [42, 3])],
     [/insert into "agent_runs"/, [[19, uuid]], (p) => {
       assert.ok(p.includes("discussion-plan"));
       assert.match(String(p.find((v) => typeof v === "string" && v.includes("historiqueDiscussion"))), /"essai":\{"numero":2,.*"prompt":"Un ancien prompt"/);
       assert.ok(p.some((v) => typeof v === "string" && v.includes('"jobId":9')));
+      assert.ok(p.some((v) => typeof v === "string" && v.includes('"montage":{"initialise":true,"nbEntreesPlan":0}')));
+      assert.ok(p.some((v) => typeof v === "string" && v.includes("Montage · 0 entrée")));
     }],
     [/update "agent_conversations"/, [], (p) => assert.match(String(p[0]), /Comment jouer ce silence.*Avec un geste/s)],
     [verrouFil, [ligneFil]], [/from "agent_runs"/, [[uuid, "discussion-plan", "en_attente", "tour", "Discussion du plan"]]],

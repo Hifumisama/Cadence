@@ -1,6 +1,6 @@
 import { directionArtistique } from "../projects/design";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt, type SQL } from "drizzle-orm";
-import { agentConversations, agentRuns, assets, briefs, episodes, jobs, planPromptSections, planRefs, plans, projects, propositionChangements, propositions, scenes } from "../../db/schema";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt, sql, type SQL } from "drizzle-orm";
+import { agentConversations, agentRuns, assets, briefs, episodes, jobs, montageEntrees, planPromptSections, planRefs, plans, projects, propositionChangements, propositions, scenes } from "../../db/schema";
 import { horsAffiches } from "../assets/assets-visible";
 import { variantePromptAsset } from "../llm/variants";
 import { WORKFLOW_IMPORT_MANUEL } from "../clips/clip-checks";
@@ -679,6 +679,12 @@ export async function entreeIterationPlan(
     (await db.select({ code: assets.code, fichier: assets.fichier }).from(assets).where(eq(assets.projectId, projectId))).map((a) => [a.code, !!a.fichier && existsSync(join(MEDIA_ROOT, cheminAssetMedia(a.fichier)))]),
   );
   const registre = (await registreResume(db, projectId)).map((a) => ({ ...a, image: fichiers.get(a.code) ?? false }));
+  // Read the saved edit as it is. The edit page can initialize one from the screenplay when there are no entries yet.
+  const [compteMontage] = discussion ? await db.select({
+    nbEntreesPlan: sql<number>`(count(*) filter (where ${montageEntrees.planId} = ${p.id}))::int`,
+    totalEpisode: count(),
+  }).from(montageEntrees).where(eq(montageEntrees.episodeId, p.episodeId)) : [];
+  const montage = compteMontage ? { initialise: compteMontage.totalEpisode > 0, nbEntreesPlan: compteMontage.nbEntreesPlan } : null;
   // The clip's Open H3 IR creativity and the allowed values: the agent makes a clip a temps fort (or back to a normal one) through them, not through text.
   const reglages = {
     creativite: { actuelle: creativiteDuPlan(p.creativite) },
@@ -701,6 +707,10 @@ export async function entreeIterationPlan(
         : "Sans planche de vignettes : la consigne et la fiche actuelle seulement",
     } as const]),
     { type: discussion ? "plan" : "registre", libelle: `${discussion ? references.length : refs.length} référence${(discussion ? references.length : refs.length) > 1 ? "s" : ""} du plan`, ...(discussion ? { ref: p.uuid } : {}) },
+    ...(montage ? [{
+      type: "episode" as const, ref: "montage",
+      libelle: montage.initialise ? `Montage · ${montage.nbEntreesPlan} entrée${montage.nbEntreesPlan > 1 ? "s" : ""} pour ce plan` : "Montage · pas encore initialisé",
+    }] : []),
     ...(historique.length ? [{ type: "plan" as const, libelle: `${historique.length} correction${historique.length > 1 ? "s" : ""} déjà tentée${historique.length > 1 ? "s" : ""} sur ce plan` }] : []),
     ...(avant ? [{ type: "plan" as const, libelle: `Plan précédent · ${avant.titre} (lecture seule, pour le raccord)`, ref: avant.uuid }] : []),
     ...(apres ? [{ type: "plan" as const, libelle: `Plan suivant · ${apres.titre} (lecture seule, pour le raccord)`, ref: apres.uuid }] : []),
@@ -727,6 +737,7 @@ export async function entreeIterationPlan(
       reglages,
       retourVisionnage,
       ...(discussion ? { essai: rendu ? { numero: rendu.numero, importe, intention: rendu.intention, prompt: rendu.prompt, dureeSecondes: rendu.duree } : null } : {}),
+      ...(montage ? { montage } : {}),
       historique,
       plansVoisins: {
         precedent: avant ? { titre: avant.titre, intention: avant.description.length > 400 ? `…${avant.description.slice(-399)}` : avant.description, ...(shotsAvant?.dernier ? { dernierShot: shotsAvant.dernier } : {}) } : null,

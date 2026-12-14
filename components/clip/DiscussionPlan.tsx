@@ -335,6 +335,7 @@ function ContexteDiscussion({ contexte, baseHref, registreHref, ouvert, changer,
       <ul>
         {contexte.sources.map((s, index) => {
           const href = s.renduId != null ? `${baseHref}?rendu=${s.renduId}`
+            : s.type === "episode" && s.ref === "montage" ? montage
             : s.type === "registre" ? registreHref : s.type === "plan" && s.ref ? `${montage}/${s.ref}` : baseHref;
           return <li key={index}><Link href={href} onClick={fermer}>{s.libelle}</Link>
             {s.renduId != null && contexte.vignettes ? ` · ${contexte.vignettes} vignette${contexte.vignettes > 1 ? "s" : ""} transmise${contexte.vignettes > 1 ? "s" : ""}` : null}</li>;
