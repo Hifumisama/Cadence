@@ -9,6 +9,8 @@ import { infosMedia } from "@/lib/assets/assetMedia";
 import { controlerStructure, DUREE_GENERATION_MAX, DUREE_GENERATION_MIN, verifierCoherenceRefs, WORKFLOW_IMPORT_MANUEL } from "@/lib/clips/clip-checks";
 import { essaiEnFile, essaiVoisin, etatPlan, LIBELLE_ETAT_PLAN, libelleEssai, planSuivant, texteConsigne, trierEssais } from "@/lib/clips/clip-sheet";
 import { ReferencesCases, type RefVue } from "@/components/clip/ReferencesCheckboxes";
+import { AssetsSuggeres } from "@/components/clip/SuggestedAssets";
+import { suggestionsDuPlan } from "@/lib/h3ir/suggestions-db";
 import type { NoeudPicker } from "@/components/clip/AssetPickerModal";
 import { SuiviRendus } from "@/components/clip/RendersTracking";
 import { PlanScenarioPanel } from "@/components/clip/ClipScreenplayPanel";
@@ -72,11 +74,12 @@ export default async function PlanPage({
 
   const { plan, position, promptSections, refs, jobHistory } = detail;
 
-  const [assetsRegistre, scenesEpisode, pellicule, projet] = await Promise.all([
+  const [assetsRegistre, scenesEpisode, pellicule, projet, suggestions] = await Promise.all([
     getAssetsRegistre(pid),
     getScenesEpisode(eid),
     getPelliculePlans(eid),
     getProject(pid),
+    suggestionsDuPlan(db, plan.id),
   ]);
 
   // « Générer la fiche » already launched on this clip: the button follows it instead of offering to launch another.
@@ -449,6 +452,7 @@ export default async function PlanPage({
                 </div>
                 <aside className="tm-poste-droite" aria-label="Références">
                   <ReferencesCases planId={plan.id} projectId={pid} refs={refsVue} assets={assetsPicker} />
+                  <AssetsSuggeres planId={plan.id} projectId={pid} suggestions={suggestions} />
                   <CartePrompt extrait={extraitPrompt} nbMots={promptCourant.trim() ? promptCourant.trim().split(/\s+/).length : 0} nbVersions={historiquePrompt.length} />
                 </aside>
               </div>

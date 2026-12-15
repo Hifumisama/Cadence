@@ -25,6 +25,9 @@ export type ChangementBrut = {
   /** Ticked outright DESPITE the rule (deletion unticked by default): the converter knows the action is risk-free (a clip with no sheet nor
    * render that the screenplay review merges into its neighbour). Never removes a refusal, a block or an overwrite (checking.ts). */
   sansRisque?: boolean;
+  /** UNTICKED by default despite the rule (creations ticked): a suggestion the user must choose (the missing assets the clip sheet step
+   * proposes, lib/h3ir/preparation.ts). Never ticks anything. */
+  aChoisir?: boolean;
 };
 
 /** Une ligne de proposition_changements, jsonb en `unknown`. */

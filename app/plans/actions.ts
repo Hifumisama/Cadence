@@ -24,6 +24,7 @@ import { MEDIA_ROOT } from "@/lib/media";
 import { assemblerPrompt } from "@/lib/clips/prompt";
 import { z } from "zod";
 import { exiger, idSchema, texteSchema, uuidSchema, verifier } from "@/lib/validation/args";
+import { creerAssetSuggere } from "@/lib/h3ir/suggestions-db";
 
 const sectionsSchema = z.record(z.string().max(80), texteSchema());
 const reglagesPlanSchema = z.object({ dureeGenerationSecondes: z.number().nullish(), fps: z.number().nullish(), seed: z.string().max(40).nullish() });
@@ -661,3 +662,14 @@ export async function supprimerEssai(planId: number, jobId: number): Promise<{ o
 }
 
 
+
+/** Creates one asset suggested by the `accessoiriste` skill for this clip (lib/h3ir/suggestions-db.ts): a plain asset, without prompt nor image,
+ * not added to the clip's references. The suggestion is read again server-side from its code. */
+export async function creerAssetSuggereAction(planId: number, code: string): Promise<{ ok: true; code: string } | { ok: false; erreur: string }> {
+  const v = verifier(z.tuple([idSchema, z.string().min(1).max(120)]), [planId, code]);
+  if (!v.ok) return v;
+  const r = await creerAssetSuggere(db, planId, code);
+  if (!r.ok) return r;
+  revalidatePath("/", "layout");
+  return { ok: true, code: r.code };
+}

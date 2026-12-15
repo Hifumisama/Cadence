@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decisionsEffectives, type ContexteIteration } from "../agents/iteration-clip";
 import { choisirReferences, type CandidatReference } from "./references-clip";
-import { brutsManquants, decisionSortieReferencesPlan, deciderImages, deciderReferences, precedentEnAttente, retenirManquants, type EtatImageAsset } from "./preparation";
+import { appliqueParDefaut } from "../agents/checking";
+import { suggestionsDepuisChangements, brutsManquants, decisionSortieReferencesPlan, deciderImages, deciderReferences, precedentEnAttente, retenirManquants, type EtatImageAsset } from "./preparation";
 
 // A generic registry (no real project name).
 const registre: CandidatReference[] = [
@@ -74,12 +75,14 @@ test("manquants : deux au plus, code reconstruit, type permis, parent valide ; u
   assert.equal(retenirManquants([{ code: "CHAR_x", type: "personnage", parent: "DEC_gare" }], codesTypes).retenus[0]!.parent, null);
 });
 
-test("manquants → créations d'assets cochables (clé de nouvel asset, parent existant)", () => {
+test("manquants → créations d'assets proposées, décochées par défaut (clé de nouvel asset, parent existant)", () => {
   const [b] = brutsManquants([{ code: "DEC_gare_nuit", type: "decor", parent: "DEC_gare", description: "La gare la nuit.", raison: "le plan est de nuit" }]);
   assert.equal(b!.cibleType, "asset");
   assert.equal(b!.operation, "creer");
   assert.equal(b!.cle, "nouvel-asset-DEC_gare_nuit");
   assert.deepEqual(b!.apres, { type: "decor", suffixe: "gare_nuit", description: "La gare la nuit.", deriveDeCode: "DEC_gare" });
+  assert.equal(b!.aChoisir, true);
+  assert.equal(appliqueParDefaut({ operation: b!.operation, avertissements: b!.avertissements ?? [], ecrase: null, refuseRaison: null, aChoisir: b!.aChoisir }), false);
 });
 
 test("sortie du skill : codes rapprochés, sons écartés, manquants plafonnés ; rejouée après création, les manquants deviennent des références", () => {
@@ -141,4 +144,17 @@ test("itérer : des manquants seuls font une décision (créés puis recompilés
   // Clip already at six images: no room, no missing one retained, nothing to recompile.
   const plein = { ...ctx, refs: Array.from({ length: 6 }, (_, i) => ({ type: "picture" as const, slot: i + 1, asset: `CHAR_${i}` })) };
   assert.equal(decisionsEffectives(sortie, plein), null);
+});
+
+test("suggestions : les créations proposées par l'accessoiriste absentes du registre, avec leur raison", () => {
+  const bruts = brutsManquants([
+    { code: "PROP_echarpe_rouge", type: "prop", parent: null, description: "Écharpe rouge en laine.", raison: "vue en gros plan" },
+    { code: "DEC_cale_du_faucon", type: "decor", parent: "DEC_vaisseau_le_faucon", description: "La cale.", raison: "" },
+  ]);
+  const lignes = bruts.map((b) => ({ cibleType: b.cibleType, operation: b.operation, apres: b.apres, avertissements: b.avertissements }));
+  assert.deepEqual(suggestionsDepuisChangements(lignes, new Set(["DEC_vaisseau_le_faucon"])), [
+    { code: "PROP_echarpe_rouge", type: "prop", description: "Écharpe rouge en laine.", raison: "vue en gros plan", parent: null },
+    { code: "DEC_cale_du_faucon", type: "decor", description: "La cale.", raison: "", parent: "DEC_vaisseau_le_faucon" },
+  ]);
+  assert.deepEqual(suggestionsDepuisChangements(lignes, new Set(["PROP_echarpe_rouge", "DEC_cale_du_faucon"])), [], "déjà créés : plus de suggestion");
 });

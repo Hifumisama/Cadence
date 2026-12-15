@@ -535,8 +535,8 @@ async function postSousTacheFicheH3ir(
 
 /** The choice of a clip's references by the small `accessoiriste` skill (called only when the code had doubts, lib/h3ir/preparation.ts). With no asset to
  * create, the references are written RIGHT AWAY on the clip (never over references posted in the meantime, except `rechoisir`) and the proposal is
- * closed (« appliquée »); with missing ones (two at most, valid code and parent), these are asset creations that the request applies, and the
- * references (missing ones included) are written in the same transaction (lib/agents/service-proposals.ts, `appliquerSelection`). */
+ * closed (« appliquée »); with missing ones (two at most, valid code and parent), these are asset creations UNTICKED by default: the request writes
+ * the existing references and goes on, the creations stay suggestions (lib/tasks/requests-sheets.ts, lib/h3ir/suggestions-db.ts). */
 async function postReferencesPlan(
   tx: Tx,
   run: RunAgent,
@@ -562,7 +562,7 @@ async function postReferencesPlan(
     return;
   } else {
     await enregistrerChangements(tx, prop.id, prop.projectId, scope, brutsManquants(d.manquants));
-    const resume = `${d.manquants.length} asset${d.manquants.length > 1 ? "s" : ""} à créer (${d.manquants.map((m) => m.code).join(", ")}) ; références : ${[...d.references, ...d.manquants.map((m) => m.code)].join(", ")}.`;
+    const resume = `${d.manquants.length} asset${d.manquants.length > 1 ? "s" : ""} proposé${d.manquants.length > 1 ? "s" : ""} (${d.manquants.map((m) => m.code).join(", ")}) ; références : ${d.references.join(", ") || "aucune"}.`;
     await tx.update(propositions).set({ resume: [resume, ecartes.trim(), notes].filter(Boolean).join(" ") }).where(eq(propositions.id, prop.id));
   }
   if (prop.conversationId != null) {

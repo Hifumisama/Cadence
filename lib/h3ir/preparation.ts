@@ -1,4 +1,4 @@
-import { construireCode } from "../assets/assetCode";
+import { TYPES_ASSET, construireCode } from "../assets/assetCode";
 import type { ChangementBrut } from "../agents/changes";
 import { suffixeDeCode } from "../agents/conversion";
 import { correspondances } from "../agents/similar-codes";
@@ -12,7 +12,9 @@ import { LIMITE_IMAGES_PLAN } from "./references-clip";
  *      (lib/h3ir/references-clip.ts) and writes them when it has no doubt; only in case of doubt, an LLM task `accessoiriste` (one per clip)
  *      completes the list and flags at most two missing assets. In screenplay order: a clip waits for the previous clip to have finished this step
  *      (the set continuation reads its references);
- *   2. ASSETS: the missing ones (2 at most) are created by default, with a valid code and parent;
+ *   2. ASSETS: the missing ones the skill flags (2 at most) are only SUGGESTED (2026-12-15, project 87: four assets created on their own, prompted,
+ *      generated and adopted without review, which gave the film a second ship and a duplicate scarf): nothing is created, the clip goes on with
+ *      the existing references, and the user creates a suggestion from the clip page if they want it (lib/h3ir/suggestions-db.ts);
  *   3. PROMPTS: the references without an image and without a prompt receive their prompt (`concept-artist`, LLM tasks);
  *   4. IMAGES: their images go into the queue (GPU), adopted automatically; the request stays « en attente d'images » as long as a reference has no file.
  *      An image in failure stops the request, naming the asset;
@@ -130,7 +132,8 @@ export function decisionSortieReferencesPlan(
 /** The asset types that can be a reference image (the same as lib/h3ir/references-write.ts). */
 const TYPES_IMAGE_REFERENCE = new Set(["personnage", "decor", "prop", "vfx", "keyframe", "oth"]);
 
-/** The asset creations of a proposal (without a prompt: it is written at the next step). Ticked by default, applied without review. */
+/** The asset creations of a proposal (without a prompt). UNTICKED by default (`aChoisir`) and never applied by the clip's request: suggestions
+ * the user creates or not (lib/h3ir/suggestions-db.ts). */
 export function brutsManquants(retenus: ManquantRetenu[], options: { sousGroupe?: string | null } = {}): ChangementBrut[] {
   return retenus.map((m) => ({
     groupe: "assets",
@@ -142,7 +145,34 @@ export function brutsManquants(retenus: ManquantRetenu[], options: { sousGroupe?
     sousGroupe: options.sousGroupe ?? null,
     apres: { type: m.type, suffixe: suffixeDeCode(m.code), description: m.description || m.raison || m.code, ...(m.parent ? { deriveDeCode: m.parent } : {}) },
     avertissements: m.raison ? [{ type: "info", texte: m.raison }] : [],
+    aChoisir: true,
   }));
+}
+
+export type AssetSuggere = { code: string; type: string; description: string; raison: string; parent: string | null };
+
+/** The suggestions of a choice of references (its `creer` asset changes) that are not in the registry. Pure. */
+export function suggestionsDepuisChangements(
+  lignes: { cibleType: string; operation: string; apres: unknown; avertissements: unknown }[],
+  registre: Set<string>,
+): AssetSuggere[] {
+  const vues: AssetSuggere[] = [];
+  for (const l of lignes) {
+    if (l.cibleType !== "asset" || l.operation !== "creer") continue;
+    const a = (l.apres ?? {}) as { type?: unknown; suffixe?: unknown; description?: unknown; deriveDeCode?: unknown };
+    if (typeof a.type !== "string" || !(TYPES_ASSET as readonly string[]).includes(a.type) || typeof a.suffixe !== "string") continue;
+    const code = construireCode(a.type, a.suffixe);
+    if (!a.suffixe.trim() || registre.has(code) || vues.some((v) => v.code === code)) continue;
+    const raison = ((l.avertissements as { texte?: unknown }[] | null) ?? []).map((x) => (typeof x?.texte === "string" ? x.texte : "")).filter(Boolean).join(" ");
+    vues.push({
+      code,
+      type: a.type,
+      description: typeof a.description === "string" ? a.description.trim() : "",
+      raison,
+      parent: typeof a.deriveDeCode === "string" && a.deriveDeCode.trim() ? a.deriveDeCode.trim() : null,
+    });
+  }
+  return vues;
 }
 
 // --- 3-4. prompts and images ----------------------------------------------------------------------------------------------------------------------

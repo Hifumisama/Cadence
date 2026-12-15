@@ -19,6 +19,8 @@ type PourCochage = {
   refuseRaison: string | null;
   /** The converter judged the action risk-free (see `ChangementBrut.sansRisque`). */
   office?: boolean;
+  /** A suggestion the user must tick (see `ChangementBrut.aChoisir`). */
+  aChoisir?: boolean;
 };
 
 export function estBloque(avertissements: Avertissement[]): boolean {
@@ -27,6 +29,7 @@ export function estBloque(avertissements: Avertissement[]): boolean {
 
 export function appliqueParDefaut(c: PourCochage): boolean {
   if (c.refuseRaison) return false;
+  if (c.aChoisir) return false;
   if (estBloque(c.avertissements)) return false;
   if (c.ecrase || c.avertissements.some((a) => a.type === "ecrase_valide")) return false;
   if (c.operation === "supprimer") return c.office === true;
