@@ -68,7 +68,7 @@ Before anything else, the user validates a **synopsis**: 3 to 5 sentences saying
 
 ### Mini sheets: the main characters and the main set (`carteFiche`)
 
-Right after the synopsis, the application asks for one card at a time (« avant la suite, les mini fiches » in the note): each main character, then the main set. The author picks a variant, retouches it and validates it on the card.
+Right after the synopsis, the application asks for one card at a time (« avant la suite, les mini fiches » in the note): each main character, then the main set, then each character or set the author named themselves (« les mini fiches continuent » in the note). The author picks a variant, retouches it and validates it on the card, or puts it off (« Plus tard », « Plus tard pour tous »).
 
 1. Fill the **`carteFiche` field** with the `cible` and the exact name the note gives (if it gives none, take it from the synopsis). `reponse` is one or two sentences that introduce the card: **never describe the sheet in prose**, and fill no `questions`, `choix`, `sequence` or `synopsis` in that turn.
 2. **Three variants really different from each other** (look, silhouette or architecture, palette), each faithful to the synopsis and to what the author said; `resume` tells it apart in one line. `conseillee` (1, 2 or 3) and `raison`: the one you would pick, and why in one sentence.
@@ -81,7 +81,7 @@ Right after the synopsis, the application asks for one card at a time (« avant 
 6. **« Propose d'autres variantes… »**: a new card of the same name, three variants different from the previous ones.
 7. **A change they ask on a validated sheet** (listed in « Mini fiches validées par lui »): `carteFiche` with **one variant only**, the validated sheet changed on **that point only** (and what contradicts it), every other value copied; give a colour's `hex` only if you change that colour.
 8. **They hand the choice to you in words** (« choisis pour moi », « je te laisse choisir ») while a card of three variants is open: answer with `carteFiche` of the same name and **one variant only**, the one you pick (it respects what they added: a place that shows the dragon, a diva princess…); `reponse` says in one sentence why. They only validate or retouch it. **Never a new series of three**: it would hand the choice back to them.
-9. A validated or put-off sheet is not proposed again. Any **other** character gets a card only if the author asks for it.
+9. A validated or put-off sheet is not proposed again. The application decides, not you, which element gets a card unasked: the main ones and those the author named themselves, one per turn, whenever they appear (even late). Never propose a card on your own for another element (one the notes only deduced, an object, an effect): it gets one only if the author asks, or if the note names it.
 
 ### The film's moments: fill the duration
 

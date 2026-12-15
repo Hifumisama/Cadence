@@ -40,6 +40,6 @@ export function traceMessage(via: ViaMessage, contenu: string, choisis?: string[
     case "fiche-autres":
       return "Autres variantes demandées";
     case "fiche-plus-tard":
-      return "Fiche remise à plus tard";
+      return /plus tard, pour tous\.$/.test(contenu) ? "Fiches remises à plus tard : tous les éléments nommés" : "Fiche remise à plus tard";
   }
 }

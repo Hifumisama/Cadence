@@ -129,6 +129,13 @@ export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): P
   return rafraichir(await service.ecarterFiche(conversationUuid, skip));
 }
 
+/** « Plus tard pour tous » : met de côté la fiche de la carte et celles des autres éléments nommés qui attendent. */
+export async function ecarterToutesLesFiches(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
+  const v = verifier(z.tuple([uuidSchema, sheetRefSchema]), [conversationUuid, skip]);
+  if (!v.ok) return v;
+  return rafraichir(await service.ecarterToutesLesFiches(conversationUuid, { cible: skip.cible, nom: skip.nom }));
+}
+
 export async function demanderAutresVariantes(conversationUuid: string, nom: string): Promise<Resultat<{ runUuid: string }>> {
   const v = verifier(z.tuple([uuidSchema, texteSchema(120)]), [conversationUuid, nom]);
   if (!v.ok) return v;

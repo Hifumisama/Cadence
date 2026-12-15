@@ -11,8 +11,9 @@ import { MAX_CHARACTER_SHEETS, sheetDecisions, sheetKey, type SheetCard, type Sh
 export type SheetMessage = Exclude<SentMessage, string> & { role: string; carteFiche?: SheetCard; validationFiche?: SheetValidation; ficheEcartee?: SheetSkip };
 
 /** `nom` null: the sheet of the film does not name it yet, the screenwriter takes it from the synopsis. `unlisted` (set step): the notes
- * may not list every main character of the synopsis yet, one of them may still come first. */
-export type SheetRef = { cible: SheetTarget; nom: string | null; unlisted?: boolean };
+ * may not list every main character of the synopsis yet, one of them may still come first. `added`: an element the author named, asked after the
+ * main sheets (`namedQueue`). */
+export type SheetRef = { cible: SheetTarget; nom: string | null; unlisted?: boolean; added?: boolean };
 
 /** What this turn expects as a card: the next sheet of the order (`due`), or new variants the author asked for (`others`). */
 export type ExpectedSheet = SheetRef & { why: "due" | "others" };
@@ -61,10 +62,27 @@ export function pendingSheet(sheet: Fiche, history: readonly SheetMessage[]): Sh
   if (next) return { cible: "personnage", nom: next };
   const set = names(sheet.contenu.lieux)[0] ?? null;
   // With no place noted, the set sheet already decided is the only main set there is.
-  if (set ? findDecision(decisions, "lieu", set) : [...decisions.values()].some((d) => d.cible === "lieu")) return null;
+  if (set ? findDecision(decisions, "lieu", set) : [...decisions.values()].some((d) => d.cible === "lieu")) return namedQueue(sheet, history)[0] ?? null;
   // Room left among the three: those listed, and those put off without ever being listed.
   const putOff = characters.filter((d) => d.etat === "passee" && !listed.some((n) => sheetKey("personnage", n) === sheetKey("personnage", d.nom))).length;
   return { cible: "lieu", nom: set, ...(main.length + putOff < MAX_CHARACTER_SHEETS ? { unlisted: true } : {}) };
+}
+
+/** The characters and sets the author named themselves (`sheet.nommes`) that are still in the film sheet and have neither a validated sheet
+ * nor a « plus tard », in the order of the film sheet (characters, then sets). They follow the main sheets, one card at a time. Elements the
+ * notes only deduced are never in it: they get a card when the author asks. Pure. */
+export function namedQueue(sheet: Fiche, history: readonly SheetMessage[]): (SheetRef & { nom: string })[] {
+  const named = sheet.nommes ?? [];
+  if (!named.length) return [];
+  const decisions = sheetDecisions(history);
+  const queue: (SheetRef & { nom: string })[] = [];
+  for (const [cible, section] of [["personnage", "personnages"], ["lieu", "lieux"]] as const) {
+    for (const nom of names(sheet.contenu[section])) {
+      const asNamed = named.some((n) => n.cible === cible && sheetKey(cible, n.nom) === sheetKey(cible, nom));
+      if (asNamed && !findDecision(decisions, cible, nom) && !queue.some((q) => q.cible === cible && sheetKey(cible, q.nom) === sheetKey(cible, nom))) queue.push({ cible, nom, added: true });
+    }
+  }
+  return queue;
 }
 
 /** What the screenwriter's turn answering the last message is expected to show. An explicit request of the author comes first: the next

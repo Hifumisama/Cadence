@@ -3,7 +3,7 @@ import { contenuPourLlm } from "./chat-sequence";
 import type { ViaMessage } from "./chat-trace";
 import type { SheetSkip, SheetValidation } from "./visual-sheet";
 import { dropStaleVisuals } from "./sheet-values";
-import { decideOthers, decideSkip, decideValidation } from "./sheet-actions";
+import { decideOthers, decideSkip, decideSkipAll, decideValidation } from "./sheet-actions";
 import { db } from "../../db";
 import { projects, episodes, plans, assets, agentConversations, agentRuns, propositions, briefs } from "../../db/schema";
 import { eq, and, isNull, inArray } from "drizzle-orm";
@@ -261,6 +261,14 @@ export async function validerFiche(conversationUuid: string, validation: SheetVa
 export async function ecarterFiche(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
   return sheetAction(conversationUuid, async (_tx, _conv, history) => {
     const decided = decideSkip(history, skip, new Date().toISOString());
+    return decided.ok ? decided : ERR(decided.error);
+  });
+}
+
+/** « Plus tard pour tous » on the card of an element the author named after the main sheets: it and the others still waiting are put off. */
+export async function ecarterToutesLesFiches(conversationUuid: string, skip: SheetSkip): Promise<Resultat<{ runUuid: string }>> {
+  return sheetAction(conversationUuid, async (tx, conv, history) => {
+    const decided = decideSkipAll(history, await ficheCourante(tx, conv), skip, new Date().toISOString());
     return decided.ok ? decided : ERR(decided.error);
   });
 }

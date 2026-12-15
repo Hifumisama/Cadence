@@ -10,7 +10,7 @@ import { controleurPourSkill } from "../llm/checks";
 import { adoptExpectedName, coveredBySheet, expectedSheet, pendingSheet, readTurnCard, sheetTurn, turnSheetCard } from "./sheet-flow";
 import { writeSheet } from "./sheet-write";
 import type { MessageConversation } from "./types";
-import { sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, type SheetCard, type SheetVariant } from "./visual-sheet";
+import { sheetDecisions, sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, type SheetCard, type SheetVariant } from "./visual-sheet";
 
 const said = (content: string, extra: Partial<MessageConversation> = {}): MessageConversation => ({ role: "user", content, at: "", ...extra });
 const agent = (content: string, extra: Partial<MessageConversation> = {}): MessageConversation => ({ role: "assistant", content, at: "", ...extra });
@@ -173,4 +173,47 @@ test("rejeu des entretiens réels : juste après le synopsis validé, la note de
     const n = note(history, {}, f);
     assert.match(n, /avant la suite, les mini fiches\. Ton sujet de ce tour : la fiche du premier personnage principal du synopsis/, `trace ${turn.trace}`);
   }
+});
+
+// --- Les éléments nommés par l'auteur, après les fiches principales (suites du défi de Noël, 01) -----------------------------------------
+
+const mainsDone = [...start, agent("Voici.", { carteFiche: proposal }), validated("Le Maître"), validated("L'Élève"), validated("Karl"), validated("L'arène", "lieu")];
+const withNamed = (...nommes: NonNullable<Fiche["nommes"]>): Fiche => ({
+  contenu: { ...sheet.contenu, lieux: [{ nom: "L'arène" }, { nom: "La Haute-Ville" }, { nom: "La vue aérienne" }], personnages: [{ nom: "Le Maître" }, { nom: "L'Élève" }, { nom: "Karl" }, { nom: "Brann" }, { nom: "Le chat" }] },
+  statuts: { arc: "fourni" },
+  nommes,
+});
+
+test("éléments nommés : une fiche à la fois après les principales, un élément seulement déduit ne déclenche rien", () => {
+  const f = withNamed({ cible: "lieu", nom: "La Haute-Ville" }, { cible: "personnage", nom: "Brann" });
+  assert.deepEqual(pendingSheet(f, mainsDone), { cible: "personnage", nom: "Brann", added: true }, "les personnages d'abord, puis les décors");
+  const next = [...mainsDone, validated("Brann")];
+  assert.deepEqual(pendingSheet(f, next), { cible: "lieu", nom: "La Haute-Ville", added: true });
+  assert.equal(pendingSheet(f, [...next, skipped("La Haute-Ville", "lieu")]), null, "« La vue aérienne » et « Le chat », non nommés, ne sont pas demandés");
+  assert.equal(pendingSheet(withNamed(), mainsDone), null);
+  // Les principales passent avant : tant qu'une fiche principale manque, la file attend.
+  assert.deepEqual(pendingSheet(f, [...firstDone]), { cible: "personnage", nom: "L'Élève" });
+  // Un élément nommé retiré de la fiche du film ne bloque plus.
+  const gone: Fiche = { ...f, contenu: { ...f.contenu, lieux: [{ nom: "L'arène" }] } };
+  assert.deepEqual(pendingSheet(gone, next), null);
+  // Ajouté tard, après les moments : sa carte vient au tour suivant.
+  const late = [...mainsDone, agent("Les moments :"), said(messageValiderSequence(null), { via: "sequence" })];
+  assert.deepEqual(pendingSheet(f, late), { cible: "personnage", nom: "Brann", added: true }, "même après les moments");
+  assert.deepEqual(pendingSheet(f, [...mainsDone, agent("La suite ?"), said("Ajoute Brann, un vieux forgeron.")]), { cible: "personnage", nom: "Brann", added: true });
+  // La carte attendue est celle de l'élément nommé.
+  const expected = expectedSheet(f, [...mainsDone, said("Ajoute Brann, un vieux forgeron.")]);
+  assert.deepEqual(expected, { cible: "personnage", nom: "Brann", added: true, why: "due" });
+  assert.match(note([...mainsDone, said("Ajoute Brann.")], {}, f), /les mini fiches continuent\. Ton sujet de ce tour : la fiche du personnage « Brann », que l'auteur a nommé lui-même/);
+});
+
+test("éléments nommés : les bornes libèrent la file, « plus tard pour tous » la vide d'un geste", () => {
+  const f = withNamed({ cible: "personnage", nom: "Brann" }, { cible: "lieu", nom: "La Haute-Ville" });
+  assert.equal(pendingSheet(f, [...mainsDone, said("Terminons l'entretien ici : je te laisse tout le reste.", { via: "arret" })]), null);
+  assert.equal(pendingSheet(f, [...mainsDone, ...Array.from({ length: PLAFOND_MESSAGES_FERME }, () => said("Encore un détail."))]), null);
+  const all = said("La fiche de Brann, La Haute-Ville : plus tard, pour tous.", {
+    via: "fiche-plus-tard",
+    ficheEcartee: { cible: "personnage", nom: "Brann", aussi: [{ cible: "lieu", nom: "La Haute-Ville" }] },
+  });
+  assert.equal(pendingSheet(f, [...mainsDone, all]), null);
+  assert.deepEqual(sheetDecisions([...mainsDone, all]).get("lieu:haute-ville")?.etat ?? sheetDecisions([...mainsDone, all]).get("lieu:haute ville")?.etat, "passee");
 });
