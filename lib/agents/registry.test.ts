@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { depuisRegistreAsset } from "./conversion";
-import { candidatsRegistre, cleSousTacheAsset, codeDeCleAsset, couleursValidees, descriptionPersonnage, detailsDuBrief, libelleDetailsDuBrief, type AssetExistant } from "./registry";
+import { candidatsRegistre, cleSousTacheAsset, powerCoveredBy, shortSuffix, codeDeCleAsset, couleursValidees, descriptionPersonnage, detailsDuBrief, libelleDetailsDuBrief, type AssetExistant } from "./registry";
 
 const brief = {
   personnages: [
@@ -155,4 +155,18 @@ test("couleurs validées : la palette de la mini fiche, codes compris ; rien san
   assert.deepEqual(couleursValidees(brief, { code: "CHAR_maya", type: "personnage" }), [{ role: "peau", nom: "cuivre", hex: "#b5745a" }]);
   assert.equal(couleursValidees(brief, { code: "CHAR_iris", type: "personnage" }), null);
   assert.equal(couleursValidees(brief, { code: "CHAR_maya", type: "prop" }), null);
+});
+
+test("shortSuffix : un code issu d'une phrase est coupé entre deux mots, à 40 caractères au plus (projet 88)", () => {
+  const s = shortSuffix("tire_des_boulets_spheriques_d_energie_concentree_bleue");
+  assert.ok(s.length <= 40);
+  assert.equal(s, "tire_des_boulets_spheriques_d_energie");
+  assert.equal(shortSuffix("naya_braise_noire"), "naya_braise_noire");
+});
+
+test("powerCoveredBy : un pouvoir écrit en phrase retrouve l'effet du brief qui le nomme déjà (projet 88)", () => {
+  const effets = ["Flammes de l'enfer", "Canon à boulets d'énergie", "Tentacules géants"];
+  assert.equal(powerCoveredBy("peut enflammer tout ce que les chaînes effleurent", effets), "Flammes de l'enfer");
+  assert.equal(powerCoveredBy("tire des boulets sphériques d'énergie concentrée bleue", effets), "Canon à boulets d'énergie");
+  assert.equal(powerCoveredBy("se rend invisible dans l'ombre", effets), null);
 });

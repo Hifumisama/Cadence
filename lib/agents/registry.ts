@@ -18,6 +18,36 @@ export function codeDeCleAsset(cle: string | null | undefined): string | null {
 
 type TypeMaster = "personnage" | "decor" | "prop" | "vfx";
 
+/** The longest free part of a registry code (project 88: a power written as a sentence gave a 60-character code, and the run's
+ * `cle_sous_tache`, varchar(80), refused the batch). Cut between two words. */
+const MAX_SUFFIXE = 40;
+export function shortSuffix(suffixe: string): string {
+  if (suffixe.length <= MAX_SUFFIXE) return suffixe;
+  let out = "";
+  for (const w of suffixe.split("_")) {
+    const next = out ? `${out}_${w}` : w;
+    if (next.length > MAX_SUFFIXE) break;
+    out = next;
+  }
+  return out || suffixe.slice(0, MAX_SUFFIXE);
+}
+
+const LINKING = new Set(["peut", "tout", "tous", "avec", "dans", "pour", "les", "des", "une", "que", "qui", "son", "ses", "sur"]);
+const stems = (t: string): string[] => slugifyCode(t).split("_").filter((w) => w.length >= 4 && !LINKING.has(w)).map((w) => w.slice(0, 5));
+
+/** A power the sheet writes as a sentence (« peut enflammer tout ce que les chaînes effleurent ») already covered by an effect of the
+ * brief (« Flammes de l'enfer »): at least half of the effect's word stems appear inside the sentence's words (project 88). */
+export function powerCoveredBy(power: string, effectNames: string[]): string | null {
+  const words = slugifyCode(power).split("_");
+  for (const name of effectNames) {
+    const s = stems(name);
+    if (!s.length) continue;
+    const found = s.filter((st) => words.some((w) => w.includes(st))).length;
+    if (found * 2 >= s.length) return name;
+  }
+  return null;
+}
+
 export type AssetExistant = {
   id: number;
   code: string;
@@ -202,7 +232,7 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
   const vus = new Set<string>();
   const sortie: CandidatRegistre[] = [];
   const ajouter = (type: TypeMaster, nom: string, description: string) => {
-    const suffixe = slugifyCode(nom);
+    const suffixe = shortSuffix(slugifyCode(nom));
     if (!suffixe) return;
     const code = construireCode(type, suffixe);
     if (vus.has(code)) return;
@@ -228,7 +258,7 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
   /** A name without its leading article (« La lanterne » → `PROP_lanterne`). */
   const addElement = (type: "prop" | "vfx", nom: string, description: string) => {
     const short = nom.trim().replace(/^(?:(?:le|la|les|un|une|des)\s+|l['’])/i, "");
-    const suffixe = slugifyCode(short);
+    const suffixe = shortSuffix(slugifyCode(short));
     if (!suffixe) return;
     if (!parCode.has(construireCode(type, suffixe))) {
       const proposed = sortie.map((c) => ({ code: c.code, type: c.type }));
@@ -243,7 +273,8 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
     const sheet = readVisual("personnage", p);
     for (const power of sheet && sheet.nature !== "lieu" ? sheet.pouvoirs : []) {
       const effects = sortie.filter((c) => c.type === "vfx");
-      if (ressemblant("vfx", slugifyCode(power), effects)) continue; // the same effect as an element or another power
+      if (ressemblant("vfx", shortSuffix(slugifyCode(power)), effects)) continue; // the same effect as an element or another power
+      if (powerCoveredBy(power, effects.map((c) => c.nom))) continue; // a sentence describing an effect the brief already names
       addElement("vfx", power, `Pouvoir « ${net(power)} » de ${(p.nom ?? "").trim()} : le phénomène seul`);
     }
   }
