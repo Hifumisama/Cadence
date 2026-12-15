@@ -32,8 +32,14 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
    - Ensuite : storyboard en cases (une image par case, planche pour l'auteur seulement), d'abord essayé sur un seul passage difficile.
    - À part, gratuit : `suite` seulement si le geste et la position continuent (14 sur 14 sur Nef de Sang).
 
+3. **Suites du défi de Noël** (moyen, 2026-12-15, bilan `.scratch/defi-noel-opus/bilan/`, tickets `.scratch/suites-defi-noel/issues/`) :
+   - Planches resserrées, vitrine gardée : banc à l'aveugle en cours (`.scratch/banc-planches/`, Mog et Faucon du projet 87, skill actuel contre skill corrigé avec plafond, taille selon le rôle, ou libre).
+   - Mini fiches pour les nouveaux éléments introduits par l'auteur (ticket 01, décisions prises).
+   - Retraits dans l'entretien : le LLM comprend, la citation est vérifiée par le code, annulation directe (ticket 02, décisions prises).
+   - Carte de changement point par point (à cadrer).
+
 ## À valider par toi (codé, pas encore vu en vrai)
-- **Corrections du défi de Noël, 2026-12-15** (branche `corrections-defi-noel`, bilan `.scratch/defi-noel-opus/bilan/cadence-87.md`) : assets de l'accessoiriste en simples suggestions (page du plan, « Créer cet asset ») ; musique sans chronologie ; « Shot at a native 24 frames per second » en tête de la description détaillée ; libellés courts d'assets (« Nena ») pour apparier les références ; « Repartir de zéro » dans l'atelier d'asset. À voir : une fiche de plan sans assets créés d'office, combien de plans passent encore par l'accessoiriste, une musique de plan relue.
+- **Corrections du défi de Noël, 2026-12-15** (fusionnées dans `dev`, bilan `.scratch/defi-noel-opus/bilan/cadence-87.md`) : assets de l'accessoiriste en simples suggestions (page du plan, « Créer cet asset ») ; musique sans chronologie ; « Shot at a native 24 frames per second » en tête de la description détaillée ; libellés courts d'assets (« Nena ») pour apparier les références ; « Repartir de zéro » dans l'atelier d'asset. À voir : une fiche de plan sans assets créés d'office, combien de plans passent encore par l'accessoiriste, une musique de plan relue.
 - **Préparation courte, 2026-12-09** (fusionnée) : plus de relecture ni d'inventaire ; le registre crée objets, effets et pouvoirs de l'entretien. À voir sur un film neuf : leurs images, le choix des références à « Générer la fiche », des scènes de plusieurs plans.
 - **Affiche d'ensemble, 2026-12-09** : le modèle remplit des zones, le code assemble (jusqu'à trois personnages avec leurs planches, accroche, titre orné, bloc de crédits). À juger sur un film neuf : champs écrits par le modèle local, casse du titre, compositions autres qu'« ensemble » à la relance, film sans ou avec un seul personnage. Logo généré à part : abandonné pour l'instant.
 - **Prompts d'image, 2026-12-08** (fusionné dans `scenario-filmable`) : planches assemblées par le code, créature à part, plan vu de dessus du décor, affiche « promesse » et titre en logo, nom et traits du style partout (vidéo comprise), `suite` seulement si le geste continue. À voir : un film neuf (le modèle local remplit-il les nouveaux champs ?), puis un plan vidéo (recopie des expressions, de la palette, du plan ?). Reste : essai du logo posé en seconde image.
@@ -95,10 +101,10 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 - **Dev** : `tsx watch` relance le worker à chaque fichier modifié, ce qui tue les images et les rendus en cours. Travailler dans un worktree pendant un banc.
 
 ## À décider avec toi
-- **Voix fixée par personnage** (moyen, constat du 2026-12-15, non codé) : le chef opérateur réinvente le timbre à chaque réplique (Nena : « small, thin, hoarse child's voice » puis « small breathless ten-year-old voice »). Le brief a `personnages[].voix`, mais en français, facultatif, et il mêle timbre et jeu (« murmure d'abord puis… ») ; le chef opérateur ne le reçoit pas. Il faudrait un timbre court en anglais par personnage (champ de brief écrit par `notes-entretien`), recopié par le code dans `subject_definitions`, et une ligne du skill chef opérateur pour ne plus décrire que le jeu : deux skills et le schéma du brief, donc un banc sur les plans parlés du projet 87 avant de fusionner.
 - **Limite de 3 personnages qui parlent par plan** (`scenario-episode`, `scenario-scene`) : garder, relever ou retirer, maintenant que les voix n'existent plus. Ni le paquet ni le guide H3 n'imposent de limite.
 
 ## Plus tard
+- **Voix fixée par personnage** (moyen, chantier séparé décidé le 2026-12-15, non codé) : le chef opérateur réinvente le timbre à chaque réplique (Nena : « small, thin, hoarse child's voice » puis « small breathless ten-year-old voice »). Le brief a `personnages[].voix`, mais en français, facultatif, et il mêle timbre et jeu (« murmure d'abord puis… ») ; le chef opérateur ne le reçoit pas. Il faudrait un timbre court en anglais par personnage (champ de brief écrit par `notes-entretien`), recopié par le code dans `subject_definitions`, et une ligne du skill chef opérateur pour ne plus décrire que le jeu : deux skills et le schéma du brief, donc un banc sur les plans parlés du projet 87 avant de fusionner.
 - **Qualité** (haut, preuves et jugement de l'utilisateur) : densité d'information par durée de plan ; template de prompt pour les références de décor (plusieurs vues) ; prompts d'assets (guides H3 Image) ; quantité de dialogue par clip (GPU).
 - **Réflexion approfondie à la création** (moyen, GPU) : tester d'abord `enable_thinking: true` sur UNE scène, puis option par création et `max_tokens` relevé.
 - **Éditeur de répliques** (locuteur, texte, ordre, voix off). Une réplique Open H3 IR = `{text, language, speaker_hint, voiceover}`, sans repère de temps.
@@ -150,6 +156,7 @@ Chacun se cadre avec l'utilisateur avant de coder (risque classé à ce moment-l
 - **Repli LLM `references-plan`** (2026-11-13) : 1 appel utile, coût faible. À réévaluer si l'usage reste à zéro.
 
 ## Refusé, avec la raison
+- **Planche d'asset en fiche de référence neutre, ou prompt dédoublé vitrine / référence** (2026-12-15) : la planche d'artbook est une vitrine voulue pour l'auteur (se projeter, mise en situation) ; le dédoublement coûterait en maintenance et en itération. On la resserre à l'intérieur du format.
 - **Vue SQL `v_taches`** : la complexité de `listerTaches` est dans les mappeurs par type, les lots et la fenêtre de création, pas dans les 6 requêtes.
 - **Séparer le dépôt en deux** : gain faible, coût de synchronisation élevé.
 - **Tailwind, bibliothèques structurantes** (file de tâches, machine à états, zod sur les sorties LLM) : aucune ne remplace proprement l'existant.
