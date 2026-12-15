@@ -107,7 +107,8 @@ export function narrationAvecReperes(description: string): string {
   const reperees = lignes.map((ligne, i) => {
     const r = lireReplique(ligne);
     if (!r || !suivie(i)) return ligne;
-    return estVoixOff(r.nom) ? "On entend la voix off." : `${r.nom} parle.`;
+    const horsChamp = VOIX_OFF_DU_LOCUTEUR.exec(r.nom.trim());
+    return estVoixOff(r.nom) ? "On entend la voix off." : horsChamp ? `On entend ${horsChamp[1]} en voix off.` : `${r.nom} parle.`;
   });
   return separerDescription(reperees.join("\n")).narration;
 }
@@ -155,6 +156,8 @@ export const guillemetsSaufTexteAffiche = (texte: string): string =>
     .join("");
 
 export const estVoixOff = (nom: string) => slugifyCode(nom) === "voix_off";
+/** A speaker written « Nom (voix off) »: that character, heard and not seen, for this line only. */
+export const VOIX_OFF_DU_LOCUTEUR = /^(.+?)\s*\(\s*voix\s*off\s*\)$/i;
 
 /** The registry character who bears this speaker name (label, otherwise code without prefix), or nothing. Shared with the choice of references (accessoiriste.ts). */
 export function trouverPersonnage<T extends { code: string; label?: string | null }>(nom: string, personnages: T[]): T | undefined {
@@ -198,10 +201,13 @@ export function briefDepuisPlan(entree: EntreeBrief, options: OptionsBrief = {})
       dialogue.push({ text: texte, language: langue, voiceover: true });
       continue;
     }
-    const perso = trouverPersonnage(r.nom, entree.personnages);
-    if (!perso) avertissements.push(`Le locuteur « ${r.nom} » n'est pas au registre : sa réplique est transmise sans lien avec un personnage.`);
-    else if (!parlants.includes(perso)) parlants.push(perso);
-    dialogue.push({ text: texte, language: langue, speaker: perso ? libelleAsset(perso) : r.nom, voiceover: !!perso && voixOff.has(perso.code) });
+    // « Amp (voix off) » : this line only is heard over the plan, the speaker is off screen (a narrator, project 88): their voice, not their face.
+    const horsChamp = VOIX_OFF_DU_LOCUTEUR.exec(r.nom.trim());
+    const nom = horsChamp ? horsChamp[1]! : r.nom;
+    const perso = trouverPersonnage(nom, entree.personnages);
+    if (!perso) avertissements.push(`Le locuteur « ${nom} » n'est pas au registre : sa réplique est transmise sans lien avec un personnage.`);
+    else if (!horsChamp && !parlants.includes(perso)) parlants.push(perso);
+    dialogue.push({ text: texte, language: langue, speaker: perso ? libelleAsset(perso) : nom, voiceover: !!horsChamp || (!!perso && voixOff.has(perso.code)) });
   }
 
   // --- Assets: the images of those who speak first, then the rest in slot order ---

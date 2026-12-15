@@ -2,7 +2,7 @@ import { libelleAsset, partiesDuLibelle } from "../assets/assetCode";
 import { correspondances } from "../agents/similar-codes";
 import { sansConsigneAuteur, sansEtatDeFin } from "../clips/intent";
 import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
-import { ROLE_PAR_TYPE, estVoixOff, separerDescription, trouverPersonnage } from "./brief";
+import { ROLE_PAR_TYPE, VOIX_OFF_DU_LOCUTEUR, estVoixOff, separerDescription, trouverPersonnage } from "./brief";
 
 /** The choice of a clip's references (step 5 of Open H3 IR, docs/PLAN_INTEGRATION_OPEN_H3_IR.md): which registry assets a new clip sends to the
  * compiler. The code decides alone when the description is explicit; otherwise it returns its DOUBTS, and only that case calls the small skill
@@ -162,7 +162,8 @@ export function choisirReferences(entree: EntreeReferencesPlan): ResultatReferen
   const personnages = candidats.filter((c) => c.type === "personnage");
   const locuteurs: string[] = [];
   for (const r of repliques) {
-    if (estVoixOff(r.nom) || locuteurs.includes(r.nom)) continue;
+    // A voice heard off screen (« voix off », « Amp (voix off) ») brings no face to the plan.
+    if (estVoixOff(r.nom) || VOIX_OFF_DU_LOCUTEUR.test(r.nom.trim()) || locuteurs.includes(r.nom)) continue;
     locuteurs.push(r.nom);
     const p = trouverPersonnage(r.nom, personnages);
     if (!p) douter("locuteur_introuvable", `Le locuteur « ${r.nom} » n'est pas au registre.`);

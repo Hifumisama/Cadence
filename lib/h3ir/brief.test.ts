@@ -115,6 +115,13 @@ test("briefDepuisPlan : un personnage en voix off au brief parle en voix off, av
   assert.equal(brief!.dialogue[0]!.speaker, "Mai");
 });
 
+test("briefDepuisPlan : « Mai (voix off) » parle hors champ pour cette réplique seulement, avec sa voix (projet 88, la narratrice)", () => {
+  const description = "Le garde ferme la porte.\nMai (voix off) : « Lui, c'est le garde. »\nLe garde : « Qui va là ? »";
+  const { brief, avertissements } = briefDepuisPlan(entree({ plan: { description, dureeSecondes: 8, seed: "1" } }));
+  assert.deepEqual(brief!.dialogue.map((d) => [d.speaker, d.voiceover]), [["Mai", true], ["Le garde", false]]);
+  assert.ok(!avertissements.some((a) => a.includes("n'est pas au registre")));
+});
+
 test("briefDepuisPlan : langue « Auto » → French avec avertissement ; locuteur inconnu → avertissement", () => {
   const description = "Quelqu'un parle.\nInconnu : « Salut. »";
   const { brief, avertissements } = briefDepuisPlan(entree({ langueDialogues: "Auto", plan: { description, dureeSecondes: 5, seed: "1" } }));
