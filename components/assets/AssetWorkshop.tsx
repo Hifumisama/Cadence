@@ -576,8 +576,16 @@ export function AtelierAsset({
                     : "Une nouvelle image sans base, depuis le prompt de l'asset tel quel (les images jointes ne sont pas prises)."
                 }
               >
-                Repartir de zéro
+                {consigne.trim() ? "Repartir de zéro avec ta consigne" : "Repartir de zéro (même prompt)"}
               </button>
+            ) : null}
+            {peutRepartir ? (
+              // Test feedback 2026-12-15 (project 88): the instruction's role on « Repartir de zéro » was only in the tooltip.
+              <span className="aide aide-repartir">
+                {consigne.trim()
+                  ? "Retoucher garde l'image et change ce que tu demandes ; repartir de zéro réécrit le prompt avec ta consigne et crée une image neuve."
+                  : "Écris une consigne pour que « Repartir de zéro » réécrive le prompt ; sans consigne, il relance le même prompt sans image de base."}
+              </span>
             ) : null}
             <span className="aide">
               <span className="kbd">Ctrl</span>+<span className="kbd">Entrée</span>

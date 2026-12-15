@@ -167,6 +167,7 @@
 .fa .base b{color:var(--or-glow);font-weight:500}
 .fa .envoi{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
 .fa .envoi .btn-or{padding:11px 20px;font-size:15px}
+.fa .envoi .aide-repartir{flex-basis:100%;order:9}
 .fa .kbd{font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:3px;padding:0 5px;color:var(--ink-3)}
 .fa .envoi .aide{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .fa .envoi .compte{margin-left:auto}
