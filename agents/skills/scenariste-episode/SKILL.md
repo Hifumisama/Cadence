@@ -55,7 +55,8 @@ A plan is **one video generation call** of **4 to 10 seconds**, which may hold s
 `deroulement` is a **film screenplay**, in French: the actions and the lines in the order they happen.
 
 - An `action` is one sentence in the present telling one thing we see or hear: who does what, and to whom.
-- The sentences follow from one another: each action has its cause before it and its effect after it (this happens, **but** that, **so** this). Never an attack without its target and what it does to them: they are never two plans.
+- **The chain test.** Join a plan's actions with **therefore** (this causes the next), **but** (something resists), **because** (its reason is on screen) or **while** (at the same time). An action you can only join with **and then** is filler or a new beat: cut it, or put its cause in the action itself. A plan with more than one **and then** holds too many beats: keep the strongest. Between plans it is the same: each plan follows from the previous one by a **therefore** or a **but**. The test is yours: the connectors are never written in the output. Never an attack without its target and what it does to them: they are never two plans.
+- Do not fill a plan to fit its duration: one beat played fully (the wind-up, the act, the reaction) fills 8 seconds better than four gestures in a row.
 - Everyone in the shot is named and placed by what they do. Fit the number of actions to the duration: too little to film, and the video model stretches it into an unwanted slow motion.
 - **A blow or a contact keeps its natural, brief length**: fill the rest of the plan with the wind-up before it and the reaction after it.
 - **Direct the strongest moment precisely.** For the climax (the moment marked « (temps fort) », else the decisive one of the scene), say where the camera is, the contact we see and the effect that stresses it, e.g. « Par-dessus l'épaule de Nora, sa clé s'enfonce dans la serrure rouillée ; une gerbe d'étincelles éclaire leurs visages. » Elsewhere, leave the framing to the video prompt step. A wanted slow motion: when it starts, how long it lasts, when real speed returns.
@@ -141,7 +142,7 @@ The brief's style and notes apply: you do not redefine them. Stay faithful to th
 ## Before you answer
 
 - Every beat of `parolesDeLAuteur` has its plan; their framing, sound and voice-over directions are in a `Consigne de l'auteur :` sentence; the lines you wrote are in `inventions`; a narrator carries the introductions; an exchange that makes a scene funny or tense is written out.
-- Every plan's actions say who acts, what changes and how the others react, with as much matter as its duration needs; camera, contact and effect on the strongest moment; no event is done twice.
+- Every plan's actions pass the chain test (therefore, but, because, while; at most one « and then »), and so do the plans between them; camera, contact and effect on the strongest moment; no event is done twice.
 - Every contact has its effect inside its plan; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
 - Every plan has a `deroulement`, an integer duration from 4 to 10 within the rhythm's range, and a `liaison` (`suite` or `coupe`).
 - The total is within ±20% of the target.
