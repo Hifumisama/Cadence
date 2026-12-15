@@ -33,7 +33,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
    - À part, gratuit : `suite` seulement si le geste et la position continuent (14 sur 14 sur Nef de Sang).
 
 3. **Suites du défi de Noël** (moyen, 2026-12-15, bilan `.scratch/defi-noel-opus/bilan/`, tickets `.scratch/suites-defi-noel/issues/`) :
-   - Planches resserrées, vitrine gardée : banc à l'aveugle en cours (`.scratch/banc-planches/`, Mog et Faucon du projet 87, skill actuel contre skill corrigé avec plafond, taille selon le rôle, ou libre).
+   - Planches resserrées, vitrine gardée : **fait** (banc à l'aveugle `.scratch/banc-planches/`, Mog et Faucon du projet 87, une graine). Points : corrigé libre 7, corrigé selon le rôle 6, skill actuel 4, corrigé avec plafond 3 ; le plafond prive la planche d'informations. Retenu : skill corrigé sans règle de longueur (vue héros entière et dégagée, 3 à 5 études qui montrent chacune du neuf, pas de pose tirée d'un plan, silhouettes anonymes permises dans les décors, accessoire à l'échelle). À revoir sur un film neuf : figurants et petits accessoires toujours trop longs ? (sinon reprendre la taille selon le rôle).
    - Mini fiches pour les nouveaux éléments introduits par l'auteur (ticket 01, décisions prises).
    - Retraits dans l'entretien : le LLM comprend, la citation est vérifiée par le code, annulation directe (ticket 02, décisions prises).
    - Carte de changement point par point (à cadrer).
