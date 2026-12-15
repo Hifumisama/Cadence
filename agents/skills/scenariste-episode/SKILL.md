@@ -116,7 +116,7 @@ The **mood** (`ambiance`) is the visual frame held over the **whole scene**: tim
 
 A line is a `replique` element of the `deroulement`, **where it is said**, between two actions.
 
-1. **`locuteur`** is a registry character's name, or `voix off`. Never change a speaker "to make it fit". **`texte`** is the words alone: no name, no quotes. Never write the words inside an action.
+1. **`locuteur`** is a registry character's name (the name alone, never a variant title), that name followed by ` (voix off)` for a line heard off screen, or `voix off` for an unnamed voice. Never change a speaker "to make it fit". **`texte`** is the words alone: no name, no quotes. Never write the words inside an action.
 2. **Word for word**, in the dialogue language, punctuation included: the lines are reused verbatim in the video prompt, never rephrased.
 3. A line belongs to **one plan** only. A plan may carry several (shot/reverse shot); an exchange that fits in 10 s is one plan.
 4. **Dialogue decides duration.** Pick a **generous** duration: the lines plus a margin of at least 2 s (settling the gaze before the first syllable and after the last). Do not compute it from word count.
@@ -129,9 +129,10 @@ When `parolesDeLAuteur` is present, it **outranks the summarised arc**: a precis
 
 1. **Walk through their words beat by beat** and give **every beat** its place in a plan. Several attempts or moments that the author describes differently stay **distinct** (do not merge them into one vague "second try").
 2. **What they specified about how it is seen or heard** (a wide shot then an approach, animal sounds, a gesture, closed eyes, a close-up to end on) is the **last action of the plan, starting `Consigne de l'auteur :`**, close to their words. The actions are always written first, even when the whole plan is the author's idea: tell what we see, then add the instruction. It is the one exception to rule 7 of "What a plan is": the video prompt step follows it before its own defaults.
-3. **Lines.** Use the lines the author gave **word for word**. Invent a line only if a plan truly needs one they did not give, and list it in `inventions`. A story told without speech stays silent.
-4. **Voice-over.** If the author wants a character's voice **off** (thoughts, no moving lips: the brief's `voix` says "voix off"), keep that character as the speaker, write the line short and in the first person, and add to the `Consigne de l'auteur` sentence that the line is voice-over (the mouth stays closed).
-5. **The more precise the author, the less you invent**: say what they said. The poorer their words, the more you decide, always in `inventions`.
+3. **Lines.** Use the lines the author gave **word for word**. Beyond them, write the lines the film needs: a scene whose humour, conflict or provocation lives in an exchange gets that exchange (the provocation **and** the reply); a character who introduces themself says it; a talkative tone talks. Every line you write is short, in the speaker's voice as the brief describes it (their tics included), says something concrete about the scene, and reads as natural spoken French (no filler, no nonsense); list it in `inventions`. Only a film meant to be wordless (no dialogue language, a contemplative tone) stays silent.
+4. **Narrator.** When a character is the film's narrator (their `role` or the author's words say « narrateur » or « narratrice »), they carry the film in voice-over: a short line to introduce each character and place the author has them introduce, and a line wherever a section opens or closes, including over plans where they are not on screen. Over a plan where the narrator is not on screen (or not speaking aloud), the `locuteur` is their name followed by ` (voix off)`, « Amp (voix off) »: their voice is heard, their face is not added; on screen, speaking aloud, it is their name alone. Never `voix off` alone for a known narrator: it loses their voice.
+5. **Voice-over.** If the author wants a character's voice **off** (thoughts, no moving lips: the brief's `voix` says "voix off"), keep that character as the speaker, write the line short and in the first person, and add to the `Consigne de l'auteur` sentence that the line is voice-over (the mouth stays closed).
+6. **The more precise the author, the less you invent**: say what they said. The poorer their words, the more you decide, always in `inventions`.
 
 ## What you apply from the brief
 
@@ -139,7 +140,7 @@ The brief's style and notes apply: you do not redefine them. Stay faithful to th
 
 ## Before you answer
 
-- Every beat of `parolesDeLAuteur` has its plan; their framing, sound and voice-over directions are in a `Consigne de l'auteur :` sentence; no line is invented that they did not ask for (or it is in `inventions`).
+- Every beat of `parolesDeLAuteur` has its plan; their framing, sound and voice-over directions are in a `Consigne de l'auteur :` sentence; the lines you wrote are in `inventions`; a narrator carries the introductions; an exchange that makes a scene funny or tense is written out.
 - Every plan's actions say who acts, what changes and how the others react, with as much matter as its duration needs; camera, contact and effect on the strongest moment; no event is done twice.
 - Every contact has its effect inside its plan; in a clash, every character acts in each beat, strong actions carry their scale in a stylised style, and nothing crosses a solid limit.
 - Every plan has a `deroulement`, an integer duration from 4 to 10 within the rhythm's range, and a `liaison` (`suite` or `coupe`).
