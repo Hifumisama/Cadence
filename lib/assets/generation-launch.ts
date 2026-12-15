@@ -96,6 +96,17 @@ async function poserGeneration(assetId: number, demande: DemandeGeneration, plaf
   return { ok: true, position: await rangDansLaFile(genId) };
 }
 
+/** « Repartir de zéro » without an instruction (asset sheet, 2026-12-15): a NEW generation from the asset's own prompt, with no base image, at the
+ * default format of its type. An attempt like the others: never adopted on its own. */
+export async function poserGenerationNeuve(assetId: number): Promise<ResultatLancement> {
+  const [asset] = await db.select({ type: assets.type, prompt: assets.promptGeneration }).from(assets).where(eq(assets.id, assetId));
+  if (!asset) return { ok: false, erreur: "Cet asset n'existe pas." };
+  const prompt = (asset.prompt ?? "").trim();
+  if (!prompt) return { ok: false, erreur: "Cet asset n'a pas encore de prompt : écris une consigne pour repartir de zéro." };
+  const format = formatParDefaut(asset.type);
+  return poserGeneration(assetId, { mode: "texte", prompt, aspect: format.aspect, megapixels: format.megapixels, sources: [] });
+}
+
 /** BATCH generation (asset registry): each ticked asset goes into the queue with ITS prompt, at the default format
  * of its type (text), or in edit from the image of its master (derivative). The assets that cannot go (voice, sound,
  * without prompt, already queued, derivative whose master has no image) are returned with their reason: nothing
