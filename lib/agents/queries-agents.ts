@@ -117,6 +117,7 @@ async function versVueConversation(c: typeof agentConversations.$inferSelect): P
       ...(m.carteFiche ? { carteFiche: m.carteFiche } : {}),
       ...(m.validationFiche ? { validationFiche: m.validationFiche } : {}),
       ...(m.ficheEcartee ? { ficheEcartee: m.ficheEcartee } : {}),
+      ...(m.retraits?.length ? { retraits: m.retraits.map(({ section, nom, etat }) => ({ section, nom, etat })) } : {}),
     })),
     consigne: c.consigne,
     briefPret: c.briefPret,

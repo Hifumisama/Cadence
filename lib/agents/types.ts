@@ -5,6 +5,7 @@ import type { CarteChangement } from "./chat-change";
 import type { QuestionsCarte } from "./chat-questions";
 import type { CouleurNommee, PieceTenue } from "./palette";
 import type { ViaMessage } from "./chat-trace";
+import type { StatutDetail } from "./sheet";
 import type { CreatureVariant, HumanoidVariant, PlaceVariant, SheetCard, SheetSkip, SheetValidation } from "./visual-sheet";
 /** Agent system — types shared by the server, the worker and the interface
  * (conversation → brief → proposal → review → application). No database, disk
@@ -106,6 +107,20 @@ export type MessageConversation = {
   validationFiche?: SheetValidation;
   /** On the user message its « Plus tard » button sends. */
   ficheEcartee?: SheetSkip;
+  /** On the user message that asked for them: the removals the notes made (or wait to make), each with its « Annuler ». */
+  retraits?: TraceRetrait[];
+};
+
+/** An entry taken out of the notes sheet at the user's request (lib/agents/sheet.ts, `Retraits`). `retire`: out, « Annuler » puts it back
+ * from `entree`; `a_confirmer`: a validated mini sheet waits for the user's word; `annule` / `garde`: settled. `entree`, `index` and
+ * `details` are only for the server: the view drops them. */
+export type TraceRetrait = {
+  section: "personnages" | "lieux" | "elements";
+  nom: string;
+  etat: "retire" | "a_confirmer" | "annule" | "garde";
+  entree?: unknown;
+  index?: number;
+  details?: Record<string, StatutDetail>;
 };
 
 /** The queue task (agent_runs) linked to a step: a conversation turn, the

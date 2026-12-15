@@ -545,6 +545,21 @@
   position: absolute;
   inset: 0;
 }
+.bf-actions {
+  margin-left: auto;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.bf-actions .bf-zone {
+  margin-left: 0;
+}
+.bf-confirmer-retrait {
+  position: relative;
+  z-index: 1;
+  margin: 8px 0 0;
+  font-size: 0.9em;
+  color: var(--ink-2, inherit);
+}
 .bf-zone.is-retirer {
   position: relative;
 }

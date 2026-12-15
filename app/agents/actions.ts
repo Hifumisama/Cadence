@@ -112,6 +112,13 @@ export async function trancherChangement(conversationUuid: string, indexMessage:
   return rafraichir(await service.trancherChangement(conversationUuid, indexMessage, choix));
 }
 
+/** « Annuler » on a removal traced under a message, or « Retirer » / « Garder » on the confirmation of a validated sheet's removal. */
+export async function agirSurRetrait(conversationUuid: string, indexMessage: number, indexRetrait: number, action: "annuler" | "retirer" | "garder"): Promise<Resultat> {
+  const v = verifier(z.tuple([uuidSchema, z.number().int().min(0), z.number().int().min(0), z.enum(["annuler", "retirer", "garder"])]), [conversationUuid, indexMessage, indexRetrait, action]);
+  if (!v.ok) return v;
+  return rafraichir(await service.agirSurRetrait(conversationUuid, indexMessage, indexRetrait, action));
+}
+
 // --- Mini sheet cards -------------------------------------------------------
 
 const sheetRefSchema = z.object({ cible: z.enum(SHEET_TARGETS), nom: texteSchema(120) });

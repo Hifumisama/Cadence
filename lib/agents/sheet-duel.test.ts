@@ -54,8 +54,9 @@ const cast: Fiche = {
   statuts: { personnages: "fourni", moments: "fourni" },
   details: { "tenue:lina": "fourni" },
 };
-const patched = (message: string, personnages: unknown[] | undefined, before: Fiche = cast) =>
-  appliquerNotes(before, { modifications: personnages ? { personnages } : {}, sources: [] }, ["Une fille et son chat.", message]);
+const patched = (message: string, personnages: unknown[] | undefined, before: Fiche = cast, retraits: unknown[] = []) =>
+  appliquerNotes(before, { modifications: personnages ? { personnages } : {}, sources: [], retraits }, ["Une fille et son chat.", message]);
+const mochi = (citation: string) => [{ section: "personnages", nom: "Mochi", citation }];
 const names = (f: Fiche) => people(f).map((p) => p.nom);
 const lina = { nom: "Lina", role: "héroïne", apparence: "brune, cheveux courts", tenue: { couleurs: "bleu nuit" } };
 
@@ -68,15 +69,19 @@ test("fusion par nom, champ par champ, sous-objets compris ; les moments restent
   assert.deepEqual(moments, ["Lina dort."]);
 });
 
-test("suppression voulue : demandée par son nom, ou par un mot de son rôle quand le patch l'omet aussi", () => {
-  assert.deepEqual(names(patched("Enlève Mochi.", undefined)), ["Lina"], "même si les notes n'écrivent rien");
-  assert.deepEqual(names(patched("Finalement, enlève le chat ^^", [lina])), ["Lina"]);
-  assert.deepEqual(names(patched("On peut supprimer… non, retire Mochi du film.", [lina])), ["Lina"]);
-  for (const m of ["Enlève la tenue de Lina.", "N'enlève pas le chat.", "Elle retire sa cape.", "Sans le chat, elle serait perdue."])
-    assert.deepEqual(names(patched(m, [lina])), ["Lina", "Mochi"], m);
-  assert.deepEqual(names(patched("Enlève le chat.", [lina, { nom: "Mochi" }])), ["Lina"], "même recopié par les notes");
+test("suppression voulue : les notes la désignent, le code vérifie la citation et l'unicité", () => {
+  assert.deepEqual(names(patched("Enlève Mochi.", undefined, cast, mochi("Enlève Mochi"))), ["Lina"], "même si les notes n'écrivent rien d'autre");
+  assert.deepEqual(names(patched("Finalement, enlève le chat ^^", [lina], cast, mochi("enlève le CHAT"))), ["Lina"], "casse et ponctuation ignorées");
+  assert.deepEqual(names(patched("On peut supprimer… non, retire Mochi du film.", [lina], cast, mochi("retire Mochi du film"))), ["Lina"]);
+  assert.deepEqual(names(patched("Enlève le chat.", [lina, { nom: "Mochi" }], cast, [{ section: "personnages", nom: "le chat", citation: "Enlève le chat" }])), ["Lina"], "désigné par son rôle, même recopié par les notes");
+  // Without a quotation of the last message, nothing leaves: the model alone does not decide.
+  for (const m of ["Elle retire sa cape.", "Sans le chat, elle serait perdue.", "Une autre chose."])
+    assert.deepEqual(names(patched(m, [lina], cast, mochi("enlève le chat"))), ["Lina", "Mochi"], m);
+  assert.deepEqual(names(patched("Enlève le chat.", [lina], cast, mochi(""))), ["Lina", "Mochi"], "citation vide");
+  assert.deepEqual(names(patched("Enlève le chat.", [lina], cast, [{ section: "lieux", nom: "Mochi", citation: "Enlève le chat" }])), ["Lina", "Mochi"], "mauvaise section");
+  assert.deepEqual(names(patched("Enlève le chat.", [lina], cast, [{ section: "personnages", nom: "Inconnu", citation: "Enlève le chat" }])), ["Lina", "Mochi"], "nom inconnu");
   const places: Fiche = { contenu: { lieux: [{ nom: "La savane" }] }, statuts: { lieux: "fourni" } };
-  const swapped = appliquerNotes(places, { modifications: { lieux: [{ nom: "La jungle" }] }, sources: [] }, ["Remplace la savane par la jungle."]);
+  const swapped = appliquerNotes(places, { modifications: { lieux: [{ nom: "La jungle" }] }, sources: [], retraits: [{ section: "lieux", nom: "La savane", citation: "Remplace la savane" }] }, ["Remplace la savane par la jungle."]);
   assert.deepEqual(swapped.contenu.lieux, [{ nom: "La jungle" }]);
 });
 
@@ -84,7 +89,7 @@ test("suppression et renommage suivent le détail d'un nom à article", () => {
   const f: Fiche = { contenu: { personnages: [{ nom: "Le Maître", apparence: "sobre" }, { nom: "L'Élève" }] }, statuts: {}, details: { "tenue:le maitre": "delegue", "tenue:l eleve": "fourni" } };
   const renamed = appliquerNotes(f, { modifications: { personnages: [{ nom: "Kenji", apparence: "sobre" }] } }, ["Le maître s'appelle Kenji."]);
   assert.deepEqual([renamed.details?.["tenue:kenji"], renamed.details?.["tenue:le maitre"]], ["delegue", undefined]);
-  const removed = appliquerNotes(f, { modifications: {} }, ["Enlève l'élève."]);
+  const removed = appliquerNotes(f, { modifications: {}, retraits: [{ section: "personnages", nom: "L'Élève", citation: "Enlève l’élève" }] }, ["Enlève l'élève."]);
   assert.deepEqual(names(removed), ["Le Maître"]);
   assert.equal(removed.details?.["tenue:l eleve"], undefined);
 });
