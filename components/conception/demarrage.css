@@ -170,6 +170,13 @@
 .cc-meta { font-size: calc(12px * var(--cn-echelle, 1)); color: var(--ink-3); }
 .cc-pastille { margin-left: auto; font-size: calc(12px * var(--cn-echelle, 1)); color: var(--or); border: 1px solid var(--or-soft); border-radius: 999px; padding: 2px 10px; }
 .cc-corps { display: grid; gap: 10px; padding: 16px; }
+.cc-item { display: grid; gap: 8px; }
+.cc-choix { display: flex; align-items: center; gap: 10px; font-size: calc(14px * var(--cn-echelle, 1)); color: var(--ink); cursor: pointer; }
+.cc-choix input { accent-color: var(--or); }
+.cc-choix em { margin-left: auto; font-style: normal; font-size: calc(12px * var(--cn-echelle, 1)); color: var(--or); }
+.cc-etat { margin: 0; font-size: calc(12px * var(--cn-echelle, 1)); color: var(--or); overflow-wrap: anywhere; }
+.cc-ligne.is-gardee .cc-cote.is-apres { border-color: var(--line); opacity: 0.55; }
+.cc-ligne.is-gardee .cc-valeur.is-avant { color: var(--ink); }
 .cc-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: stretch; }
 .cc-cote { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cc-cote.is-apres { border-color: var(--or-soft); }

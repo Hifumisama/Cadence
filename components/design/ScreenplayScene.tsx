@@ -13,6 +13,7 @@ import { sheetKey } from "@/lib/agents/visual-sheet";
 import { useDefilementBas } from "@/components/ui/useScrollToBottom";
 import { EnteteScene } from "./Scenes";
 import { ChatSequence } from "./ChatSequence";
+import type { ChoixLigne } from "@/lib/agents/chat-change";
 import { ChatChange } from "./ChatChange";
 import { ChatQuestions } from "./ChatQuestions";
 import { traceMessage, type ViaMessage } from "@/lib/agents/chat-trace";
@@ -78,8 +79,8 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
     }
   };
 
-  /** A choice on the change card: the server settles the sheet (and the frame) and sends the answer. */
-  const trancher = async (index: number, choix: "garder" | "nouveau") => {
+  /** The choices on the change card (one per line): the server settles the sheet (and the frame) and sends the answer. */
+  const trancher = async (index: number, choix: ChoixLigne[]) => {
     if (occupe || actif) return;
     setOccupe(true);
     setErreur(null);
@@ -261,8 +262,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
                     <ChatChange
                       carte={m.changement}
                       actions={i === conv.messages.length - 1 && !actif && !occupe}
-                      garder={() => void trancher(i, "garder")}
-                      prendre={() => void trancher(i, "nouveau")}
+                      valider={(choix) => void trancher(i, choix)}
                     />
                   ) : null}
                   {m.questions ? (

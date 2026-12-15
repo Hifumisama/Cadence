@@ -15,7 +15,7 @@ import { creerRun } from "./runs";
 import { lancerPromptFiche } from "./sheet-prompt-db";
 import { choixActif, selectionValide, formulerReponse } from "./choice";
 import { enregistrerFiche, ficheCourante } from "./sheet-db";
-import { conceptionApresDecision, ficheApresDecision, messageDecision, normaliserCarteChangement } from "./chat-change";
+import { choixGlobal, conceptionApresDecision, ficheApresDecision, messageDecision, normaliserCarteChangement, type CarteChangement, type ChoixChangement, type ChoixLigne } from "./chat-change";
 import { ecrireBrouillon, creerBriefPartiel, synchroniserClauseStyle } from "./brief-db";
 import { estCleSection, sectionsFigees, sousSchemaSection, SCHEMA_BRIEF } from "./brief";
 import { informationsFormat } from "../projects/design";
@@ -186,7 +186,7 @@ export async function repondreAuChoix(conversationUuid: string, libelles: string
   return envoyerMessage(conversationUuid, formulerReponse(choix, libelles), libelles, undefined, "choix");
 }
 
-export async function envoyerMessage(conversationUuid: string, texte: string, choisis?: string[], decision?: "garder" | "nouveau", via?: ViaMessage): Promise<Resultat<{ runUuid: string }>> {
+export async function envoyerMessage(conversationUuid: string, texte: string, choisis?: string[], decision?: "garder" | "nouveau" | "melange", via?: ViaMessage): Promise<Resultat<{ runUuid: string }>> {
   const conv = await conversationParUuid(conversationUuid);
   if (!conv) return ERR("Conversation introuvable.");
   if (conv.profondeur !== "complete") return ERR("Cette conversation est courte : donne une consigne et génère la proposition.");
@@ -387,17 +387,19 @@ async function entreeNotesDuProjet(tx: Parameters<typeof lireConception>[0], pro
   );
 }
 
-/** The user's choice on a « changement de direction » card (lib/agents/chat-change.ts): only on the screenwriter's last message, once.
- * « garder » puts the story back as it was; « nouveau » takes the new frame into the design itself (the steps ribbon follows) and settles it in
- * the sheet. The choice then joins the history, and the screenwriter reads the resulting sheet on the next turn. « Un mélange » stays on
- * the screen: the user writes it. */
-export async function trancherChangement(conversationUuid: string, indexMessage: number, choix: "garder" | "nouveau"): Promise<Resultat<{ runUuid: string }>> {
+/** The user's choices on a « changement de direction » card (lib/agents/chat-change.ts), one per line, in the card's order: only on the
+ * screenwriter's last message, once. A kept line puts its old value back; a taken line stays, and a taken frame line goes into the design
+ * itself (the steps ribbon follows) and is settled in the sheet. The choices then join the history, and the screenwriter reads the
+ * resulting sheet on the next turn. */
+export async function trancherChangement(conversationUuid: string, indexMessage: number, choix: ChoixLigne[]): Promise<Resultat<{ runUuid: string }>> {
   const conv = await conversationParUuid(conversationUuid);
   if (!conv) return ERR("Conversation introuvable.");
   const messages = (conv.messages as MessageConversation[]) ?? [];
   const m = messages[indexMessage];
   const carte = normaliserCarteChangement(m?.changement);
   if (!m || indexMessage !== messages.length - 1 || m.role !== "assistant" || !carte || carte.choix) return ERR("Ce choix n'est plus disponible : réponds dans la zone de saisie.");
+  if (choix.length !== carte.points.length) return ERR("Le choix ne correspond plus à la carte : recharge la conversation.");
+  const global = choixGlobal(choix);
   { const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"]); if (refus) return refus; }
 
   await db.transaction(async (tx) => {
@@ -406,8 +408,13 @@ export async function trancherChangement(conversationUuid: string, indexMessage:
     const conception = await lireConception(tx, conv.projectId);
     const nouvelle = conception ? conceptionApresDecision(conception, carte, choix) : null;
     if (nouvelle) await ecrireConception(tx, conv.projectId, nouvelle);
-    const marques = messages.map((x, i) => (i === indexMessage ? { ...x, changement: { ...(x.changement as object), choix } } : x));
+    const marques = messages.map((x, i) => (i === indexMessage ? { ...x, changement: carteTranchee(carte, choix, global) } : x));
     await tx.update(agentConversations).set({ messages: marques, updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
   });
-  return envoyerMessage(conversationUuid, messageDecision(carte, choix), undefined, choix);
+  return envoyerMessage(conversationUuid, messageDecision(carte, choix), undefined, global);
+}
+
+/** The card as stored once decided: the choice made on each line, and its own state (all kept, all taken, or a mix). */
+function carteTranchee(carte: CarteChangement, choix: readonly ChoixLigne[], global: ChoixChangement): CarteChangement {
+  return { ...carte, points: carte.points.map((p, i) => ({ ...p, choix: choix[i] })), choix: global };
 }

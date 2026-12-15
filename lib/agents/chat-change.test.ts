@@ -5,6 +5,8 @@ import {
   apercu,
   carteChangement,
   carteVue,
+  changementsAffiches,
+  choixGlobal,
   conceptionApresDecision,
   ficheApresDecision,
   messageDecision,
@@ -65,7 +67,8 @@ test("carteChangement : l'histoire et le cadre, avec ce qu'il faut revoir ; rien
   assert.ok(carte.aRevoir.includes("les moments du film seront réécrits pour suivre"), "les conséquences en phrases");
   assert.deepEqual(carteChangement(avant, [], cadre)!.aRevoir, ["le nombre de moments suivra la nouvelle durée (un toutes les dix secondes environ)"]);
   assert.deepEqual(carte.cadre, { dureeEpisodeSecondes: 180 });
-  assert.equal(carte.restaurer!.contenu.genreTon, "Drame mélancolique");
+  assert.deepEqual(carte.restaurer!.contenu.moments, ["Elle danse", "Elle se fane"], "les dépendants reviennent avec une ligne gardée");
+  assert.equal(carte.points.find((p) => p.cle === "genreTon")!.retour!.valeur, "Drame mélancolique");
   assert.equal(carteChangement(avant, [], []), null);
   // A frame value not quoted in the last message is not a request.
   assert.deepEqual(pointsCadre(avant, { ...sortie, sources: [] }, SECTIONS_CADRE, messages), []);
@@ -92,7 +95,8 @@ test("décision : garder remet l'histoire d'avant, prendre le nouveau écrit le 
 
   assert.equal(messageDecision(carte, "garder"), "Je garde l'ancienne version (durée du film ; genre et ton).");
   assert.equal(messageDecision(carte, "nouveau"), `Je prends la nouvelle direction (durée du film ; genre et ton). Revois ce qui en dépend : ${carte.aRevoir.join(", ")}.`);
-  assert.equal(messageDecision({ ...carte, aRevoir: [] }, "nouveau"), "Je prends la nouvelle direction (durée du film ; genre et ton).");
+  // An older card (no per-line data) keeps its own list.
+  assert.equal(messageDecision({ points: carte.points.map(({ aRevoir: _a, dependances: _d, retour: _r, ...p }) => p), aRevoir: [] }, "nouveau"), "Je prends la nouvelle direction (durée du film ; genre et ton).");
 });
 
 test("normaliserCarteChangement : aller-retour, forme abîmée refusée ; la vue ne garde que l'affichage", () => {
@@ -117,12 +121,12 @@ test("pointsDetailles : un personnage comparé champ par champ, les moments rang
   const avantP = [{ nom: "La jeune femme", age: "25 ans", tenue: { coupe: "robe longue", couleurs: "bleu nuit", statut: "deduit" } }];
   const apresP = [{ nom: "La jeune femme", age: "25 ans", tenue: { coupe: "salopette", couleurs: "ocre", statut: "fourni" } }];
   assert.deepEqual(pointsDetailles("personnages", avantP, apresP), [
-    { cle: "personnages", sujet: "personnages", libelle: "La jeune femme (personnage) · tenue", avant: "robe longue · bleu nuit", apres: "salopette · ocre" },
+    { cle: "personnages", sujet: "personnages", libelle: "La jeune femme (personnage) · tenue", avant: "robe longue · bleu nuit", apres: "salopette · ocre", retour: { nom: "La jeune femme", champ: "tenue", valeur: avantP[0]!.tenue } },
   ]);
-  const ajout = pointsDetailles("personnages", avantP, [...avantP, { nom: "Le chat", description: "un chat roux" }])!;
-  assert.deepEqual([ajout[0]!.libelle, ajout[0]!.apres], ["Le chat (personnage)", "ajouté : un chat roux"]);
+  assert.deepEqual(pointsDetailles("personnages", avantP, [...avantP, { nom: "Le chat", description: "un chat roux" }]), [], "un personnage ajouté n'est pas une ligne");
   const m = pointsDetailles("moments", ["Elle arrive.", "Elle peint.", "Elle part."], ["Elle arrive.", "Elle danse.", "Elle part."])!;
   assert.deepEqual(m.map((p) => [p.libelle, p.avant, p.apres]), [["moment 2", "Elle peint.", "Elle danse."]]);
+  assert.deepEqual(pointsDetailles("moments", ["Elle arrive."], ["Elle arrive. Puis elle sourit.", "Elle part."]), [], "un moment qui s'allonge, un moment de plus");
   // Too many differences: the section is shown as a whole.
   assert.equal(pointsDetailles("moments", ["a", "b", "c", "d", "e", "f"], ["u", "v", "w", "x", "y", "z"]), null);
   assert.equal(pointsDetailles("genreTon", "a", "b"), null);
@@ -172,4 +176,121 @@ test("changementsDeFiche : seulement un point écrit ou validé par l'utilisateu
   const seq = { modifications: { moments: ["Elle rit", "Elle s'envole"] }, sources: [{ section: "moments", origine: "dit", citation: "Elle rit" }] };
   const msgSeq = ["Une danseuse", "Elle rit, puis elle s'envole"];
   assert.deepEqual(changementsDeFiche(avant, appliquerNotes(avant, seq, msgSeq), seq, msgSeq), []);
+});
+
+// --- Carte point par point (2026-12-15, ticket 03) ----------------------------------------------------------------------------
+
+import { isChangeDecision } from "./card-messages";
+import type { ChangementFiche } from "./sheet";
+
+type Lieu = { nom: string; aspect?: { nuancier?: { hex: string; nom: string }[] } & Record<string, unknown> } & Record<string, unknown>;
+const carte25 = JSON.parse(readFileSync(new URL("./fixtures/carte-message-25.json", import.meta.url), "utf-8")) as { avant: Lieu[] };
+const sansStatuts = (contenu: Record<string, unknown>): Fiche => ({ contenu, statuts: Object.fromEntries(Object.keys(contenu).map((k) => [k, "fourni" as const])) });
+const changement = (cle: string, av: Fiche, ap: Fiche): ChangementFiche => ({ cle, libelle: cle, avant: JSON.stringify(av.contenu[cle]), apres: JSON.stringify(ap.contenu[cle]), valeurAvant: av.contenu[cle], valeurApres: ap.contenu[cle] });
+const rejouer = (av: Fiche, ap: Fiche, cle: string) => carteChangement(av, [changement(cle, av, ap)], []);
+
+test("carte du message 25 rejouée : seules les deux lignes du vaisseau restent (les trois fantômes, les précisions et les ajouts disparaissent)", () => {
+  const avantLieux = carte25.avant;
+  const apresLieux = copie(avantLieux) as Lieu[];
+  const [, vaisseau, sommets, haute, vue] = apresLieux as [Lieu, Lieu, Lieu, Lieu, Lieu];
+  vaisseau.aspect = { ...vaisseau.aspect, lumiere: "nuit, lampions rouges et or, lumière bleutée des propulseurs sur la coque métallique", matieres: "métal riveté, cordages" };
+  vaisseau.description = "Vaisseau spatial de type galère volante, coque massive en métal sombre, propulseurs à l'arrière.";
+  // Hidden differences only (the swatches): the same text on the screen.
+  for (const l of [sommets, haute, vue]) l.aspect!.nuancier = l.aspect!.nuancier!.map((c) => ({ ...c, hex: "#000000" }));
+  // A precision and a new place are no lines either.
+  haute.description = `${String(haute.description)} Des étendards claquent sur les toits.`;
+  apresLieux.push({ nom: "Le Port franc", description: "un quai" });
+  const av = sansStatuts({ lieux: avantLieux, moments: ["m1"] });
+  const ap = sansStatuts({ lieux: apresLieux, moments: ["m1"] });
+  const sortie = { modifications: { lieux: apresLieux }, sources: [{ section: "lieux", origine: "dit", citation: "façon pirates du ciel" }] };
+  const changements = changementsDeFiche(av, ap, sortie, ["Un film.", "Le vaisseau, façon pirates du ciel de FFXII"]);
+  assert.deepEqual(changements.map((c) => c.cle), ["lieux"]);
+  const carte = carteChangement(av, changements, [])!;
+  assert.deepEqual(carte.points.map((p) => p.libelle), ["Vaisseau de Caelum (lieu) · aspect", "Vaisseau de Caelum (lieu) · description"]);
+  assert.deepEqual(carte.aRevoir, [], "un aspect ou une description ne touche pas la séquence validée");
+  assert.equal(carte.restaurer, undefined);
+  assert.deepEqual(changementsAffiches(carte, changements).map((c) => c.cle), ["lieux"]);
+});
+
+test("un nouveau personnage seul, une précision ou un champ rempli n'ouvrent pas de carte ; un âge remplacé en est une", () => {
+  const av = sansStatuts({ personnages: [{ nom: "Mog", age: "jeune homme", tenue: "gilet" }] });
+  const avecAjout = sansStatuts({ personnages: [{ nom: "Mog", age: "jeune homme", tenue: "gilet" }, { nom: "Kupo", description: "un moogle voisin" }] });
+  assert.equal(rejouer(av, avecAjout, "personnages"), null);
+  const precise = sansStatuts({ personnages: [{ nom: "Mog", age: "jeune homme", tenue: "gilet, adapté à sa petite taille", voix: "aiguë" }] });
+  assert.equal(rejouer(av, precise, "personnages"), null, "le texte s'allonge, un champ se remplit");
+  const remplace = sansStatuts({ personnages: [{ nom: "Mog", age: "jeune adulte (équivalent)", tenue: "gilet, adapté à sa petite taille" }] });
+  const carte = rejouer(av, remplace, "personnages")!;
+  assert.deepEqual(carte.points.map((p) => [p.libelle, p.avant, p.apres]), [["Mog (personnage) · âge", "jeune homme", "jeune adulte (équivalent)"]]);
+  assert.equal(rejouer(av, av, "personnages"), null);
+});
+
+test("choix mixte : la ligne gardée revient à sa valeur, la ligne prise reste, le reste de l'élément est intact", () => {
+  const av = sansStatuts({ personnages: [{ nom: "Mog", age: "jeune homme", apparence: "fourrure blanche", tenue: "gilet" }] });
+  const ap = sansStatuts({ personnages: [{ nom: "Mog", age: "jeune adulte", apparence: "fourrure rose", tenue: "gilet, adapté à sa petite taille", voix: "aiguë" }] });
+  const carte = rejouer(av, ap, "personnages")!;
+  assert.deepEqual(carte.points.map((p) => p.libelle), ["Mog (personnage) · âge", "Mog (personnage) · apparence"]);
+  assert.deepEqual(carte.points.map((p) => p.choix), [undefined, undefined]);
+  const fiche = ficheApresDecision(ap, carte, ["garder", "nouveau"]);
+  assert.deepEqual(fiche.contenu.personnages, [{ nom: "Mog", age: "jeune homme", apparence: "fourrure rose", tenue: "gilet, adapté à sa petite taille", voix: "aiguë" }]);
+  assert.deepEqual(ficheApresDecision(ap, carte, ["nouveau", "nouveau"]).contenu, ap.contenu);
+  assert.equal(choixGlobal(["garder", "nouveau"]), "melange");
+  assert.equal(messageDecision(carte, ["garder", "nouveau"]), "Je prends : Mog (personnage) · apparence ; je garde : Mog (personnage) · âge.");
+  assert.ok(isChangeDecision(messageDecision(carte, ["garder", "nouveau"])), "le message d'un choix mixte est reconnu comme une décision");
+  assert.ok(isChangeDecision(messageDecision(carte, ["garder", "garder"])));
+  assert.ok(!isChangeDecision("Je prends le train, je garde le chat."));
+  // The per-line choices can be rebuilt from the stored card.
+  const relue = normaliserCarteChangement(JSON.parse(JSON.stringify({ ...carte, points: carte.points.map((p, i) => ({ ...p, choix: (["garder", "nouveau"] as const)[i] })), choix: "melange" })))!;
+  assert.deepEqual(relue.points.map((p) => p.choix), ["garder", "nouveau"]);
+  assert.deepEqual(relue.points.map((p) => p.retour), carte.points.map((p) => p.retour));
+  assert.deepEqual(carteVue(relue).points.map((p) => Object.keys(p).includes("retour")), [false, false]);
+});
+
+test("les moments : un look changé n'y touche pas ; un lieu retiré ou renommé, ou le ton changé, les marquent à revoir", () => {
+  const base = { moments: ["m1", "m2"], genreTon: "Drame", personnages: [{ nom: "Mia", apparence: "brune" }], lieux: [{ nom: "Le Jardin", description: "sans murs" }] };
+  const av = sansStatuts(base);
+  const look = sansStatuts({ ...base, personnages: [{ nom: "Mia", apparence: "rousse" }] });
+  const carteLook = rejouer(av, look, "personnages")!;
+  assert.deepEqual(carteLook.aRevoir, []);
+  assert.equal(ficheApresDecision(look, carteLook, ["nouveau"]).statuts.moments, "fourni", "la séquence validée reste");
+
+  const renomme = sansStatuts({ ...base, lieux: [{ nom: "Le Parc", description: "sans murs" }] });
+  const carteLieu = rejouer(av, renomme, "lieux")!;
+  assert.deepEqual(carteLieu.points.map((p) => [p.libelle, p.apres]), [["Le Jardin (lieu)", "remplacé par Le Parc"]]);
+  assert.deepEqual(carteLieu.aRevoir, ["les moments du film seront réécrits pour suivre"]);
+  assert.equal(ficheApresDecision(renomme, carteLieu, ["nouveau"]).statuts.moments, "deduit");
+  const gardee = ficheApresDecision(renomme, carteLieu, ["garder"]);
+  assert.deepEqual(gardee.contenu.lieux, [{ nom: "Le Jardin", description: "sans murs" }], "l'ancien lieu revient, le nouveau part");
+  assert.equal(gardee.statuts.moments, "fourni");
+
+  const retire = sansStatuts({ ...base, lieux: [] });
+  assert.deepEqual(rejouer(av, retire, "lieux")!.aRevoir, ["les moments du film seront réécrits pour suivre"]);
+
+  const ton = sansStatuts({ ...base, genreTon: "Comédie" });
+  const carteTon = rejouer(av, ton, "genreTon")!;
+  assert.ok(carteTon.aRevoir.includes("les moments du film seront réécrits pour suivre"));
+  assert.equal(ficheApresDecision(ton, carteTon, ["nouveau"]).statuts.moments, "deduit");
+  assert.equal(ficheApresDecision(ton, carteTon, ["garder"]).contenu.genreTon, "Drame");
+  assert.equal(ficheApresDecision(ton, carteTon, ["garder"]).statuts.moments, "fourni");
+  // « À revoir » follows the lines taken only: the tone kept, the duration taken.
+  const duree = carteChangement(av, [changement("genreTon", av, ton)], [{ cle: "dureeEpisodeSecondes", valeur: 180 }])!;
+  assert.equal(duree.points.length, 2);
+  assert.match(messageDecision(duree, ["nouveau", "garder"]), /^Je prends : durée du film ; je garde : genre et ton\. Revois ce qui en dépend : le nombre de moments/);
+});
+
+test("une ancienne carte stockée (choix global, sans données par ligne) se relit et se décide", () => {
+  const ancienne = {
+    points: [{ cle: "genreTon", libelle: "genre et ton", sujet: "genre et ton", avant: "Drame", apres: "Comédie", cadre: false }],
+    aRevoir: ["les moments du film seront réécrits pour suivre"],
+    restaurer: { contenu: { genreTon: "Drame", moments: ["m1"] }, statuts: { genreTon: "fourni", moments: "fourni" } },
+    choix: "nouveau",
+  };
+  const carte = normaliserCarteChangement(JSON.parse(JSON.stringify(ancienne)))!;
+  assert.equal(carte.choix, "nouveau");
+  assert.equal(carte.points[0]!.retour, undefined);
+  const fiche: Fiche = { contenu: { genreTon: "Comédie", moments: ["m1 bis"] }, statuts: { genreTon: "fourni", moments: "fourni" } };
+  assert.equal(ficheApresDecision(fiche, carte, "garder").contenu.genreTon, "Drame");
+  assert.deepEqual(ficheApresDecision(fiche, carte, "garder").contenu.moments, ["m1"]);
+  assert.equal(messageDecision(carte, "garder"), "Je garde l'ancienne version (genre et ton).");
+  assert.equal(messageDecision(carte, "nouveau"), "Je prends la nouvelle direction (genre et ton). Revois ce qui en dépend : les moments du film seront réécrits pour suivre.");
+  assert.deepEqual(carteVue(carte).points[0], { cle: "genreTon", libelle: "genre et ton", sujet: "genre et ton", avant: "Drame", apres: "Comédie", cadre: false });
 });

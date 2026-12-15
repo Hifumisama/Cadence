@@ -1,0 +1,195 @@
+{
+ "avant": [
+  {
+   "nom": "Basse-Ville — le marché",
+   "aspect": {
+    "statut": "fourni",
+    "lumiere": "La nuit",
+    "palette": "ciel noir de pierre, grandes formes gris humide, sol bleu nuit profond, lumière orange lanterne, détails rouge chaud",
+    "ambiance": "humide, bruyante, enfumée, bruits de marché souterrain",
+    "matieres": "Pierre polie par les pas, bois brut, toile cirée, corde et fer forgé",
+    "nuancier": [
+     {
+      "hex": "#0c0e15",
+      "nom": "noir de pierre",
+      "role": "ciel"
+     },
+     {
+      "hex": "#808a8e",
+      "nom": "gris humide",
+      "role": "formes"
+     },
+     {
+      "hex": "#192247",
+      "nom": "bleu nuit profond",
+      "role": "sol"
+     },
+     {
+      "hex": "#eb781b",
+      "nom": "orange lanterne",
+      "role": "lumiere"
+     },
+     {
+      "hex": "#d2243c",
+      "nom": "rouge chaud",
+      "role": "accent"
+     }
+    ]
+   },
+   "statut": "fourni",
+   "visuel": {
+    "moment": "nuit",
+    "nature": "lieu",
+    "lumiere": "",
+    "palette": [
+     {
+      "hex": "#0c0e15",
+      "nom": "noir de pierre",
+      "role": "ciel"
+     },
+     {
+      "hex": "#808a8e",
+      "nom": "gris humide",
+      "role": "formes"
+     },
+     {
+      "hex": "#192247",
+      "nom": "bleu nuit profond",
+      "role": "sol"
+     },
+     {
+      "hex": "#eb781b",
+      "nom": "orange lanterne",
+      "role": "lumiere"
+     },
+     {
+      "hex": "#d2243c",
+      "nom": "rouge chaud",
+      "role": "accent"
+     }
+    ],
+    "matieres": "Pierre polie par les pas, bois brut, toile cirée, corde et fer forgé",
+    "description": "Allée principale du marché souterrain, lanternes à gaz pendues en guirlandes au-dessus des étals. Les marchands couvrent leurs marchandises de toile cirée colorée — rouges, ocres, bleus délavés. La pierre au sol est lisse et humide, les flaques renvoient la lumière orangée. L'air vibre de conversations et de rires étouffés."
+   },
+   "description": "Allée principale du marché souterrain, lanternes à gaz pendues en guirlandes au-dessus des étals. Les marchands couvrent leurs marchandises de toile cirée colorée — rouges, ocres, bleus délavés. La pierre au sol est lisse et humide, les flaques renvoient la lumière orangée. L'air vibre de conversations et de rires étouffés."
+  },
+  {
+   "nom": "Vaisseau de Caelum",
+   "aspect": {
+    "statut": "deduit",
+    "lumiere": "nuit, lampions rouges et or accrochés à la proue, lumière bleutée de la lune sur la coque",
+    "palette": "brun foncé, rouge bordeaux, or, bleu nuit",
+    "ambiance": "chaud et encombré, odeur de huile et de bois, oscillation douce",
+    "matieres": "bois verni, métal riveté, cordages, toile cirée",
+    "nuancier": [
+     {
+      "hex": "#3e2415",
+      "nom": "brun foncé"
+     },
+     {
+      "hex": "#6b1a1a",
+      "nom": "rouge bordeaux"
+     },
+     {
+      "hex": "#c4a035",
+      "nom": "or"
+     },
+     {
+      "hex": "#1a1a3a",
+      "nom": "bleu nuit"
+     }
+    ]
+   },
+   "statut": "deduit",
+   "description": "Vaisseau volant de type goélette-modifié, coque en bois et métal riveté, voiles et hélices, cale basse sombre et encombrée de caisses et de cordages."
+  },
+  {
+   "nom": "Sommets enneigés d'Ivalice",
+   "aspect": {
+    "statut": "fourni",
+    "lumiere": "nuit profonde, lune pleine argentée, étoiles nombreuses, lueur bleutée de la neige",
+    "palette": "bleu glacier, argent, blanc pur, noir roche",
+    "ambiance": "silence absolu, vent doux, air pur et coupant, immensité",
+    "matieres": "neige poudreuse, glace translucide, roche sombre",
+    "nuancier": [
+     {
+      "hex": "#a8d4e6",
+      "nom": "bleu glacier"
+     },
+     {
+      "hex": "#c0c0c0",
+      "nom": "argent"
+     },
+     {
+      "hex": "#f0f0f5",
+      "nom": "blanc pur"
+     },
+     {
+      "hex": "#1a1a1a",
+      "nom": "noir roche"
+     }
+    ]
+   },
+   "statut": "fourni",
+   "description": "Crête de montagne aiguë au-dessus de la ligne de nuages, neige vierge et bleutée sous la lune, ciel étoilé immense, vent portant des cristaux de glace."
+  },
+  {
+   "nom": "Haute-Ville de Rabanastre",
+   "aspect": {
+    "statut": "deduit",
+    "lumiere": "nuit mais largement éclairée par des lanternes suspendues et des sources lumineuses intégrées à l'architecture, lumière dorée et chaude",
+    "palette": "or, blanc ivoire, bleu ciel nocturne, touches de vert patine",
+    "ambiance": "calme, ordonnée, vent léger portant des sonneries de clocher lointaines",
+    "nuancier": [
+     {
+      "hex": "#c4a035",
+      "nom": "or"
+     },
+     {
+      "hex": "#f5f0e8",
+      "nom": "blanc ivoire"
+     },
+     {
+      "hex": "#2a3a5c",
+      "nom": "bleu ciel nocturne"
+     },
+     {
+      "hex": "#4a7a6a",
+      "nom": "vert patine"
+     }
+    ]
+   },
+   "statut": "deduit",
+   "description": "Niveau supérieur de la ville de Rabanastre, architectural et technologique, bien éclairé malgré la nuit, propre et ordonné, dans l'esprit de Rabanastre de Final Fantasy XII."
+  },
+  {
+   "nom": "Vue aérienne de Rabanastre",
+   "aspect": {
+    "statut": "deduit",
+    "lumiere": "nuit, la haute ville brille de mille feux dorés tandis que la basse ville reste dans la pénombre parsemée de points orangés",
+    "palette": "or, bleu nuit, orange lanterne, gris foncé",
+    "ambiance": "immensité nocturne, la ville apparaît comme un organisme à deux étages",
+    "nuancier": [
+     {
+      "hex": "#c4a035",
+      "nom": "or"
+     },
+     {
+      "hex": "#1a1a3a",
+      "nom": "bleu nuit"
+     },
+     {
+      "hex": "#d4782a",
+      "nom": "orange lanterne"
+     },
+     {
+      "hex": "#3a3a3a",
+      "nom": "gris foncé"
+     }
+    ]
+   },
+   "statut": "deduit",
+   "description": "Vue en plongée de la ville de Rabanastre montrant sa division en deux niveaux : la haute ville lumineuse et ordonnée sur les hauteurs, et la basse ville sombre et dense en dessous, avec un dénivelé visible."
+  }
+ ]
+}
