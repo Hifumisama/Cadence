@@ -24,6 +24,7 @@ import { notesPourAffichage, synopsisPourAffichage } from "./sheet-display";
 import { synopsisDejaValide } from "./chat-synopsis";
 import { NO_PROGRESS, interviewProgress } from "./progress";
 import { ficheCourante } from "./sheet-db";
+import { namedQueue } from "./sheet-flow";
 import { diagnosticIteration } from "./iteration-clip";
 import { compter, ecrasementsAConfirmer, estBloque, grouper } from "./checking";
 import { planifierDeplacement, planifierInsertion, planifierSuppression } from "./ranks";
@@ -124,8 +125,9 @@ async function versVueConversation(c: typeof agentConversations.$inferSelect): P
           notes: notesPourAffichage(f),
           synopsis: synopsisPourAffichage(f, synopsisDejaValide(history.filter((m) => m.role === "user").map((m) => m.content)), lesScenes),
           avancee: interviewProgress(f, history),
+          fileFiches: namedQueue(f, history).map(({ cible, nom }) => ({ cible, nom })),
         }))
-      : { notes: [], synopsis: null, avancee: NO_PROGRESS }),
+      : { notes: [], synopsis: null, avancee: NO_PROGRESS, fileFiches: [] }),
     propositionUuid,
     tache: await etatTache(run?.id ?? null),
     createdAt: c.createdAt.toISOString(),

@@ -79,11 +79,13 @@ export type SheetCard = { cible: SheetTarget; nom: string; variantes: SheetVaria
 
 /** Carried by the user message the « Valider » button sends. */
 export type SheetValidation = { cible: SheetTarget; nom: string; valeurs: SheetVariant };
-/** Carried by the user message the « Plus tard » button sends. */
-export type SheetSkip = { cible: SheetTarget; nom: string };
+/** Carried by the user message the « Plus tard » button sends. `aussi`: « Plus tard pour tous » also puts off these other sheets the author
+ * named, which were waiting their turn (lib/agents/sheet-flow.ts `namedQueue`). */
+export type SheetSkip = { cible: SheetTarget; nom: string; aussi?: { cible: SheetTarget; nom: string }[] };
 
 export const sheetValidationMessage = (nom: string): string => `Je valide la fiche de ${nom}.`;
 export const sheetSkipMessage = (nom: string): string => `La fiche de ${nom} : plus tard.`;
+export const sheetSkipAllMessage = (noms: readonly string[]): string => `La fiche de ${noms.join(", ")} : plus tard, pour tous.`;
 export const sheetOthersMessage = (nom: string): string => `Propose d'autres variantes pour la fiche de ${nom}.`;
 
 const bare = (nom: string): string =>
@@ -111,9 +113,10 @@ export function sheetDecisions(history: readonly HistoryMessage[]): Map<string, 
       const { cible, nom, valeurs } = m.validationFiche;
       res.set(sheetKey(cible, nom), { etat: "validee", cible, nom, valeurs });
     } else if (m.ficheEcartee) {
-      const { cible, nom } = m.ficheEcartee;
-      const key = sheetKey(cible, nom);
-      if (res.get(key)?.etat !== "validee") res.set(key, { etat: "passee", cible, nom });
+      for (const { cible, nom } of [m.ficheEcartee, ...(m.ficheEcartee.aussi ?? [])]) {
+        const key = sheetKey(cible, nom);
+        if (res.get(key)?.etat !== "validee") res.set(key, { etat: "passee", cible, nom });
+      }
     }
   }
   return res;

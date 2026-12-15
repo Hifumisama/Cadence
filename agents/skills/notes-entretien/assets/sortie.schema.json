@@ -8,7 +8,8 @@
     "fin",
     "modifications",
     "sources",
-    "details"
+    "details",
+    "nommes"
   ],
   "properties": {
     "analyse": {
@@ -522,6 +523,36 @@
           "citation": {
             "type": "string",
             "description": "Passage copied word for word from a message of the USER, in the user's language; \"\" if origine = invente."
+          }
+        }
+      }
+    },
+    "nommes": {
+      "type": "array",
+      "description": "The characters and places the USER themselves names or introduces in THEIR LAST MESSAGE (typed, not a card click), each as it is written in the sheet (new, or already noted). Not what you deduce or invent. Empty list if the message names none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cible",
+          "nom",
+          "citation"
+        ],
+        "properties": {
+          "cible": {
+            "type": "string",
+            "enum": [
+              "personnage",
+              "lieu"
+            ]
+          },
+          "nom": {
+            "type": "string",
+            "description": "The name as written in the sheet (`personnages` or `lieux`, in `modifications` or already noted)."
+          },
+          "citation": {
+            "type": "string",
+            "description": "Passage copied word for word from the user's message that names it (it contains the name or one of its words)."
           }
         }
       }

@@ -6,7 +6,7 @@ import { fusionnerPartielDansBrouillon } from "./brief";
 import { extraitsBrief } from "./context";
 import { detailsDuBrief, withoutScreenData } from "./registry";
 import { briefVersFiche, entreeNotes, ficheVersBrief, type Fiche } from "./sheet";
-import { decideOthers, decideSkip, decideValidation } from "./sheet-actions";
+import { decideOthers, decideSkip, decideSkipAll, decideValidation } from "./sheet-actions";
 import type { BriefContenu, MessageConversation } from "./types";
 import { isOpenProposal, type HumanoidVariant, type SheetCard } from "./visual-sheet";
 
@@ -107,4 +107,29 @@ test("concept-artist : ni hex ni repère dans l'entrée ciblée comme dans l'ext
 test("notes : ni leur schéma ni leur entrée ne portent ce que seul le code écrit", () => {
   assert.doesNotMatch(JSON.stringify(chargerSkill("notes-entretien").schema), /visuel/);
   assert.doesNotMatch(JSON.stringify(entreeNotes([], validated().fiche).fiche), /visuel|"role":"principale"/);
+});
+
+test("« Plus tard pour tous » : la fiche de la carte et les autres éléments nommés qui attendent", () => {
+  const fiche: Fiche = {
+    contenu: { lieux: [{ nom: "Haute-Ville" }, { nom: "Marché" }], personnages: [{ nom: "Lion" }, { nom: "Brann" }] },
+    statuts: {},
+    nommes: [{ cible: "personnage", nom: "Brann" }, { cible: "lieu", nom: "Haute-Ville" }, { cible: "lieu", nom: "Marché" }],
+  };
+  const history = [card("Brann")];
+  const decided = decideSkipAll(history, fiche, { cible: "personnage", nom: "Brann" }, "t");
+  assert.ok(decided.ok);
+  assert.deepEqual(decided.message.ficheEcartee, {
+    cible: "personnage",
+    nom: "Brann",
+    aussi: [
+      { cible: "lieu", nom: "Haute-Ville" },
+      { cible: "lieu", nom: "Marché" },
+    ],
+  });
+  assert.equal(decided.message.via, "fiche-plus-tard");
+  assert.equal(decideSkipAll([], fiche, { cible: "personnage", nom: "Brann" }, "t").ok, false, "sans carte ouverte");
+  // Une carte hors de la file (fiche principale) ne met de côté qu'elle-même.
+  const main = decideSkipAll([card("Lion")], fiche, { cible: "personnage", nom: "Lion" }, "t");
+  assert.ok(main.ok);
+  assert.deepEqual(main.message.ficheEcartee, { cible: "personnage", nom: "Lion" });
 });

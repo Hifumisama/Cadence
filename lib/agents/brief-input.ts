@@ -46,6 +46,7 @@ function sheetNote(expected: ExpectedSheet): string {
   const { cible, nom, why } = expected;
   const field = `champ « carteFiche » (cible « ${cible} »${nom ? `, nom exact « ${nom} »` : ""})`;
   if (why === "others") return `il demande d'autres variantes. Ton sujet de ce tour : une nouvelle carte pour « ${nom} », différente des précédentes, dans le ${field}.`;
+  if (expected.added) return `les mini fiches continuent. Ton sujet de ce tour : la fiche ${cible === "lieu" ? "du décor" : "du personnage"} « ${nom} », que l'auteur a nommé lui-même, dans le ${field}.`;
   const subject =
     cible === "personnage" ? (nom ? `la fiche du personnage « ${nom} »` : "la fiche du premier personnage principal du synopsis") : `la fiche du décor principal${nom ? ` « ${nom} »` : ""}`;
   const unlisted = expected.unlisted ? " Mais s'il reste un personnage principal du synopsis sans fiche, la sienne d'abord (cible « personnage »)." : "";

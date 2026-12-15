@@ -2,7 +2,8 @@ import type { Fiche } from "./sheet";
 import { checkSheetValues } from "./sheet-values";
 import { writeSheet } from "./sheet-write";
 import type { MessageConversation } from "./types";
-import { isOpenProposal, sheetNames, sheetOthersMessage, sheetSkipMessage, sheetValidationMessage, sheetKey, type SheetSkip, type SheetTarget, type SheetValidation } from "./visual-sheet";
+import { namedQueue } from "./sheet-flow";
+import { isOpenProposal, sheetNames, sheetOthersMessage, sheetSkipAllMessage, sheetSkipMessage, sheetValidationMessage, sheetKey, type SheetSkip, type SheetTarget, type SheetValidation } from "./visual-sheet";
 
 /** What the three mini sheet buttons decide, from the history and the film sheet as read at the time of writing (the service reads
  * both inside the transaction that writes). Pure. */
@@ -44,6 +45,17 @@ export function decideValidation(history: readonly MessageConversation[], fiche:
 export function decideSkip(history: readonly MessageConversation[], { cible, nom }: SheetSkip, at: string): SheetDecided {
   if (!hasOpenProposal(history, nom, cible)) return GONE;
   return { ok: true, message: { role: "user", content: sheetSkipMessage(nom), at, via: "fiche-plus-tard", ficheEcartee: { cible, nom } } };
+}
+
+/** « Plus tard pour tous » on an open proposal: puts off this sheet and every other element the author named that still waits its turn,
+ * the queue emptied in one gesture. The card of an element that is not in the queue (a main sheet) puts off only itself. */
+export function decideSkipAll(history: readonly MessageConversation[], fiche: Fiche, { cible, nom }: SheetSkip, at: string): SheetDecided {
+  if (!hasOpenProposal(history, nom, cible)) return GONE;
+  const names = sheetNames(history, cible, nom);
+  const queue = namedQueue(fiche, history);
+  const others = queue.some((q) => q.cible === cible && names.has(sheetKey(cible, q.nom))) ? queue.filter((q) => !(q.cible === cible && names.has(sheetKey(cible, q.nom)))) : [];
+  const aussi = others.map(({ cible: c, nom: n }) => ({ cible: c, nom: n }));
+  return { ok: true, message: { role: "user", content: sheetSkipAllMessage([nom, ...aussi.map((x) => x.nom)]), at, via: "fiche-plus-tard", ficheEcartee: { cible, nom, ...(aussi.length ? { aussi } : {}) } } };
 }
 
 /** « D'autres variantes »: on an open proposal of that name. */

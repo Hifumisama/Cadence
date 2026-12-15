@@ -38,6 +38,7 @@ export function ChatSheet({
   waiting,
   validate,
   skip,
+  skipAll,
   others,
 }: {
   view: SheetCardView;
@@ -51,6 +52,8 @@ export function ChatSheet({
   waiting: boolean;
   validate: (values: SheetVariant) => void;
   skip: () => void;
+  /** Present when other elements the author named wait behind this card: puts them all off in one gesture. */
+  skipAll?: () => void;
   others: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -175,7 +178,12 @@ export function ChatSheet({
 
   // --- Proposed: choose, then retouch -------------------------------------------
   const picked = locked ? null : pickedVariant(view, draft);
-  const skipButton = <button type="button" className="btn btn-ghost" disabled={busy} onClick={skip}>Plus tard</button>;
+  const skipButton = (
+    <>
+      <button type="button" className="btn btn-ghost" disabled={busy} onClick={skip}>Plus tard</button>
+      {skipAll ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={skipAll}>Plus tard pour tous</button> : null}
+    </>
+  );
 
   if (picked) {
     return (

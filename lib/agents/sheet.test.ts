@@ -515,3 +515,23 @@ test("entrée des notes : le titre est à proposer dès que l'histoire a un cœu
   assert.equal(entreeNotes([], { ...avecArc, contenu: { ...avecArc.contenu, titre: "Le Chat Témoin" } }).titreAProposer, false);
   assert.equal(titreManquant({ contenu: { titre: "Sans titre" }, statuts: {} }), true);
 });
+
+test("nommes : un élément que l'auteur nomme (citation tapée par lui) est retenu ; déduit, cité par une carte ou sans le nom, jamais", () => {
+  const sortie = (nommes: unknown[]) => ({
+    modifications: { lieux: [{ nom: "Haute-Ville de Rabanastre", description: "Cité claire." }, { nom: "Vue aérienne" }], personnages: [heros] },
+    sources: [],
+    nommes,
+  });
+  const said = ["Il y a aussi la haute ville, très lumineuse.", "Je valide la fiche de Théo."];
+  const f = appliquerNotes(FICHE_VIDE, sortie([{ cible: "lieu", nom: "Haute-Ville de Rabanastre", citation: "la haute ville, très lumineuse" }]), said);
+  assert.deepEqual(f.nommes, [{ cible: "lieu", nom: "Haute-Ville de Rabanastre" }]);
+  // Une citation inventée, un nom que la citation ne désigne pas, un élément absent de la fiche : rien.
+  assert.equal(appliquerNotes(FICHE_VIDE, sortie([{ cible: "lieu", nom: "Haute-Ville de Rabanastre", citation: "une citerne pleine de poissons" }]), said).nommes, undefined);
+  assert.equal(appliquerNotes(FICHE_VIDE, sortie([{ cible: "lieu", nom: "Vue aérienne", citation: "la haute ville, très lumineuse" }]), said).nommes, undefined);
+  assert.equal(appliquerNotes(FICHE_VIDE, sortie([{ cible: "lieu", nom: "La grotte", citation: "la haute ville, très lumineuse" }]), said).nommes, undefined);
+  // Ce qui est retenu le reste aux tours suivants, sans doublon, et survit à la relecture de la base.
+  const again = appliquerNotes(f, sortie([{ cible: "lieu", nom: "Haute-Ville", citation: "la haute ville" }]), said);
+  assert.deepEqual(again.nommes, f.nommes);
+  assert.deepEqual(lireFiche(JSON.parse(JSON.stringify(again))).nommes, f.nommes);
+  assert.equal(appliquerNotes(f, { modifications: {}, sources: [] }, said).nommes?.length, 1, "une sortie sans `nommes` n'efface rien");
+});

@@ -143,6 +143,6 @@ export function writeSheet(fiche: Fiche, validation: SheetValidation, history: V
 
   return {
     ok: true,
-    fiche: { contenu: stampDetails({ ...fiche.contenu, [section]: list }, details), statuts: { ...fiche.statuts, [section]: "fourni" }, details },
+    fiche: { contenu: stampDetails({ ...fiche.contenu, [section]: list }, details), statuts: { ...fiche.statuts, [section]: "fourni" }, details, ...(fiche.nommes ? { nommes: fiche.nommes } : {}) },
   };
 }

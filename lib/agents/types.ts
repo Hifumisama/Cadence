@@ -302,6 +302,8 @@ export type VueConversation = {
   synopsis: SynopsisFilm | null;
   /** The project's brief is validated: the interview no longer writes it, and the mini sheet buttons are refused. */
   briefValide: boolean;
+  /** The characters and sets the author named that still wait for their mini sheet, after the main ones (`namedQueue`); the card of one of them offers « Plus tard pour tous ». */
+  fileFiches: { cible: "personnage" | "lieu"; nom: string }[];
   propositionUuid: string | null;
   /** Task running or the last unseen one (turn, brief); null otherwise. */
   tache: EtatTache | null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useId, useRef, useState } from "react";
-import { demanderAutresVariantes, ecarterFiche, envoyerMessage, relancerAccroche, repondreAuChoix, trancherChangement, validerFiche } from "@/app/agents/actions";
+import { demanderAutresVariantes, ecarterFiche, ecarterToutesLesFiches, envoyerMessage, relancerAccroche, repondreAuChoix, trancherChangement, validerFiche } from "@/app/agents/actions";
 import { EtatTacheAgent } from "@/components/agents/AgentTaskState";
 import { estTacheActive } from "@/lib/agents/agents-display";
 import { estDecider, messageAutresPalettes } from "@/lib/agents/choice";
@@ -9,6 +9,7 @@ import { etatSequence, messageValiderSequence } from "@/lib/agents/chat-sequence
 import { essentielsOuverts, type InterviewProgress, type StepState } from "@/lib/agents/progress";
 import { awaitingVariants, emptyDraft, keptOldVersion, sheetPlacements, type SheetCardView, type SheetDraft } from "@/lib/agents/sheet-card-view";
 import type { Choix, Resultat, VueConversation } from "@/lib/agents/types";
+import { sheetKey } from "@/lib/agents/visual-sheet";
 import { useDefilementBas } from "@/components/ui/useScrollToBottom";
 import { EnteteScene } from "./Scenes";
 import { ChatSequence } from "./ChatSequence";
@@ -100,6 +101,8 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
   // follows the card when it moves down.
   const placements = sheetPlacements(conv.messages);
   const [brouillons, setBrouillons] = useState<Record<string, SheetDraft>>({});
+  // « Plus tard pour tous »: offered on the card of an element the author named when others wait behind it.
+  const queued = (view: SheetCardView) => conv.fileFiches.length >= 2 && conv.fileFiches.some((q) => sheetKey(q.cible, q.nom) === sheetKey(view.cible, view.nom));
   const fiche = (view: SheetCardView) => {
     const cle = `${conv.uuid}:${view.key}`;
     const garder = (d: SheetDraft) => setBrouillons((b) => ({ ...b, [cle]: d }));
@@ -119,6 +122,7 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
         validate={(valeurs) => void agirSurFiche(() => validerFiche(conv.uuid, { ...cible, valeurs }), solder)}
         skip={() => void agirSurFiche(() => ecarterFiche(conv.uuid, cible), solder)}
         others={() => void agirSurFiche(() => demanderAutresVariantes(conv.uuid, view.nom), solder)}
+        {...(queued(view) ? { skipAll: () => void agirSurFiche(() => ecarterToutesLesFiches(conv.uuid, cible), solder) } : {})}
       />
     );
   };

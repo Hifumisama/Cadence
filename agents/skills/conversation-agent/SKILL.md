@@ -61,7 +61,7 @@ The first milestone. As soon as their idea gives a hero and what they want, prop
 
 ## Mini sheets
 
-Right after the synopsis, the application asks for one card at a time: each main character, then the main set. The author picks a variant, retouches it and validates it on the card. The card is the whole turn: `carteFiche` carries the sheet, and `reponse` introduces it in one or two sentences.
+Right after the synopsis, the application asks for one card at a time: each main character, then the main set, then each character or set the author named themselves (« les mini fiches continuent » in the note). The author picks a variant, retouches it and validates it on the card, or puts it off (« Plus tard », « Plus tard pour tous »). The card is the whole turn: `carteFiche` carries the sheet, and `reponse` introduces it in one or two sentences.
 
 1. `cible` and the exact name the note gives (or the name from the synopsis when the note leaves it open).
 2. **Three variants clearly different from each other** (look, silhouette or architecture, palette), each faithful to the synopsis and to what the author said; `resume` tells each apart in one line; `conseillee` and `raison`: the one you would pick, and why in one sentence.
@@ -69,7 +69,7 @@ Right after the synopsis, the application asks for one card at a time: each main
 4. `palette`: up to five colours, each with a `role` of its nature (humanoide: principale, secondaire, accent, cheveux, peau; creature: corps, secondaire, yeux, accent, tenue; lieu: ciel, formes, sol, lumiere, accent), a French colour name (« bleu nuit », « ocre ») and its `hex`. Every field is a few words.
 5. « Propose d'autres variantes… »: a new card of the same name, three variants new compared to the previous ones.
 6. A change on a validated sheet (listed in « Mini fiches validées par lui »), or the choice handed to you in words (« choisis pour moi ») while a card is open: **one variant only**. For a change, the validated sheet changes on the asked point and what it carries, every other value copied (a `hex` only for a changed colour). For a handed choice, it is the one you pick, respecting what they added, and `reponse` says why in one sentence; they validate or retouch it.
-7. A validated or put-off sheet is settled. Another character gets a card when the author asks for one.
+7. A validated or put-off sheet is settled. The application decides, not you, which element gets a card unasked: the main ones, then each character or set the author named themselves, one per turn, even late. Never propose a card on your own for another element (one the notes only deduced, an object, an effect): it gets one when the author asks, or when the note names it.
 
 ## The film's moments
 

@@ -19,7 +19,10 @@ export type StatutFiche = "fourni" | "delegue" | "deduit";
 type StatutDetail = StatutFiche | "incertain";
 /** `details`: the status of each detail to specify (key `tenue:<normalised name>`, `lieu:…`, `element:…`, `musique`, `raccords`), absent until one
  * is followed. It lives in the sheet only: the brief keeps a trace of it in the `statut` of the sub-objects (see `stampDetails`). */
-export type Fiche = { contenu: Record<string, unknown>; statuts: Record<string, StatutFiche>; details?: Record<string, StatutDetail> };
+export type Fiche = { contenu: Record<string, unknown>; statuts: Record<string, StatutFiche>; details?: Record<string, StatutDetail>; nommes?: NamedItem[] };
+/** A character or a set the AUTHOR named in their own words (the quotation was checked), as opposed to one the notes deduced: only these get a
+ * mini sheet unasked after the main ones (lib/agents/sheet-flow.ts). The status of an entry cannot tell: a validated card sets it to `fourni`. */
+type NamedItem = { cible: "personnage" | "lieu"; nom: string };
 
 export const FICHE_VIDE: Fiche = { contenu: {}, statuts: {} };
 
@@ -145,7 +148,11 @@ export function lireFiche(brut: unknown): Fiche {
   for (const [k, v] of Object.entries(objet(o.statuts))) if (!CLES_ABANDONNEES.includes(k) && (v === "fourni" || v === "deduit" || v === "delegue")) statuts[k] = v;
   const details: Record<string, StatutDetail> = {};
   for (const [k, v] of Object.entries(objet(o.details))) if (v === "fourni" || v === "deduit" || v === "delegue" || v === "incertain") details[k] = v;
-  return { contenu: { ...contenu }, statuts, ...(Object.keys(details).length ? { details } : {}) };
+  const nommes = (Array.isArray(o.nommes) ? o.nommes : []).flatMap((x): NamedItem[] => {
+    const { cible, nom } = objet(x);
+    return (cible === "personnage" || cible === "lieu") && typeof nom === "string" && nom.trim() ? [{ cible, nom }] : [];
+  });
+  return { contenu: { ...contenu }, statuts, ...(Object.keys(details).length ? { details } : {}), ...(nommes.length ? { nommes } : {}) };
 }
 
 // --- Details to specify (second level of completeness) ---------------------------------------------------------------------
@@ -838,7 +845,29 @@ export function appliquerNotes(
     if (cle && !candidats.some((d) => d.cle === cle)) details[cle] = prouve; // a detail beyond the cap: still noted
   }
   const avecDetails = Object.keys(details).length > 0;
-  return { contenu: avecDetails ? stampDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) };
+  const nommes = namedItems(fiche.nommes, o.nommes, contenu, authored, replies);
+  return { contenu: avecDetails ? stampDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}), ...(nommes.length ? { nommes } : {}) };
+}
+
+/** The words of a name that tell it apart (four letters or more, normalised): « Haute-Ville de Rabanastre » gives haute, ville, rabanastre. */
+const nameWords = (nom: string): string[] => nomCite(nom).split(" ").filter((w) => w.length >= 4);
+
+/** The characters and sets the author named, kept from before and completed by this call's `nommes`. An entry counts only if the item is in
+ * the sheet, its quotation is copied from what the author typed (a card click proves nothing) and it names the item (a word of its name). */
+function namedItems(before: readonly NamedItem[] | undefined, output: unknown, contenu: Record<string, unknown>, authored: readonly string[], replies: Map<string, CardReply>): NamedItem[] {
+  const res = [...(before ?? [])];
+  const corpus = ownWords(authored, replies).map(normaliser);
+  for (const x of Array.isArray(output) ? output : []) {
+    const { cible, nom, citation } = objet(x);
+    if ((cible !== "personnage" && cible !== "lieu") || typeof nom !== "string" || !citationVerifiee(citation, corpus)) continue;
+    const item = listeObjets(contenu[cible === "personnage" ? "personnages" : "lieux"]).find((i) => itemName(i) === nomCite(nom));
+    if (!item) continue;
+    const real = chaine(item.nom);
+    const quoted = ` ${normaliser(citation as string)} `;
+    if (!nameWords(real).some((w) => quoted.includes(` ${w} `))) continue;
+    if (!res.some((n) => n.cible === cible && nomCite(n.nom) === nomCite(real))) res.push({ cible, nom: real });
+  }
+  return res;
 }
 
 /** A patch that swaps items of a named list: it leaves one out and brings a new one (« La savane » → « La jungle »). */
@@ -865,7 +894,7 @@ export function keepSettledSections(before: Fiche, after: Fiche, validated: stri
     statuts[key] = before.statuts[key]!;
     for (const [detail, status] of Object.entries(before.details ?? {})) if (sectionDuDetail(detail) === key) details[detail] = status;
   }
-  return { contenu, statuts, ...(Object.keys(details).length ? { details } : {}) };
+  return { contenu, statuts, ...(Object.keys(details).length ? { details } : {}), ...(after.nommes ? { nommes: after.nommes } : {}) };
 }
 
 /** The ending in the user's own words, as the notes quote it (`fin`, `dit`, quote verified); null otherwise. Pure. */
@@ -1222,7 +1251,7 @@ export function briefVersFiche(brouillon: { contenu: unknown; statuts: Record<st
     contenu.style = visible;
   }
   // The details' statuses live only in the memorised sheet (the brief only keeps a trace of them in its sub-objects).
-  return { contenu, statuts, ...(memorisee.details ? { details: { ...memorisee.details } } : {}) };
+  return { contenu, statuts, ...(memorisee.details ? { details: { ...memorisee.details } } : {}), ...(memorisee.nommes ? { nommes: memorisee.nommes } : {}) };
 }
 
 /** What is shown to the conversation agent: the filled sections, without the statuses. */
