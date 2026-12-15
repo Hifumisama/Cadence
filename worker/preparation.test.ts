@@ -80,3 +80,32 @@ test("les autres skills : l'entrée stockée part telle quelle", async () => {
   assert.equal(p.controle, e);
 });
 
+
+test("discussion-asset : l'image de l'essai regardé est réduite et part avec le texte (prompt, entrée du brief, clause de style)", async () => {
+  const stockee = {
+    message: "Pourquoi un dessin animé ?",
+    asset: { code: "CHAR_amp", promptActuel: "A cinematic sheet of a young pirate." },
+    detailsDuBrief: { section: "personnages", entree: { nom: "Amp", age: "adolescente, 15 ans" } },
+    clauseStyleDuProjet: "Final Fantasy CGI film still",
+    image: { fichier: "generations/337/11.png" },
+  };
+  let lu = "";
+  const p = await preparerEntree({ skill: "discussion-asset", entree: stockee } as never, { image: async (chemin) => { lu = chemin; return Buffer.from("jpeg-amp"); } });
+  assert.ok(lu.replace(/\\/g, "/").endsWith("generations/337/11.png"));
+  const parties = (p.entree as MessageLlm[])[0]!.content as PartieContenu[];
+  assert.equal(parties.filter((x) => x.type === "image_url").length, 1);
+  const texte = JSON.parse((parties[0] as { text: string }).text);
+  assert.equal(texte.image, undefined, "le descripteur ne part pas au modèle");
+  assert.equal(texte.asset.promptActuel, "A cinematic sheet of a young pirate.");
+  assert.equal(texte.detailsDuBrief.entree.age, "adolescente, 15 ans");
+  assert.equal(texte.clauseStyleDuProjet, "Final Fantasy CGI film still");
+  assert.deepEqual(p.controle, texte);
+  assert.ok(!JSON.stringify(stockee).includes("base64"));
+});
+
+test("discussion-asset : sans image le texte part seul ; un chemin hors du stockage est refusé", async () => {
+  const sansImage = { message: "Bonjour", asset: { code: "CHAR_amp" } };
+  const p = await preparerEntree({ skill: "discussion-asset", entree: sansImage } as never, { image: async () => assert.fail("pas d'image à lire") });
+  assert.deepEqual(p.entree, sansImage);
+  await assert.rejects(preparerEntree({ skill: "discussion-asset", entree: { image: { fichier: "../../secret.png" } } } as never, { image: async () => Buffer.from("x") }), /chemin d'image invalide/);
+});

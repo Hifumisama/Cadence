@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 import { dureesCoherentes } from "../../lib/agents/iteration-clip";
 import { MEDIA_ROOT, cheminAssetMedia } from "../../lib/media";
 import { binaires, contenuPlanche, ErreurPlanche, executerProcessus, extrairePlanche, type Planche } from "../../lib/renders/contact-sheet";
@@ -9,6 +9,7 @@ import { partieImageJpeg, type MessageLlm } from "../../lib/llm/types";
 import { agentRuns } from "../../db/schema";
 import { SKILL_DESCRIPTION } from "../../lib/agents/sheet-description";
 import { SKILL_DISCUSSION_PLAN } from "../../lib/agents/discussion-plan";
+import { SKILL_DISCUSSION_ASSET } from "../../lib/agents/discussion-asset";
 
 
 
@@ -24,7 +25,10 @@ type RunAgent = typeof agentRuns.$inferSelect;
 /** What getting a render's contact sheet costs: injectable (attempts without ffmpeg). */
 type LecteurPlanche = (cheminAbsolu: string, maxVignettes: number) => Promise<Planche>;
 
-export type DepsPreparation = { planche?: LecteurPlanche };
+/** Reads an image file as a reduced JPEG: injectable (attempts without ffmpeg). */
+type LecteurImage = (cheminAbsolu: string) => Promise<Buffer>;
+
+export type DepsPreparation = { planche?: LecteurPlanche; image?: LecteurImage };
 
 /** What execution needs: the model's input, that of the semantic checker (text only), and what the
  * post-processing must know about the execution (measured duration…). */
@@ -50,6 +54,7 @@ const arrondi = (n: number) => Math.round(n * 100) / 100;
 export async function preparerEntree(run: RunAgent, deps: DepsPreparation = {}): Promise<EntreePreparee> {
   if (run.skill === "assistant-realisateur" || run.skill === SKILL_DISCUSSION_PLAN) return preparerIteration(run, deps);
   if (run.skill === SKILL_DESCRIPTION) return preparerDescription(run);
+  if (run.skill === SKILL_DISCUSSION_ASSET) return preparerDiscussionAsset(run, deps);
   return { entree: run.entree as string | object, controle: run.entree };
 }
 
@@ -98,20 +103,37 @@ async function preparerIteration(run: RunAgent, deps: DepsPreparation): Promise<
 /** Longest side of the sheet sent to the model: enough to read the small studies, light enough for the prompt. */
 const COTE_MAX_PLANCHE = 1568;
 
-/** `scripte-planche`: the stored input only names the asset's file; here we read it and send it with the text. A missing file or ffmpeg fails
- * the task with a clear message. */
-async function preparerDescription(run: RunAgent): Promise<EntreePreparee> {
-  const { planche, ...texte } = (run.entree ?? {}) as { planche?: { fichier?: string } } & Record<string, unknown>;
-  if (!planche?.fichier) throw new Error("Entrée de scripte-planche : fichier de la planche absent.");
-  const chemin = resolve(MEDIA_ROOT, cheminAssetMedia(planche.fichier));
-  if (!existsSync(chemin)) throw new Error(`La planche est introuvable sur le stockage (${chemin}).`);
+/** A reduced JPEG of an image file (ffmpeg): enough to read the small studies, light for the prompt. A missing file or ffmpeg fails the task with a clear message. */
+const jpegReduit: LecteurImage = async (chemin) => {
+  if (!existsSync(chemin)) throw new Error(`L'image est introuvable sur le stockage (${chemin}).`);
   const { ffmpeg } = binaires();
   const jpeg = await executerProcessus(ffmpeg, [
     "-v", "error", "-i", chemin,
     "-vf", `scale='min(${COTE_MAX_PLANCHE},iw)':-2`,
     "-frames:v", "1", "-q:v", "3", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1",
   ]);
-  if (jpeg.length === 0) throw new ErreurPlanche("extraction", "ffmpeg n'a produit aucune image pour la planche.");
+  if (jpeg.length === 0) throw new ErreurPlanche("extraction", "ffmpeg n'a produit aucune image.");
+  return jpeg;
+};
+
+/** `scripte-planche`: the stored input only names the asset's file; here we read it and send it with the text. */
+async function preparerDescription(run: RunAgent): Promise<EntreePreparee> {
+  const { planche, ...texte } = (run.entree ?? {}) as { planche?: { fichier?: string } } & Record<string, unknown>;
+  if (!planche?.fichier) throw new Error("Entrée de scripte-planche : fichier de la planche absent.");
+  const jpeg = await jpegReduit(resolve(MEDIA_ROOT, cheminAssetMedia(planche.fichier)));
+  const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: JSON.stringify(texte, null, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
+  return { entree: messages, controle: texte };
+}
+
+/** `discussion-asset`: the stored input only names the image the author is looking at (an attempt, or the asset's current image: a path under
+ * MEDIA_ROOT); here we read it, reduce it, and send it with the text. Without an image, the text goes alone. */
+async function preparerDiscussionAsset(run: RunAgent, deps: DepsPreparation): Promise<EntreePreparee> {
+  const { image, ...texte } = (run.entree ?? {}) as { image?: { fichier?: string } } & Record<string, unknown>;
+  if (!image) return { entree: texte, controle: texte };
+  const racine = resolve(MEDIA_ROOT);
+  const chemin = image.fichier ? resolve(racine, image.fichier) : "";
+  if (!chemin.startsWith(racine + sep)) throw new Error("Entrée de discussion-asset : chemin d'image invalide.");
+  const jpeg = await (deps.image ?? jpegReduit)(chemin);
   const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: JSON.stringify(texte, null, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
   return { entree: messages, controle: texte };
 }

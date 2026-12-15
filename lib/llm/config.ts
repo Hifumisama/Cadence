@@ -83,9 +83,10 @@ export const CORPS_SANS_REFLEXION = { chat_template_kwargs: { enable_thinking: f
  * without reasoning, the local model stays on the minimum (one view, a sentence per element: prompts of 1,500 characters, single-view images);
  * with it, it designs the page (5 to 7 KB prompts, studies chosen for the usage), at 60 to 170 s per image. `chef-operateur` (ADR 0002) stages a whole
  * clip the same way. The screenwriter (episode and scene, 2026-12-13) writes a whole cut: same craft, same default. `LLM_CORPS_<SKILL>` still takes over. */
+// `discussion-asset` (2026-12-15): the concept artist diagnoses an image and rewrites a whole prompt: it reasons like `concept-artist`.
 // `discussion-plan` (2026-12-14): replayed on the first two real discussions, with reasoning it checks the cuts, warns of what a deletion loses and
 // asks back; without, it suggested the accident road as a reference for a hospital-room shot.
-const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["concept-artist", "chef-operateur", "scenariste-episode", "scenariste-scene", "discussion-plan"]);
+const SKILLS_AVEC_REFLEXION: ReadonlySet<string> = new Set(["concept-artist", "chef-operateur", "scenariste-episode", "scenariste-scene", "discussion-plan", "discussion-asset"]);
 
 /** Fields added to the request body for a skill: `LLM_CORPS_<SKILL>` otherwise `LLM_CORPS`, as JSON (`{}` to restore a skill's
  * reasoning), otherwise the default: reasoning cut.

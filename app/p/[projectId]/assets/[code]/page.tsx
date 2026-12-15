@@ -7,7 +7,7 @@ import { EnteteAsset, FicheProvider } from "@/components/assets/AssetSheet";
 import { getAssetsAvecImage, getGenerationsAsset, imageActuelle } from "@/lib/assets/queries-generations";
 import { Topbar } from "@/components/ui/Topbar";
 import { delierRef } from "@/app/assets/actions";
-import { libelleAsset } from "@/lib/assets/assetCode";
+import { TYPES_ASSET, libelleAsset } from "@/lib/assets/assetCode";
 import { editionImposee } from "@/lib/assets/asset-state";
 import { Icone } from "@/components/ui/Icon";
 import "@/components/assets/fiche-asset.css";
@@ -140,6 +140,7 @@ export default async function AssetDetailPage({
                 description={noeud.description ?? ""}
                 plansRendus={noeud.fichier ? plansRendus : 0}
                 registre={registreJoignable}
+                discussion={!editionImposee(noeud) && (TYPES_ASSET as readonly string[]).includes(noeud.type)}
                 parent={parentEtat ? { libelle: libelleAsset(parentEtat), src: imageActuelle(parentEtat)?.src ?? null } : null}
               />
             </div>

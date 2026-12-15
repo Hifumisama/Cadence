@@ -36,20 +36,27 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE = 4_000;
 const MAX_HISTORIQUE = 8_000;
 
-function historiqueDiscussion(messages: MessageDiscussion[], cartes: CarteDiscussion[]) {
+/** The recent exchange, newest first within the cap. `resume` says how a card shows up in it (the asset discussion shortens its long prompt). */
+export function historiqueDiscussion<C extends { id: string }>(
+  messages: (MessageConversation & { discussion?: { carteId?: string } })[],
+  cartes: C[],
+  resume: (carte: C) => unknown,
+) {
   const historique: { role: string; contenu: string; carte?: unknown }[] = [];
   let total = 0;
   const cartesParId = new Map(cartes.map((carte) => [carte.id, carte]));
   for (const message of [...messages].reverse()) {
     const carteId = message.discussion?.carteId;
     const carte = carteId ? cartesParId.get(carteId) : undefined;
-    const tour = { role: message.role, contenu: message.content, ...(carte ? { carte: { decisions: carte.decisions, raisons: carte.raisons, etat: carte.etat } } : {}) };
+    const tour = { role: message.role, contenu: message.content, ...(carte ? { carte: resume(carte) } : {}) };
     total += JSON.stringify(tour).length;
     if (total > MAX_HISTORIQUE) break;
     historique.unshift(tour);
   }
   return historique;
 }
+
+const resumeCartePlan = (carte: CarteDiscussion) => ({ decisions: carte.decisions, raisons: carte.raisons, etat: carte.etat });
 
 export async function ouvrirDiscussionPlan(planId: number) {
   const [plan] = await db.select({ projectId: plans.projectId }).from(plans).where(eq(plans.id, planId));
@@ -97,7 +104,7 @@ export async function envoyerTourDiscussion(uuid: string, texte: string, options
     const [plan] = await tx.select({ uuid: plans.uuid }).from(plans).where(and(eq(plans.id, fil.cibleId), eq(plans.projectId, fil.projectId)));
     if (!plan) return ERR("Plan introuvable.");
     const precedent = fil.messages as MessageDiscussion[];
-    const historique = historiqueDiscussion(precedent, fil.cartesDiscussion);
+    const historique = historiqueDiscussion(precedent, fil.cartesDiscussion, resumeCartePlan);
     const contexte = await entreeIterationPlan(tx, fil.projectId, plan.uuid, content, null, options.montrerEssai === true, { essaiNumero: options.essaiNumero });
     if ("erreur" in contexte) return ERR(contexte.erreur);
     const { planche } = contexte.entree as { planche?: { jobId: number; maxVignettes: number } };
