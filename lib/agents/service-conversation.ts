@@ -9,7 +9,7 @@ import { projects, episodes, plans, assets, agentConversations, agentRuns, propo
 import { eq, and, isNull, inArray } from "drizzle-orm";
 import { TYPE_AFFICHE } from "../posters/posters";
 import { accrocheEntretien } from "./hook";
-import { type Fiche, entreeNotes, ficheVersBrief } from "./sheet";
+import { type Fiche, entreeNotes, ficheVersBrief, restaurerEntree, retirerEntree } from "./sheet";
 import { ecrireConception, ouvertureConcue, lireConception } from "../projects/design-db";
 import { creerRun } from "./runs";
 import { lancerPromptFiche } from "./sheet-prompt-db";
@@ -191,6 +191,40 @@ export async function envoyerMessage(conversationUuid: string, texte: string, ch
   if (!message) return ERR("Le message est vide.");
   if (message.length > MAX_MESSAGE) return ERR(`Message trop long (${MAX_MESSAGE} caractères au plus).`);
   return postUserMessage(conv.id, async () => ({ ok: true, message: { role: "user", content: message, at: new Date().toISOString(), ...(choisis ? { choisis } : {}), ...(decision ? { decision } : {}), ...(via ? { via } : {}) } }));
+}
+
+/** What the user does with a removal traced under their message (`MessageConversation.retraits`): « Annuler » puts the entry back as it
+ * was; « Retirer » confirms the removal of a validated mini sheet, « Garder » drops it. Nothing goes to the model: the sheet changes and the
+ * trace says it. Refused while a task runs (it reads the sheet), or when the entry's state has moved. */
+export async function agirSurRetrait(conversationUuid: string, indexMessage: number, indexRetrait: number, action: "annuler" | "retirer" | "garder"): Promise<Resultat> {
+  const found = await conversationParUuid(conversationUuid);
+  if (!found) return ERR("Conversation introuvable.");
+  if (found.profondeur !== "complete") return ERR("Cette conversation est courte : elle n'a pas de fiche.");
+  return db.transaction(async (tx): Promise<Resultat> => {
+    const [conv] = await tx.select().from(agentConversations).where(eq(agentConversations.id, found.id)).for("update");
+    if (!conv) return ERR("Conversation introuvable.");
+    const refus = await refusSiTacheActive(conv.id, "L'agent est déjà en train de répondre : attends sa réponse.", ["tour", "brief"], tx);
+    if (refus) return refus;
+    const history = (conv.messages as MessageConversation[]) ?? [];
+    const trace = history[indexMessage]?.retraits?.[indexRetrait];
+    const attendu = action === "annuler" ? "retire" : "a_confirmer";
+    if (!trace || trace.etat !== attendu) return ERR("Ce retrait n'est plus à décider.");
+    const users = history.filter((x) => x.role === "user");
+    let suite: typeof trace = { ...trace, etat: action === "garder" ? "garde" : action === "annuler" ? "annule" : "retire" };
+    if (action === "annuler") {
+      const restored = restaurerEntree(await ficheCourante(tx, conv), { section: trace.section, nom: trace.nom, entree: trace.entree, index: trace.index ?? 0, details: trace.details ?? {} });
+      if (!restored) return ERR(`« ${trace.nom} » est déjà de retour dans la fiche.`);
+      await enregistrerFiche(tx, conv, restored, users);
+    } else if (action === "retirer") {
+      const removed = retirerEntree(await ficheCourante(tx, conv), trace.section, trace.nom);
+      if (!removed) return ERR(`« ${trace.nom} » n'est plus dans la fiche.`);
+      await enregistrerFiche(tx, conv, removed.fiche, users);
+      suite = { ...suite, entree: removed.retrait.entree, index: removed.retrait.index, details: removed.retrait.details };
+    }
+    const messages = history.map((x, i) => (i === indexMessage ? { ...x, retraits: x.retraits!.map((r, j) => (j === indexRetrait ? suite : r)) } : x));
+    await tx.update(agentConversations).set({ messages, updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
+    return { ok: true };
+  });
 }
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];

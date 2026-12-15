@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useId, useRef, useState } from "react";
-import { demanderAutresVariantes, ecarterFiche, envoyerMessage, relancerAccroche, repondreAuChoix, trancherChangement, validerFiche } from "@/app/agents/actions";
+import { agirSurRetrait, demanderAutresVariantes, ecarterFiche, envoyerMessage, relancerAccroche, repondreAuChoix, trancherChangement, validerFiche } from "@/app/agents/actions";
 import { EtatTacheAgent } from "@/components/agents/AgentTaskState";
 import { estTacheActive } from "@/lib/agents/agents-display";
 import { estDecider, messageAutresPalettes } from "@/lib/agents/choice";
@@ -142,6 +142,22 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
     }
   };
 
+  /** « Annuler » on a removal, or the answer to the confirmation of a validated sheet's removal: the server changes the sheet, no turn follows. */
+  const agirRetrait = async (index: number, retrait: number, action: "annuler" | "retirer" | "garder") => {
+    if (occupe || actif) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      const r = await agirSurRetrait(conv.uuid, index, retrait, action);
+      if (!r.ok) setErreur(r.erreur);
+      await rafraichir();
+    } catch {
+      setErreur("Le retrait n’a pas pu être traité.");
+    } finally {
+      setOccupe(false);
+    }
+  };
+
   /** The hook could not be written (model unreachable, output refused): the conversation is empty, so we relaunch it. */
   const relancer = async () => {
     setOccupe(true);
@@ -191,6 +207,28 @@ export function ScenarioScene({ conv, rafraichir }: { conv: VueConversation; raf
                       {keptOldVersion(conv.messages, i) ? `Ancienne version gardée : ${m.ficheEcartee!.nom}` : traceMessage(m.via, m.content, m.choisis)}
                     </p>
                   ) : <p className={`cn-msg ${m.role === "user" ? "is-moi" : "is-agent"}`}>{m.content}</p>}
+                  {m.retraits?.map((r, j) => (
+                    <p key={`retrait-${j}`} className="cn-trace">
+                      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12l5 5L19 8" /></svg>
+                      {r.etat === "retire" ? (
+                        <>
+                          {r.nom} retirée ·{" "}
+                          <button type="button" className="cn-lien" disabled={occupe || actif} onClick={() => void agirRetrait(i, j, "annuler")}>Annuler</button>
+                        </>
+                      ) : r.etat === "a_confirmer" ? (
+                        <>
+                          Retirer {r.nom} ? Sa fiche validée sera perdue.{" "}
+                          <button type="button" className="cn-lien" disabled={occupe || actif} onClick={() => void agirRetrait(i, j, "retirer")}>Retirer</button>
+                          {" · "}
+                          <button type="button" className="cn-lien" disabled={occupe || actif} onClick={() => void agirRetrait(i, j, "garder")}>Garder</button>
+                        </>
+                      ) : r.etat === "annule" ? (
+                        <>{r.nom} remise.</>
+                      ) : (
+                        <>{r.nom} gardée.</>
+                      )}
+                    </p>
+                  ))}
                   {m.sequence ? (
                     <ChatSequence
                       sequence={m.sequence}

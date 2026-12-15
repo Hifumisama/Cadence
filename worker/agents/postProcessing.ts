@@ -7,7 +7,7 @@ import { ecrireBrouillon } from "../../lib/agents/brief-db";
 import { entreeTour, messageBriefPret } from "../../lib/agents/brief-input";
 import { contenuPourLlm, normaliserSequence, sequenceValidee } from "../../lib/agents/chat-sequence";
 import { applyValidatedSynopsis, normaliserSynopsis, synopsisValide } from "../../lib/agents/chat-synopsis";
-import { appliquerNotes, changementsDeFiche, detailsAPreciser, ficheComplete, keepSettledSections, manquesEssentiels, manquesFiche, quotedEnding, type Fiche } from "../../lib/agents/sheet";
+import { AUCUN_RETRAIT, appliquerNotesEtRetraits, changementsDeFiche, detailsAPreciser, ficheComplete, keepSettledSections, manquesEssentiels, manquesFiche, quotedEnding, type Fiche, type Retraits } from "../../lib/agents/sheet";
 import { ficheCourante, enregistrerFiche } from "../../lib/agents/sheet-db";
 import { informationsFormat, verrousDeConception } from "../../lib/projects/design";
 import { arretDemande, demandeAuScenariste } from "../../lib/agents/sheet";
@@ -65,7 +65,7 @@ import { depuisCompilationH3ir, depuisRetouche } from "../../lib/h3ir/conversion
 import { estResultatRetouche } from "../../lib/h3ir/retouch";
 import { SKILL_H3IR, type ResultatH3ir } from "../../lib/h3ir/result";
 import { phraseSignature, signatureDuProjet } from "../../lib/styles/signature";
-import type { MessageConversation } from "../../lib/agents/types";
+import type { MessageConversation, TraceRetrait } from "../../lib/agents/types";
 import { normaliserChoix } from "../../lib/agents/choice";
 import { SKILL_REFERENCES_PLAN, type SortieReferencesPlan } from "../../lib/agents/references-clip";
 import { brutsManquants, decisionSortieReferencesPlan } from "../../lib/h3ir/preparation";
@@ -114,30 +114,30 @@ export function processInterviewNotes(avant: Fiche, sortie: unknown, history: re
   // The card handler already applied the decision. There are no new facts for the notes to write.
   // Same for a mini sheet button: the validation was written by the service, « Plus tard » and « d'autres variantes » say nothing new.
   if (last?.role === "user" && (isChangeDecision(last) || isSheetAction(last))) {
-    return { messages, utilisateur, sent, fiche: avant, changements: [], cadre: [] };
+    return { messages, utilisateur, sent, fiche: avant, changements: [], cadre: [], retraits: AUCUN_RETRAIT };
   }
   // The conversation with its choice cards: what a clicked option holds besides its label proves only the card's point.
   const spoken = history.map((m, i) => ({ ...messages[i]!, choix: m.choix, choisis: m.choisis, via: m.via }));
   // The whole conversation (the agent's questions included) bounds the delegations: « je te laisse décider » only counts for the question asked.
   // The frame of a designed project (duration, language, style, music « aucune ») has one source, the form: the notes never write it.
   sortie = renameToValidated(sortie, history, avant);
-  const notee = appliquerNotes(avant, sortie, utilisateur, spoken, verrous);
+  const { fiche: notee, retraits } = appliquerNotesEtRetraits(avant, sortie, utilisateur, spoken, verrous);
   // A validation (a card's button, or a short assent under the sequence) says nothing else: no change card, and nothing settled is rewritten.
   // « Valider la séquence »: the sheet takes exactly that list, its strong moment marked, whatever the notes copied.
   const validee = sequenceValidee(history);
   if (validee) {
     const kept = keepSettledSections(avant, notee, "moments", sortie);
     const fiche: Fiche = { ...kept, contenu: { ...kept.contenu, moments: validee }, statuts: { ...kept.statuts, moments: "fourni" } };
-    return { messages, utilisateur, sent, fiche, changements: [], cadre: [] };
+    return { messages, utilisateur, sent, fiche, changements: [], cadre: [], retraits: AUCUN_RETRAIT };
   }
   const synopsis = synopsisValide(history);
   if (synopsis !== null) {
     const fiche = applyValidatedSynopsis(keepSettledSections(avant, notee, "arc", sortie), synopsis, quotedEnding(sortie, utilisateur, spoken));
-    return { messages, utilisateur, sent, fiche, changements: [], cadre: [] };
+    return { messages, utilisateur, sent, fiche, changements: [], cadre: [], retraits: AUCUN_RETRAIT };
   }
   const changements = changementsDeFiche(avant, notee, sortie, utilisateur, spoken);
   const cadre = pointsCadre(avant, sortie, verrous, utilisateur, spoken);
-  return { messages, utilisateur, sent, fiche: notee, changements, cadre };
+  return { messages, utilisateur, sent, fiche: notee, changements, cadre, retraits };
 }
 
 /** Whether the CODE closes the interview right after the notes, without a screenwriter's turn: the sheet has just become complete, and
@@ -158,7 +158,11 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   const avant = await ficheCourante(tx, conv);
   const conception = await lireConception(tx, conv.projectId);
   const history = (conv.messages as MessageConversation[]) ?? [];
-  const { messages, sent, fiche, changements, cadre } = processInterviewNotes(avant, sortie, history, verrousDeConception(conception));
+  const { messages, sent, fiche, changements, cadre, retraits } = processInterviewNotes(avant, sortie, history, verrousDeConception(conception));
+  for (const r of retraits.ignores) console.warn(`[retraits] conversation ${conv.id} : « ${r.nom} » ignoré (${r.raison})`);
+  // What was taken out is traced under the message that asked: « Annuler » puts it back (service-conversation.ts, annulerRetrait).
+  const stored = withRetraits((conv.messages as MessageConversation[]) ?? [], retraits);
+  if (stored !== conv.messages) await tx.update(agentConversations).set({ messages: stored }).where(eq(agentConversations.id, conv.id));
   // The tone or the heart that changes is applied at once (the user said it); the card can put it back (« Garder l'ancien »).
   // A main mini sheet neither validated nor put off holds the interview open, however complete the sheet.
   const complete = (await enregistrerFiche(tx, conv, fiche, sent)) && !pendingSheet(fiche, history);
@@ -169,7 +173,7 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   if (closesInterview(avant, complete, sent, carte !== null, pendingSheet(avant, history.slice(0, -1)) !== null)) {
     // The sheet has just become complete: it is the CODE that announces it (summary, assumptions, « étape suivante » button), without an agent
     // turn. If the user carries on, the agent resumes to refine (« complète » note of entreeTour).
-    const messagesStockes = [...((conv.messages as unknown[]) ?? []), { role: "assistant", content: messageBriefPret(fiche), at: new Date().toISOString() }];
+    const messagesStockes = [...stored, { role: "assistant", content: messageBriefPret(fiche), at: new Date().toISOString() }];
     await tx.update(agentConversations).set({ messages: messagesStockes, briefPret: true, resteADefinir: [], etape: "conversation", updatedAt: new Date() }).where(eq(agentConversations.id, conv.id));
     return;
   }
@@ -188,6 +192,17 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
     projectId: conv.projectId,
     conversationId: conv.id,
   });
+}
+
+/** The history with the removals traced under the user's last message (the one the notes just read); the same array when there is none. */
+export function withRetraits(history: MessageConversation[], retraits: Retraits): MessageConversation[] {
+  const traces: TraceRetrait[] = [
+    ...retraits.faits.map((r): TraceRetrait => ({ section: r.section, nom: r.nom, etat: "retire", entree: r.entree, index: r.index, details: r.details })),
+    ...retraits.aConfirmer.map((r): TraceRetrait => ({ section: r.section, nom: r.nom, etat: "a_confirmer" })),
+  ];
+  const i = history.length - 1;
+  if (!traces.length || history[i]?.role !== "user") return history;
+  return history.map((m, j) => (j === i ? { ...m, retraits: traces } : m));
 }
 
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

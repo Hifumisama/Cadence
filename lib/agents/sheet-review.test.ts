@@ -65,7 +65,7 @@ test("1. un clic « choix » ne clôt pas, ne demande rien et ne retire personne
 
 // --- 2. Additive merge -------------------------------------------------------------------------------------------------------
 
-const patch = (before: Fiche, message: string, modifications: Record<string, unknown>) => appliquerNotes(before, { modifications, sources: [] }, ["Un film.", message]);
+const patch = (before: Fiche, message: string, modifications: Record<string, unknown>, retraits: unknown[] = []) => appliquerNotes(before, { modifications, sources: [], retraits }, ["Un film.", message]);
 const duo: Fiche = { contenu: { personnages: [{ nom: "Le Maître", apparence: "sobre", tenue: { coupe: "kimono" } }] }, statuts: { personnages: "fourni" }, details: { "tenue:le maitre": "fourni" } };
 
 test("2. fusion additive : ni identité déplacée sans renommage, ni doublon, ni homonyme touché au hasard", () => {
@@ -76,9 +76,9 @@ test("2. fusion additive : ni identité déplacée sans renommage, ni doublon, n
   const camilles: Fiche = { contenu: { personnages: [{ nom: "Camille", role: "mère" }, { nom: "Camille", role: "fille" }] }, statuts: {} };
   assert.deepEqual(patch(camilles, "Elle a froid.", { personnages: [{ nom: "Camille", apparence: "pâle" }] }).contenu.personnages, camilles.contenu.personnages);
   assert.deepEqual((patch(camilles, "La fille est pâle.", { personnages: [{ nom: "Camille", role: "fille", apparence: "pâle" }] }).contenu.personnages as unknown[])[1], { nom: "Camille", role: "fille", apparence: "pâle" });
-  assert.equal(names(patch(camilles, "Enlève Camille.", {})).length, 2);
+  assert.equal(names(patch(camilles, "Enlève Camille.", {}, [{ section: "personnages", nom: "Camille", citation: "Enlève Camille" }])).length, 2, "deux homonymes : aucun ne part");
   const pet: Fiche = { contenu: { personnages: [{ nom: "Lina" }, { nom: "Mochi", role: "le chat de Lina" }] }, statuts: {} };
-  assert.deepEqual(names(patch(pet, "Enlève le chat.", { personnages: pet.contenu.personnages })), ["Lina"]);
+  assert.deepEqual(names(patch(pet, "Enlève le chat.", { personnages: pet.contenu.personnages }, [{ section: "personnages", nom: "Mochi", citation: "Enlève le chat" }])), ["Lina"]);
 });
 
 test("2. l'article ou la casse d'un nom ne fait pas perdre le statut des détails", () => {

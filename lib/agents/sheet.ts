@@ -16,7 +16,7 @@ import type { BriefContenu, Choix } from "./types";
 export type StatutFiche = "fourni" | "delegue" | "deduit";
 /** Status of a DETAIL (costume, look of a place, element, continuity): `incertain` = said, but in vague terms ("inspirée de…" without colour
  * nor material): it still has to be specified. */
-type StatutDetail = StatutFiche | "incertain";
+export type StatutDetail = StatutFiche | "incertain";
 /** `details`: the status of each detail to specify (key `tenue:<normalised name>`, `lieu:…`, `element:…`, `musique`, `raccords`), absent until one
  * is followed. It lives in the sheet only: the brief keeps a trace of it in the `statut` of the sub-objects (see `stampDetails`). */
 export type Fiche = { contenu: Record<string, unknown>; statuts: Record<string, StatutFiche>; details?: Record<string, StatutDetail> };
@@ -561,22 +561,6 @@ function mergeFields(before: Record<string, unknown>, patch: Record<string, unkn
   return merged;
 }
 
-/** Words that open a clause without changing that it is a request. */
-const REMOVAL = /^(?:(?:et|donc|alors|puis|non|oui|ok|finalement|en fait|stp) )*(?:(?:peux tu|tu peux|on peut|il faut|je veux|je voudrais|j aimerais|on va) )?(?:enleve[zr]?|enlevons|retire[zr]?|retirons|supprime[zr]?|supprimons|vire[zr]?|virons) (.+?)(?: (?:du film|de l histoire|completement|finalement|en fait|stp|svp|s il te plait))*$/;
-
-const REPLACEMENT = /^(?:(?:et|donc|alors|puis|non|oui|ok|finalement|en fait|stp) )*(?:(?:peux tu|tu peux|on peut|il faut|je veux|je voudrais|j aimerais|on va) )?(?:remplace[zr]?|remplacons) (.+?) par .+$/;
-
-/** What the user's message asks to take out (« enlève le chat » → « chat »): an imperative or a wish, whose object is the whole rest of
- * the clause. « enlève la tenue de l'élève » removes no one, « elle retire sa cape » is the story. */
-function removalRequests(message: string | undefined): string[] {
-  if (message === undefined || isCardMessage(message)) return [];
-  return typedText(message)
-    .split(/[,.;:!?…\n—]| mais | et (?=enl|retir|supprim|vire)/i)
-    .map((c) => (REMOVAL.exec(normaliser(c)) ?? REPLACEMENT.exec(normaliser(c)))?.[1])
-    .filter((x): x is string => !!x)
-    .map((x) => nomCite(x.replace(/^(?:(?:le|la|l|ce|cet|cette) )?(?:personnage|lieu|decor) (?:(?:du|de la|de l|de) )?/, "").replace(/^(?:(?:le|la|l|ce|cet|cette) )?(?:element|effet|objet|accessoire) /, "")));
-}
-
 /** The user renamed `before` into `after` in so many words (« renomme le maître en Kenji », « le maître s'appelle Kenji »). */
 function renamedByUser(before: string, after: string, message: string | undefined): boolean {
   if (message === undefined || isCardMessage(message) || !before || !after) return false;
@@ -645,21 +629,104 @@ function mergeList(before: unknown, patch: unknown, lastMessage: string | undefi
   return { list: [...result, ...added], renamed };
 }
 
-/** Takes out what the user's message asks to take out, when it designates ONE single entry of all the lists: by its name, else by its
- * role (« enlève le chat » for Mochi, « le chat de Lina »). Two homonyms: both are kept. Returns the sections touched. */
-function applyRemovals(contenu: Record<string, unknown>, message: string | undefined, locked: readonly string[]): { section: string; name: string }[] {
-  const removed: { section: string; name: string }[] = [];
-  for (const target of removalRequests(message)) {
-    const entries = Object.keys(MERGED_LISTS).flatMap((section) => (Array.isArray(contenu[section]) ? (contenu[section] as unknown[]).map((item) => ({ section, item })) : []));
-    let hits = entries.filter((e) => itemName(e.item) === target);
-    if (!hits.length) hits = entries.filter((e) => `${nomCite(chaine(objet(e.item).role))} `.startsWith(`${target} `));
-    // A validated entry stays: the conversation still holds its validation (it is taken out in the Brief).
-    if (hits.length !== 1 || locked.includes(hits[0]!.section) || hasVisual(hits[0]!.item)) continue;
-    const { section, item } = hits[0]!;
-    contenu[section] = (contenu[section] as unknown[]).filter((x) => x !== item);
-    removed.push({ section, name: field(item, "nom") });
+/** What a removal asks, as the notes return it: the model understands the request, the code checks it (`retraitsDemandes`). */
+export type RetraitSection = "personnages" | "lieux" | "elements";
+/** An entry the notes took out, as it was: kept in the thread so that « Annuler » puts it back (`restaurerEntree`). */
+export type RetraitFait = { section: RetraitSection; nom: string; entree: unknown; index: number; details: Record<string, StatutDetail> };
+/** A validated mini sheet is never thrown away without the user's say: the removal waits for a confirmation. */
+type RetraitAConfirmer = { section: RetraitSection; nom: string };
+type RetraitIgnore = { nom: string; raison: string };
+export type Retraits = { faits: RetraitFait[]; aConfirmer: RetraitAConfirmer[]; ignores: RetraitIgnore[] };
+export const AUCUN_RETRAIT: Retraits = { faits: [], aConfirmer: [], ignores: [] };
+
+type RetraitDemande = { section: RetraitSection; nom: string; citation: string };
+
+/** The `retraits` of the notes' output that the user's last written message backs: the quotation is in it (case, accents, spaces and
+ * apostrophes aside). The others are returned apart, with the reason. A card's button or a click asks for no removal. Pure. */
+function retraitsDemandes(sortie: unknown, message: string | undefined): { demandes: RetraitDemande[]; ignores: RetraitIgnore[] } {
+  const demandes: RetraitDemande[] = [];
+  const ignores: RetraitIgnore[] = [];
+  const brut = objet(sortie).retraits;
+  if (!Array.isArray(brut)) return { demandes, ignores };
+  const written = message === undefined || isCardMessage(message) ? "" : normaliser(typedText(message));
+  for (const r of brut) {
+    const { section, nom, citation } = objet(r);
+    const label = typeof nom === "string" ? nom : "?";
+    if (typeof nom !== "string" || !nomCite(nom) || typeof section !== "string" || !(section in MERGED_LISTS)) {
+      ignores.push({ nom: label, raison: "section ou nom invalide" });
+    } else if (typeof citation !== "string" || normaliser(citation).length < CITATION_MIN || !` ${written} `.includes(` ${normaliser(citation)} `)) {
+      ignores.push({ nom: label, raison: "citation absente du dernier message de l'auteur" });
+    } else if (!demandes.some((d) => d.section === section && nomCite(d.nom) === nomCite(nom))) demandes.push({ section: section as RetraitSection, nom, citation });
   }
-  return removed;
+  return { demandes, ignores };
+}
+
+/** The entries of ALL the lists a name designates: by its name, else by its role (« le chat de Lina »). */
+function entreesDesignees(contenu: Record<string, unknown>, nom: string): { section: RetraitSection; item: unknown }[] {
+  const target = nomCite(nom);
+  const entries = (Object.keys(MERGED_LISTS) as RetraitSection[]).flatMap((section) => (Array.isArray(contenu[section]) ? (contenu[section] as unknown[]).map((item) => ({ section, item })) : []));
+  const byName = entries.filter((e) => itemName(e.item) === target);
+  return byName.length ? byName : entries.filter((e) => `${nomCite(chaine(objet(e.item).role))} `.startsWith(`${target} `));
+}
+
+/** Takes out what the notes say the user asks to take out (`retraits`), when the quotation is in the user's last message AND the name
+ * designates ONE single entry of all the lists (two homonyms: nothing). A validated mini sheet is not taken out: its removal is returned
+ * to confirm. Mutates `contenu`. The removed entries are returned as they were (their `details` are filled by the caller). */
+function applyRetraits(contenu: Record<string, unknown>, sortie: unknown, message: string | undefined, locked: readonly string[]): Retraits {
+  const { demandes, ignores } = retraitsDemandes(sortie, message);
+  const result: Retraits = { faits: [], aConfirmer: [], ignores: [...ignores] };
+  for (const { section, nom } of demandes) {
+    const hits = entreesDesignees(contenu, nom);
+    const hit = hits[0];
+    if (hits.length !== 1 || !hit) result.ignores.push({ nom, raison: hits.length ? "plusieurs entrées portent ce nom" : "aucune entrée de ce nom" });
+    else if (hit.section !== section) result.ignores.push({ nom, raison: `l'entrée est dans « ${hit.section} », pas dans « ${section} »` });
+    else if (locked.includes(section)) result.ignores.push({ nom, raison: "section figée par la conception" });
+    else if (hasVisual(hit.item)) result.aConfirmer.push({ section, nom: chaine(objet(hit.item).nom) || nom });
+    else {
+      const list = contenu[section] as unknown[];
+      contenu[section] = list.filter((x) => x !== hit.item);
+      result.faits.push({ section, nom: chaine(objet(hit.item).nom) || nom, entree: hit.item, index: list.indexOf(hit.item), details: {} });
+    }
+  }
+  return result;
+}
+
+/** What THIS message takes out of a list, as the code accepts the quotation (the section, then the names): to tell a removal from a
+ * change of direction. Pure. */
+function nomsRetires(sortie: unknown, message: string | undefined): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const { section, nom } of retraitsDemandes(sortie, message).demandes) out.set(section, (out.get(section) ?? new Set()).add(nomCite(nom)));
+  return out;
+}
+
+/** The detail statuses of an entry (`tenue:<name>`, `lieu:<name>`, `element:<name>`), to put them back with it. */
+function detailsDe(details: Record<string, StatutDetail>, section: RetraitSection, nom: string): Record<string, StatutDetail> {
+  const key = bareKey(cleDetail(MERGED_LISTS[section]!, nom));
+  return Object.fromEntries(Object.entries(details).filter(([k]) => bareKey(k) === key));
+}
+
+/** Takes ONE entry out of the sheet, by name: the user confirmed the removal of a validated mini sheet. Null if the name designates no
+ * entry or several of that section. Pure. */
+export function retirerEntree(fiche: Fiche, section: RetraitSection, nom: string): { fiche: Fiche; retrait: RetraitFait } | null {
+  const list = listeObjets(fiche.contenu[section]);
+  const hits = list.filter((x) => itemName(x) === nomCite(nom));
+  const hit = hits[0];
+  if (hits.length !== 1 || !hit) return null;
+  const details = { ...(fiche.details ?? {}) };
+  const own = detailsDe(details, section, nom);
+  if (section !== "lieux") for (const k of Object.keys(own)) delete details[k];
+  const contenu = { ...fiche.contenu, [section]: (fiche.contenu[section] as unknown[]).filter((x) => x !== hit) };
+  const retrait: RetraitFait = { section, nom: chaine(hit.nom) || nom, entree: hit, index: list.indexOf(hit), details: own };
+  return { fiche: { ...fiche, contenu, ...(Object.keys(details).length ? { details } : {}) }, retrait };
+}
+
+/** Puts back an entry taken out, as it was (its place in the list, its followed details). Null if one of that name is there again. Pure. */
+export function restaurerEntree(fiche: Fiche, retrait: Pick<RetraitFait, "section" | "nom" | "entree" | "index" | "details">): Fiche | null {
+  const list = Array.isArray(fiche.contenu[retrait.section]) ? [...(fiche.contenu[retrait.section] as unknown[])] : [];
+  if (list.some((x) => itemName(x) === nomCite(retrait.nom))) return null;
+  list.splice(Math.min(Math.max(retrait.index, 0), list.length), 0, retrait.entree);
+  const details = { ...retrait.details, ...(fiche.details ?? {}) };
+  return { ...fiche, contenu: { ...fiche.contenu, [retrait.section]: list }, ...(Object.keys(details).length ? { details } : {}) };
 }
 
 /** « Finalement, plutôt la jungle », « change le décor pour la jungle »: the message swaps the set for the one it names after these words. */
@@ -711,14 +778,19 @@ function protectSheets(contenu: Record<string, unknown>, before: Record<string, 
  * nothing. The details (`details` of the output) follow the same rules; a detail said in vague terms is "incertain".
  * `conversation` (optional: all turns, agent included) is used to find the question a delegation answers, and the choice cards: what a
  * clicked option holds besides its label proves only the point of its card (`quoteProves`), never a delegation nor a moment. */
-export function appliquerNotes(
+export function appliquerNotes(fiche: Fiche, sortie: unknown, messagesUtilisateur: string[], conversation?: SpokenTurn[], verrous: readonly string[] = []): Fiche {
+  return appliquerNotesEtRetraits(fiche, sortie, messagesUtilisateur, conversation, verrous).fiche;
+}
+
+/** `appliquerNotes`, and what the notes took out (`retraits`: removals the code checked, to trace in the thread). */
+export function appliquerNotesEtRetraits(
   fiche: Fiche,
   sortie: unknown,
   messagesUtilisateur: string[],
   conversation?: SpokenTurn[],
   /** Sections the patch cannot touch (the frame of a designed project, `SECTIONS_CADRE`): their content and status stay as they are. */
   verrous: readonly string[] = [],
-): Fiche {
+): { fiche: Fiche; retraits: Retraits } {
   // A mini sheet button's message is known by its metadata only (the conversation carries it).
   const sheetClicks = new Set((conversation ?? []).filter((m) => m.role === "user" && isSheetAction(m)).map((m) => m.content));
   const authored = messagesUtilisateur.filter((m) => !isCardMessage(m) && !sheetClicks.has(m));
@@ -750,7 +822,9 @@ export function appliquerNotes(
     }
   }
   const swappedOut = verrous.includes("lieux") ? [] : applySetSwap(contenu, fiche.contenu.lieux, lastWritten);
-  for (const { section, name } of [...swappedOut, ...applyRemovals(contenu, lastWritten, verrous)]) {
+  const retraits = applyRetraits(contenu, sortie, lastWritten, verrous);
+  retraits.faits = retraits.faits.map((r) => ({ ...r, details: detailsDe(followed, r.section, r.nom) }));
+  for (const { section, name } of [...swappedOut, ...retraits.faits.map((r) => ({ section: r.section as string, name: field(r.entree, "nom") }))]) {
     touchees.add(section);
     const key = bareKey(`${MERGED_LISTS[section]}:${name}`);
     // A place keeps its followed details: the change card may bring it back (they are only read for a noted place).
@@ -838,7 +912,7 @@ export function appliquerNotes(
     if (cle && !candidats.some((d) => d.cle === cle)) details[cle] = prouve; // a detail beyond the cap: still noted
   }
   const avecDetails = Object.keys(details).length > 0;
-  return { contenu: avecDetails ? stampDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) };
+  return { fiche: { contenu: avecDetails ? stampDetails(contenu, details) : contenu, statuts, ...(avecDetails ? { details } : {}) }, retraits };
 }
 
 /** A patch that swaps items of a named list: it leaves one out and brings a new one (« La savane » → « La jungle »). */
@@ -964,7 +1038,7 @@ function settledSetTakenOut(avant: Fiche, apres: Fiche, message: string | undefi
   if (message === undefined || isCardMessage(message) || cardReplies(conversation).get(message)?.click) return false;
   const left = listeObjets(apres.contenu.lieux);
   const gone = listeObjets(avant.contenu.lieux).filter((x) => !left.some((y) => itemName(y) === itemName(x)));
-  if (!gone.length || !(removalRequests(message).length || left.some((x) => swapsTheSet(message, itemName(x))))) return false;
+  if (!gone.length || !left.some((x) => swapsTheSet(message, itemName(x)))) return false;
   return tranche(avant, "lieux") || gone.some((x) => ["fourni", "delegue"].includes(detailStatus(avant.details, cleDetail("lieu", chaine(x.nom))) ?? ""));
 }
 
@@ -973,6 +1047,15 @@ function settledSetTakenOut(avant: Fiche, apres: Fiche, message: string | undefi
 export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, messagesUtilisateur: string[], conversation: readonly SpokenTurn[] = []): ChangementFiche[] {
   const citees = sectionsCitees(sortie, messagesUtilisateur, conversation, apres.contenu);
   const setSwapped = settledSetTakenOut(avant, apres, messagesUtilisateur.at(-1), conversation);
+  // An entry the user asked to take out has its own trace (« Annuler »): its absence is no contradiction.
+  const retires = nomsRetires(sortie, messagesUtilisateur.at(-1));
+  const sansRetraits = (cle: string): unknown => {
+    const gone = retires.get(cle);
+    const before = avant.contenu[cle];
+    if (!gone || !Array.isArray(before)) return before;
+    const left = listeObjets(apres.contenu[cle]);
+    return before.filter((x) => !(gone.has(itemName(x)) && !left.some((y) => itemName(y) === itemName(x))));
+  };
   if (!citees.size && !setSwapped) return [];
   const res: ChangementFiche[] = [];
   for (const cle of SECTIONS_PATCHABLES) {
@@ -983,7 +1066,7 @@ export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, 
     // Only what the USER said or validated (test feedback 2026-11-23): a point left to the screenwriter changes without a card.
     if (!(cle === "lieux" && setSwapped) && (avant.statuts[cle] !== "fourni" || !citees.has(cle) || valeurVide(avant.contenu[cle]))) continue;
     // A precision or an addition is not a change of direction: only a value the user had that is replaced or removed.
-    if (!contredit(avant.contenu[cle], apres.contenu[cle])) continue;
+    if (!contredit(sansRetraits(cle), apres.contenu[cle])) continue;
     const libelle = REQUIS.find((r) => r.cle === cle)?.libelle.replace(/ \(.*\)$/, "") ?? cle;
     res.push({ cle, libelle, avant: enTexte(avant.contenu[cle]), apres: enTexte(apres.contenu[cle]) });
   }

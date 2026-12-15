@@ -37,6 +37,15 @@ function Zone({ label, onClick, disabled }: { label: string; onClick: () => void
   );
 }
 
+/** The cross that takes an entry out of the brief's list (the editor's « Retirer » stays): it asks once, in the card, before writing. */
+function BoutonRetirer({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" className="bf-zone is-retirer" aria-label={`Retirer : ${label}`} title="Retirer du brief" onClick={onClick} disabled={disabled}>
+      <Icone nom="fermer" taille={18} />
+    </button>
+  );
+}
+
 function BoutonAjouter({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" className="bf-btn bf-press" onClick={onClick} disabled={disabled}>
@@ -90,6 +99,8 @@ export function BriefDossier({
   const donnees = c as unknown as Record<string, unknown>;
   const [edition, setEdition] = useState<Edition | null>(null);
   const [occupe, setOccupe] = useState(false);
+  /** The entry whose cross was clicked, waiting for « Oui, retirer » (`section:index`). */
+  const [aRetirer, setARetirer] = useState<string | null>(null);
 
   const libelle = (cle: string) => SECTIONS_BRIEF.find((s) => s.cle === cle)?.libelle ?? cle;
   const liste = (cle: string): Objet[] => (Array.isArray(donnees[cle]) ? (donnees[cle] as Objet[]) : []);
@@ -129,6 +140,19 @@ export function BriefDossier({
           liste(e.cle).filter((_, i) => i !== e.index),
         )
       : Promise.resolve(null);
+
+  const confirmationRetrait = (cle: string, index: number, nom: string) =>
+    aRetirer === `${cle}:${index}` ? (
+      <p className="bf-confirmer-retrait" role="alert">
+        Retirer {nom || "cette entrée"} du brief ?{" "}
+        <button type="button" className="bf-btn-texte is-danger" disabled={occupe} onClick={() => void retirer(E(cle, index)).then(() => setARetirer(null))}>
+          Oui, retirer
+        </button>{" "}
+        <button type="button" className="bf-btn-texte" disabled={occupe} onClick={() => setARetirer(null)}>
+          Non
+        </button>
+      </p>
+    ) : null;
 
   // --- In-place editing ---
   const S = (cle: string): Edition => ({ type: "section", cle, titre: libelle(cle) });
@@ -270,8 +294,12 @@ export function BriefDossier({
                         </div>
                         <p>{texte(p.role)}</p>
                       </div>
-                      <Zone label={texte(p.nom) || `personnage ${i + 1}`} onClick={() => setEdition(E("personnages", i))} disabled={verrou} />
+                      <span className="bf-actions">
+                        <Zone label={texte(p.nom) || `personnage ${i + 1}`} onClick={() => setEdition(E("personnages", i))} disabled={verrou} />
+                        <BoutonRetirer label={texte(p.nom) || `personnage ${i + 1}`} onClick={() => setARetirer(`personnages:${i}`)} disabled={verrou} />
+                      </span>
                     </header>
+                    {confirmationRetrait("personnages", i, texte(p.nom))}
                     <dl className="bf-def">
                       <dt>Reconnaissable</dt>
                       <dd>{texte(p.reconnaissable) || "—"}</dd>
@@ -304,8 +332,12 @@ export function BriefDossier({
                       <div className="bf-tete">
                         <h3>{texte(l.nom) || "Sans nom"}</h3>
                       </div>
-                      <Zone label={texte(l.nom) || `lieu ${i + 1}`} onClick={() => setEdition(E("lieux", i))} disabled={verrou} />
+                      <span className="bf-actions">
+                        <Zone label={texte(l.nom) || `lieu ${i + 1}`} onClick={() => setEdition(E("lieux", i))} disabled={verrou} />
+                        <BoutonRetirer label={texte(l.nom) || `lieu ${i + 1}`} onClick={() => setARetirer(`lieux:${i}`)} disabled={verrou} />
+                      </span>
                     </header>
+                    {confirmationRetrait("lieux", i, texte(l.nom))}
                     <p>{texte(l.description)}</p>
                   </article>
                 ),

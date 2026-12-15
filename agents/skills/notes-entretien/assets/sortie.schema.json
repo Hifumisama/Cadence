@@ -8,7 +8,8 @@
     "fin",
     "modifications",
     "sources",
-    "details"
+    "details",
+    "retraits"
   ],
   "properties": {
     "analyse": {
@@ -522,6 +523,37 @@
           "citation": {
             "type": "string",
             "description": "Passage copied word for word from a message of the USER, in the user's language; \"\" if origine = invente."
+          }
+        }
+      }
+    },
+    "retraits": {
+      "type": "array",
+      "description": "Entries the user's LAST message asks to take out of `personnages`, `lieux` or `elements` (« enlève le chat », « laisse tomber la vue aérienne », « remplace la savane par la jungle » takes out the savane). Empty list if the message takes nothing out. A request is not an omission: leaving an entry out of a list in `modifications` removes nothing.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "section",
+          "nom",
+          "citation"
+        ],
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "personnages",
+              "lieux",
+              "elements"
+            ]
+          },
+          "nom": {
+            "type": "string",
+            "description": "The entry's name exactly as written in the sheet (`fiche`)."
+          },
+          "citation": {
+            "type": "string",
+            "description": "The words of the user's LAST message that ask for the removal, copied word for word, in the user's language."
           }
         }
       }
