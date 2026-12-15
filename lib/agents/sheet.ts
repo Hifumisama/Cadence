@@ -543,6 +543,21 @@ const momentKey = (m: string): string => normaliser(m).replace(/ temps fort$/, "
 const sameMoments = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
   JSON.stringify(momentsDeFiche(a).map(momentKey)) === JSON.stringify(momentsDeFiche(b).map(momentKey));
 
+const MARQUE_TEMPS_FORT_RE = /\s*\(temps fort\)/i;
+
+/** The notes rewrite the moments as a whole and never write the strong moment's mark (project 88: « temps fort : moment 11 » was validated,
+ * then a later notes turn replaced the list and the mark was gone, so no clip ever became a temps fort). The sheet keeps the mark: when the
+ * patch brings no mark of its own and the same number of moments, the one that was marked stays marked at the same rank. A patch that adds
+ * or removes moments changes the ranks: the strong moment is chosen again when the author validates the new sequence. Pure. */
+function gardeTempsFort(avant: Record<string, unknown>, patch: unknown): unknown {
+  if (!Array.isArray(patch)) return patch;
+  const anciens = momentsDeFiche(avant);
+  const rang = anciens.findIndex((m) => MARQUE_TEMPS_FORT_RE.test(m));
+  if (rang < 0 || patch.length !== anciens.length || patch.some((m) => typeof m === "string" && MARQUE_TEMPS_FORT_RE.test(m))) return patch;
+  const cible = patch[rang];
+  return typeof cible === "string" && cible.trim() ? patch.map((m, i) => (i === rang ? `${(cible as string).trim()} (temps fort)` : m)) : patch;
+}
+
 const mentionne = (texte: string, themes: string[]): boolean => themes.some((m) => m.length > 0 && ` ${texte}`.includes(` ${m}`));
 
 // --- The patch of a list section is MERGED (trace 523 then 527: the student's outfit, left out of the list, was gone) ---------
@@ -811,7 +826,7 @@ export function appliquerNotesEtRetraits(
   const followed: Record<string, StatutDetail> = { ...(fiche.details ?? {}) };
   for (const [cle, valeur] of Object.entries(modifications)) {
     if (!(SECTIONS_PATCHABLES as readonly string[]).includes(cle) || verrous.includes(cle) || valeurVide(valeur) || cle in MERGED_LISTS) continue;
-    contenu[cle] = valeur;
+    contenu[cle] = cle === "moments" ? gardeTempsFort(fiche.contenu, valeur) : valeur;
     touchees.add(cle);
   }
   // What the user WROTE last: a click takes nothing out and renames nothing.

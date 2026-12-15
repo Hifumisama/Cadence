@@ -45,7 +45,7 @@ import {
   type SortieTraitement,
 } from "../../lib/agents/conversion";
 import { liaisonPremierPlanAttendue, mergeEpisodeLines } from "../../lib/agents/screenplay-checks";
-import { writingMoments } from "../../lib/clips/moments";
+import { markedMomentNumber, writingMoments } from "../../lib/clips/moments";
 import { finaliserLot, runsDuLot } from "../../lib/agents/batches";
 import { PAS_ORDRE_SOUS_TACHE, episodeIdDeCle, groupeEpisode, rangSousTache, sceneIdDeCle } from "../../lib/agents/batches-pure";
 import { traitementDeScene } from "../../lib/agents/treatment";
@@ -352,7 +352,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
       } else if (options.position) {
         bruts = depuisPlanAInserer(sortie, { episodeId: prop.cibleId, position: options.position, sceneId: options.sceneVoisineId ?? null });
       } else {
-        bruts = depuisScenarioEpisode(sortie, await episodeCourant(tx, prop.projectId, prop.cibleId), { dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId), moments: writingMoments(run.entree) });
+        bruts = depuisScenarioEpisode(sortie, await episodeCourant(tx, prop.projectId, prop.cibleId), { dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId), moments: writingMoments(run.entree), momentTempsFort: markedMomentNumber(run.entree) });
       }
     } else {
       throw new Error(`Portée « ${prop.portee} » non prise en charge pour le skill scenariste-episode.`);
@@ -403,7 +403,7 @@ async function episodeCourant(tx: Tx, projectId: number, episodeId: number): Pro
   const ep = await entreeScenarioEpisode(tx, projectId, episodeId, "");
   if (!ep) throw new Error("L'épisode visé n'existe plus.");
   const entree = ep.entree as { episode: { titre: string; resume: string }; scenesExistantes: { id: number; titre: string }[] };
-  const lesPlans = await tx.select({ uuid: plans.uuid, titre: plans.titre, sceneId: plans.sceneId }).from(plans).where(eq(plans.episodeId, episodeId));
+  const lesPlans = await tx.select({ uuid: plans.uuid, titre: plans.titre, sceneId: plans.sceneId, creativite: plans.creativite }).from(plans).where(eq(plans.episodeId, episodeId));
   return { id: episodeId, titre: entree.episode.titre, resume: entree.episode.resume, scenes: entree.scenesExistantes, plans: lesPlans };
 }
 
@@ -432,6 +432,7 @@ async function postSousTacheLot(
     signalerEcrasement: true,
     dureeCibleSecondes: await dureeCibleDuProjet(tx, prop.projectId),
     moments: writingMoments(run.entree),
+    momentTempsFort: markedMomentNumber(run.entree),
   });
   const base = rangSousTache(await runsDuLot(tx, prop.id), cle) * PAS_ORDRE_SOUS_TACHE;
   await enregistrerChangements(tx, prop.id, prop.projectId, scope, bruts, { sousTache: cle, baseOrdre: base });
