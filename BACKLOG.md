@@ -33,6 +33,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
    - À part, gratuit : `suite` seulement si le geste et la position continuent (14 sur 14 sur Nef de Sang).
 
 ## À valider par toi (codé, pas encore vu en vrai)
+- **Corrections du défi de Noël, 2026-12-15** (branche `corrections-defi-noel`, bilan `.scratch/defi-noel-opus/bilan/cadence-87.md`) : assets de l'accessoiriste en simples suggestions (page du plan, « Créer cet asset ») ; musique sans chronologie ; « Shot at a native 24 frames per second » en tête de la description détaillée ; libellés courts d'assets (« Nena ») pour apparier les références ; « Repartir de zéro » dans l'atelier d'asset. À voir : une fiche de plan sans assets créés d'office, combien de plans passent encore par l'accessoiriste, une musique de plan relue.
 - **Préparation courte, 2026-12-09** (fusionnée) : plus de relecture ni d'inventaire ; le registre crée objets, effets et pouvoirs de l'entretien. À voir sur un film neuf : leurs images, le choix des références à « Générer la fiche », des scènes de plusieurs plans.
 - **Affiche d'ensemble, 2026-12-09** : le modèle remplit des zones, le code assemble (jusqu'à trois personnages avec leurs planches, accroche, titre orné, bloc de crédits). À juger sur un film neuf : champs écrits par le modèle local, casse du titre, compositions autres qu'« ensemble » à la relance, film sans ou avec un seul personnage. Logo généré à part : abandonné pour l'instant.
 - **Prompts d'image, 2026-12-08** (fusionné dans `scenario-filmable`) : planches assemblées par le code, créature à part, plan vu de dessus du décor, affiche « promesse » et titre en logo, nom et traits du style partout (vidéo comprise), `suite` seulement si le geste continue. À voir : un film neuf (le modèle local remplit-il les nouveaux champs ?), puis un plan vidéo (recopie des expressions, de la palette, du plan ?). Reste : essai du logo posé en seconde image.
@@ -94,6 +95,7 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
 - **Dev** : `tsx watch` relance le worker à chaque fichier modifié, ce qui tue les images et les rendus en cours. Travailler dans un worktree pendant un banc.
 
 ## À décider avec toi
+- **Voix fixée par personnage** (moyen, constat du 2026-12-15, non codé) : le chef opérateur réinvente le timbre à chaque réplique (Nena : « small, thin, hoarse child's voice » puis « small breathless ten-year-old voice »). Le brief a `personnages[].voix`, mais en français, facultatif, et il mêle timbre et jeu (« murmure d'abord puis… ») ; le chef opérateur ne le reçoit pas. Il faudrait un timbre court en anglais par personnage (champ de brief écrit par `notes-entretien`), recopié par le code dans `subject_definitions`, et une ligne du skill chef opérateur pour ne plus décrire que le jeu : deux skills et le schéma du brief, donc un banc sur les plans parlés du projet 87 avant de fusionner.
 - **Limite de 3 personnages qui parlent par plan** (`scenario-episode`, `scenario-scene`) : garder, relever ou retirer, maintenant que les voix n'existent plus. Ni le paquet ni le guide H3 n'imposent de limite.
 
 ## Plus tard
