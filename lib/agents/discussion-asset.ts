@@ -196,7 +196,9 @@ export async function envoyerTourAsset(uuid: string, texte: string, regard: stri
     const [asset] = await tx.select().from(assets).where(and(eq(assets.id, fil.cibleId), eq(assets.projectId, fil.projectId)));
     if (!asset) return ERR("Asset introuvable.");
     const precedent = fil.messages as MessageAsset[];
-    const historique = historiqueDiscussion(precedent, cartesDe(fil), resumeCarte);
+    // Writing instead of accepting declines the open card (test feedback 2026-12-15): the artist reads it as refused and may offer a new one.
+    const cartes = cartesDe(fil).map((c): CarteAsset => (c.etat === "proposee" ? { ...c, etat: "refusee" } : c));
+    const historique = historiqueDiscussion(precedent, cartes, resumeCarte);
     const tour = await entreeTour(tx, asset, content, historique, regard);
     if (!tour) return ERR("Asset introuvable.");
     if ("erreur" in tour) return ERR(tour.erreur!);
@@ -212,7 +214,7 @@ export async function envoyerTourAsset(uuid: string, texte: string, regard: stri
       libelleSousTache: "Discussion de l’asset",
     });
     const message: MessageAsset = { role: "user", content, at: new Date().toISOString() };
-    await tx.update(agentConversations).set({ messages: [...precedent, message], updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
+    await tx.update(agentConversations).set({ messages: [...precedent, message], cartesDiscussion: versColonne(cartes), updatedAt: new Date() }).where(eq(agentConversations.id, fil.id));
     return { ok: true, runUuid: run.uuid };
   });
 }

@@ -32,7 +32,7 @@ Lessons from past cases:
 
 ## When to return a card
 
-Offer at most one `carte` when the intent is clear and a change follows from it. The author accepts it, and the click also pays for the attempt, so a card is a commitment: do not offer one to « see ».
+Offer at most one `carte` when the intent is clear and a change follows from it. A card the author answered with a message instead of accepting it is `refusee`: their message says what was missing. Take it into account and offer a new card as soon as the intent is clear again, never the same prompt. The author accepts it, and the click also pays for the attempt, so a card is a commitment: do not offer one to « see ».
 
 - `prompt.valeur` is the **complete** corrected prompt, never a patch or a list of changes. `prompt.raison` says in one French sentence what changes and why. Keep what works; change what the diagnosis blames. A prompt that comes out the same as `promptActuel` is no card.
 - `methode` is `generation` (a new image, no base: the full prompt) or `edition` (a retouch of the image the author looks at: `baseEdition`; the prompt is then an edit prompt). Choose `edition` only when the image is nearly right and you change a local thing. When the look itself is wrong (style, age, medium), choose `generation`: a retouch keeps what you want to lose.

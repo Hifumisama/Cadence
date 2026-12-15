@@ -91,6 +91,31 @@ test("un tour envoie à l'artiste l'image de l'essai regardé, le prompt, l'entr
   assert.deepEqual(options.observe, observe);
 });
 
+test("écrire au lieu d'accepter refuse la carte ouverte, et l'artiste le lit dans l'historique", async (t) => {
+  const message = { role: "assistant", content: "Voilà ma proposition.", at: "2026-12-15T10:00:00Z", discussion: { contexte: { sources: [], omissions: [] }, carteId } };
+  const appels = simuler(t, [
+    [/^select max\(/, [[12]]],
+    [/from "agent_conversations"/, [ligneFil([carte()], [message])]],
+    [/from "agent_runs"/, []],
+    [/^select "code", "description" from "assets"/, []],
+    [/from "plan_refs"/, []],
+    [/from "projects"/, [["Final Fantasy CGI film still", "A long image prompt", null]]],
+    [/from "asset_generations"/, []],
+    [/from "assets"/, [ligneAsset()]],
+    ...lecturesCommunes,
+    [/insert into "agent_runs"/, [[19, uuid]]],
+    [/update "agent_conversations"/, []],
+  ]);
+  const r = await envoyerTourAsset(uuid, "Non, garde les cheveux courts.", null);
+  assert.equal(r.ok, true);
+  const insertion = appels.find((a) => /insert into "agent_runs"/.test(a.sql))!;
+  const entree = JSON.parse(String(insertion.params.find((v) => typeof v === "string" && v.includes("historiqueDiscussion"))));
+  assert.equal(entree.historiqueDiscussion.at(-1).carte.etat, "refusee");
+  const maj = appels.find((a) => /update "agent_conversations"/.test(a.sql))!;
+  const cartes = maj.params.map((v) => { try { return JSON.parse(String(v)); } catch { return null; } }).find((v) => Array.isArray(v) && v[0]?.etat) as CarteAsset[];
+  assert.deepEqual(cartes.map((c) => c.etat), ["refusee"]);
+});
+
 test("un essai sans image ne se regarde pas", async (t) => {
   simuler(t, [
     [/from "agent_conversations"/, [ligneFil()]],
