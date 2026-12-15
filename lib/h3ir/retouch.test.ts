@@ -74,13 +74,14 @@ test("etenduePassage : un ajout en fin est petit, un remplacement complet est to
 test("depuisRetouche : une fiche aux six sections, sans références, ancien prompt gardé", () => {
   const sortie = retouchee();
   const res = { moteur: "retouche" as const, planUuid: "u", depuisNumero: 7, sections: sortie.sections, passages: passagesChanges(SECTIONS, sortie.sections), modifications: sortie.modifications, modeleRetouche: "gemma" };
-  const [c] = depuisRetouche(res, { uuid: "u", titre: "Plan 3" });
+  const [c] = depuisRetouche(res, { uuid: "u", titre: "Plan 3", fps: 24 });
   assert.equal(c!.cibleType, "fiche");
   const apres = c!.apres as { sections: Record<string, string>; refs?: unknown; moteur: string; passages: { section: string }[] };
   assert.equal(apres.moteur, "h3ir");
   assert.equal(apres.refs, undefined);
   assert.equal(Object.keys(apres.sections).length, 6);
   assert.deepEqual(apres.passages.map((p) => p.section), ["detailed_description"]);
+  assert.match(apres.sections.detailed_description!, /^Shot at a native 24 frames per second/);
   assert.ok(c!.avertissements!.some((a) => a.texte.includes("essai n°7") && a.texte.includes("Réplique de Katara")));
   assert.ok(!c!.avertissements!.some((a) => a.type === "bloque_controle"));
 });
