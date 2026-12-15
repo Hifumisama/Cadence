@@ -338,7 +338,7 @@ async function postProposition(tx: Tx, run: RunAgent, json: unknown, execution: 
   } else if (run.skill === SKILL_H3IR) {
     // The sheet of ONE clip (worker/h3ir.ts): a sheet alone, with no asset to create; it is written without review (lib/tasks/requests-*.ts).
     if (prop.cibleId == null) throw new Error("Proposition de fiche sans plan.");
-    const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre }).from(plans).where(eq(plans.id, prop.cibleId));
+    const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre, fps: plans.fps }).from(plans).where(eq(plans.id, prop.cibleId));
     if (!plan) throw new Error("Le plan visé n'existe plus.");
     // « Partir de cet essai »: the attempt's prompt was retouched (worker/h3ir.ts); otherwise the director of photography wrote the whole prompt (ADR 0002).
     // The rest is the same (description, duration written with the sheet).
@@ -522,7 +522,7 @@ async function postSousTacheFicheH3ir(
   const cle = run.cleSousTache;
   const planUuid = planUuidDeCle(cle);
   if (!cle || !planUuid) throw new Error(`Sous-tâche de fiche inconnue (« ${cle ?? "?"} »).`);
-  const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre, episodeId: plans.episodeId, sceneId: plans.sceneId }).from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, prop.projectId)));
+  const [plan] = await tx.select({ uuid: plans.uuid, titre: plans.titre, episodeId: plans.episodeId, sceneId: plans.sceneId, fps: plans.fps }).from(plans).where(and(eq(plans.uuid, planUuid), eq(plans.projectId, prop.projectId)));
   if (!plan) throw new Error("Le plan visé n'existe plus.");
   const [scene] = plan.sceneId != null ? await tx.select({ titre: scenes.titre }).from(scenes).where(eq(scenes.id, plan.sceneId)) : [];
   const opts = { groupe: groupeEpisode(plan.episodeId), sousGroupe: scene?.titre ?? null, signature: await signatureVideo(tx, prop.projectId) };
@@ -535,8 +535,8 @@ async function postSousTacheFicheH3ir(
 
 /** The choice of a clip's references by the small `accessoiriste` skill (called only when the code had doubts, lib/h3ir/preparation.ts). With no asset to
  * create, the references are written RIGHT AWAY on the clip (never over references posted in the meantime, except `rechoisir`) and the proposal is
- * closed (« appliquée »); with missing ones (two at most, valid code and parent), these are asset creations that the request applies, and the
- * references (missing ones included) are written in the same transaction (lib/agents/service-proposals.ts, `appliquerSelection`). */
+ * closed (« appliquée »); with missing ones (two at most, valid code and parent), these are asset creations UNTICKED by default: the request writes
+ * the existing references and goes on, the creations stay suggestions (lib/tasks/requests-sheets.ts, lib/h3ir/suggestions-db.ts). */
 async function postReferencesPlan(
   tx: Tx,
   run: RunAgent,
@@ -562,7 +562,7 @@ async function postReferencesPlan(
     return;
   } else {
     await enregistrerChangements(tx, prop.id, prop.projectId, scope, brutsManquants(d.manquants));
-    const resume = `${d.manquants.length} asset${d.manquants.length > 1 ? "s" : ""} à créer (${d.manquants.map((m) => m.code).join(", ")}) ; références : ${[...d.references, ...d.manquants.map((m) => m.code)].join(", ")}.`;
+    const resume = `${d.manquants.length} asset${d.manquants.length > 1 ? "s" : ""} proposé${d.manquants.length > 1 ? "s" : ""} (${d.manquants.map((m) => m.code).join(", ")}) ; références : ${d.references.join(", ") || "aucune"}.`;
     await tx.update(propositions).set({ resume: [resume, ecartes.trim(), notes].filter(Boolean).join(" ") }).where(eq(propositions.id, prop.id));
   }
   if (prop.conversationId != null) {

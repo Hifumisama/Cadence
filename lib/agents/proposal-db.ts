@@ -91,7 +91,7 @@ async function enrichirChangements(
       position: (c.position ?? null) as Position | null,
       avertissements,
       ecrase: c.ecrase ?? null,
-      parDefaut: appliqueParDefaut({ operation: c.operation, avertissements, ecrase: c.ecrase ?? null, refuseRaison: c.refuseRaison ?? null, office: c.sansRisque === true }),
+      parDefaut: appliqueParDefaut({ operation: c.operation, avertissements, ecrase: c.ecrase ?? null, refuseRaison: c.refuseRaison ?? null, office: c.sansRisque === true, aChoisir: c.aChoisir === true }),
       refuseRaison: c.refuseRaison ?? null,
     });
   }

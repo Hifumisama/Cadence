@@ -23,6 +23,7 @@ import { TYPE_AFFICHE } from "@/lib/posters/posters";
 import { styleDesEditions, styleDesImages } from "@/lib/projects/design";
 import { MEDIA_ROOT, cheminAssetMedia, cheminGenerationMedia, cheminSourceImportMedia, estImage, estNomSourceImport } from "@/lib/media";
 import { nbImagesEnAttente } from "@/lib/tasks/queries-tasks";
+import { poserGenerationNeuve } from "@/lib/assets/generation-launch";
 import { PLAFOND_FILE_IMAGES } from "@/lib/tasks/tasks";
 import { z } from "zod";
 import { idSchema, texteSchema, uuidSchema, verifier } from "@/lib/validation/args";
@@ -181,6 +182,24 @@ export async function lancerEssai(
   });
   revalidatePath("/", "layout");
   return { ok: true, uuid };
+}
+
+/** « Repartir de zéro » (2026-12-15): once an asset has an image, every attempt is a retouch of it, which keeps what it should lose. This one
+ * starts again WITHOUT a base image: with an instruction, the agent rewrites the prompt from it (a generation, `lancerEssai` with no base);
+ * without one, the asset's own prompt goes as it is (no agent). A character or set state still starts from its parent's image (lancerEssai).
+ * The result is an attempt in the log, never adopted on its own. */
+export async function repartirDeZero(assetId: number, consigne: string): Promise<Resultat & { uuid?: string }> {
+  const v = verifier(z.tuple([idSchema, texteSchema(4000)]), [assetId, consigne]);
+  if (!v.ok) return v;
+  const [asset] = await db.select().from(assets).where(eq(assets.id, assetId));
+  if (!asset) return { ok: false, erreur: "Cet asset n'existe pas." };
+  if (consigne.trim() || editionImposee(asset) || asset.type === TYPE_AFFICHE || !asset.promptGeneration?.trim()) {
+    return lancerEssai(assetId, { consigne, base: null, jointes: [] });
+  }
+  const r = await poserGenerationNeuve(assetId);
+  if (!r.ok) return r;
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Removes an asset's image: it becomes « sans image » (« à produire ») again, and the next attempt starts from scratch (a generation). The attempts remain. */

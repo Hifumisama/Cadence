@@ -1,4 +1,4 @@
-import { libelleAsset } from "../assets/assetCode";
+import { libelleAsset, partiesDuLibelle } from "../assets/assetCode";
 import { correspondances } from "../agents/similar-codes";
 import { sansConsigneAuteur, sansEtatDeFin } from "../clips/intent";
 import { MAX_REFS_VISUELLES } from "../clips/clip-continuity";
@@ -86,9 +86,12 @@ export function motsDe(texte: string): string[] {
 /** The text in which we search for names: without what is between « » (speech, on-screen text). */
 const sansCitations = (texte: string): string => texte.replace(/«[^»]*»/g, " ");
 
-/** The name keys of a candidate: its label, its code without prefix (both if they differ). */
+/** The name keys of a candidate: its label (short name, « Nena »), for a set each part of a label with an epithet (« Vaisseau — le faucon »:
+ * « Vaisseau » and « le faucon »; a character's epithet, « la ruelle », is no name of theirs), its code without prefix (distinct keys only). */
 function clesDe(c: CandidatReference): string[][] {
-  const cles = [c.label?.trim() ? motsDe(c.label) : [], motsDe(c.code.replace(/^[A-Z]+_/, ""))].filter((k) => k.length > 0);
+  const label = c.label?.trim() ?? "";
+  const parties = label ? [label, ...(c.type === "decor" ? partiesDuLibelle(label) : [])] : [];
+  const cles = [...parties.map(motsDe), motsDe(c.code.replace(/^[A-Z]+_/, ""))].filter((k) => k.length > 0);
   return cles.filter((k, i) => cles.findIndex((x) => x.join(" ") === k.join(" ")) === i);
 }
 

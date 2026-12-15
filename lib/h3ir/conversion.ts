@@ -17,10 +17,22 @@ export function avecSignature(description: string, phrase: string | undefined): 
   return `${phrase}\n${description}`;
 }
 
+/** The fixed frame-rate sentence (H3 Singularity v2 stutters when the prompt does not state the frame rate). */
+const phraseCadence = (fps: number): string => `Shot at a native ${fps} frames per second, smooth cinematic motion.`;
+const CADENCE = /Shot at a native \d+ frames per second, smooth cinematic motion\./;
+
+/** Opens the detailed description with the frame-rate sentence (`plans.fps`, 24 by default). Never twice: one already there takes the new value
+ * in place (a retouched prompt keeps its order). Without a valid frame rate, unchanged. Pure. */
+export function avecCadence(description: string, fps: number | null | undefined): string {
+  if (!description || !fps || !Number.isFinite(fps) || fps <= 0) return description;
+  const phrase = phraseCadence(Math.round(fps));
+  return CADENCE.test(description) ? description.replace(CADENCE, phrase) : `${phrase}\n${description}`;
+}
+
 /** From the result of a prompt RETOUCH (« partir de cet essai », skill `chef-operateur-retouche`) to the `fiche` change: the six sections of the retouched attempt, nothing
  * else. The clip's references do not move (no `refs`: « absent field = we do not touch it »), the sheet check verifies at application that the prompt
  * cites images that exist. `moteur: "h3ir"`: the old prompt stays in the history and the new one goes in. */
-export function depuisRetouche(res: ResultatRetouche, plan: { uuid: string; titre: string }, options: { groupe?: string; sousGroupe?: string | null } = {}): ChangementBrut[] {
+export function depuisRetouche(res: ResultatRetouche, plan: { uuid: string; titre: string; fps?: number | null }, options: { groupe?: string; sousGroupe?: string | null } = {}): ChangementBrut[] {
   const avertissements: Avertissement[] = [];
   avertissements.push({
     type: "info",
@@ -31,6 +43,7 @@ export function depuisRetouche(res: ResultatRetouche, plan: { uuid: string; titr
   for (const nom of SECTIONS_OBLIGATOIRES) {
     if (!sections[nom]) avertissements.push({ type: "bloque_controle", texte: `Le prompt retouché n'a pas de section « ${nom} » : la fiche n'est pas écrite.` });
   }
+  sections.detailed_description = avecCadence(sections.detailed_description ?? "", plan.fps);
   const fiche: ApresFiche = { sections, passages: res.passages, moteur: "h3ir" };
   return [
     {
@@ -51,7 +64,7 @@ export function depuisRetouche(res: ResultatRetouche, plan: { uuid: string; titr
  * those who speak first). `moteur: "h3ir"`, like a retouch: the old prompt stays in the history and the film's score replaces the music section. */
 export function depuisChefOperateur(
   res: ResultatChefOperateur,
-  plan: { uuid: string; titre: string },
+  plan: { uuid: string; titre: string; fps?: number | null },
   options: { groupe?: string; sousGroupe?: string | null; signature?: string } = {},
 ): ChangementBrut[] {
   const avertissements: Avertissement[] = [];
@@ -67,7 +80,8 @@ export function depuisChefOperateur(
   for (const nom of SECTIONS_OBLIGATOIRES) {
     if (!sections[nom]) avertissements.push({ type: "bloque_controle", texte: `Le prompt du chef opérateur n'a pas de section « ${nom} » : la fiche n'est pas écrite.` });
   }
-  sections.detailed_description = avecSignature(sections.detailed_description ?? "", options.signature);
+  // The style signature, then the frame rate, then the skill's text (both added by the code, never by the skill).
+  sections.detailed_description = avecSignature(avecCadence(sections.detailed_description ?? "", plan.fps), options.signature);
 
   const refs: RefFiche[] = res.images.filter((i) => i.code).map((i) => ({ type: "picture", slot: i.slot, asset: i.code, role: i.role, retention: null }));
   if (refs.length === 0) avertissements.push({ type: "bloque_controle", texte: "Le plan n'a aucune image de référence : la fiche n'est pas écrite." });

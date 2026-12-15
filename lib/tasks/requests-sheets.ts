@@ -133,15 +133,10 @@ async function avancerReferences(d: LigneDemande, ctx: ContexteFichePlan, etapes
     if (prop.statut === "en_generation") return false;
     if (prop.statut === "appliquee") return finir(await codesCreesPar(d.projectId, prop.uuid), prop.resume || null);
     if (prop.statut !== "prete") return echouer(d, "Le choix des références a été abandonné (proposition annulée).");
-    // All creations refused or blocked by a check: the skill's references (without these assets) are written anyway.
-    const passables = ((await lireProposition(prop.uuid))?.groupes ?? []).flatMap((g) => g.changements).filter((c) => !c.bloque && !c.refuseRaison);
-    if (passables.length === 0) {
-      await ecrireReferencesDuSkill(db, prop.id, run.id);
-      return finir([], `${prop.resume ? `${prop.resume} ` : ""}Les assets manquants proposés ont été refusés par un contrôle : à créer à la main si besoin.`);
-    }
-    const a = await appliquerToutCeQuiPasse(prop.uuid, false);
-    if (!a.ok) return echouer(d, `Les assets manquants n'ont pas pu être créés : ${a.erreur}`);
-    return finir(await codesCreesPar(d.projectId, prop.uuid), prop.resume || null);
+    // Missing assets flagged by the skill: SUGGESTIONS only (2026-12-15), never created, prompted or generated here. The clip goes on with the
+    // skill's references that exist; the user creates a suggestion from the clip page (lib/h3ir/suggestions-db.ts).
+    await ecrireReferencesDuSkill(db, prop.id, run.id);
+    return finir([], `${prop.resume ? `${prop.resume} ` : ""}Les assets proposés ne sont pas créés : à créer depuis la page du plan si tu les veux.`);
   }
 
   const existantes = (await etatsRefsVisuelles(d.projectId, [ctx.planUuid])).get(ctx.planUuid)?.total ?? 0;

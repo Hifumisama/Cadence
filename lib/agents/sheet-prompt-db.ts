@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { agentConversations, agentRuns, assets, planRefs, projects } from "../../db/schema";
 import { horsAffiches } from "../assets/assets-visible";
+import { libelleCourt } from "../assets/assetCode";
 import type { Db } from "./appliers/common";
 import { entreePromptAssetCandidat, lireBriefDuProjet } from "./context";
 import { creerRun } from "./runs";
@@ -74,7 +75,7 @@ export async function ecrirePromptFiche(db: Db, projectId: number, options: unkn
   const valeurs = { description: cand.description, promptGeneration: prompt, methodeGeneration: "generation" };
   const [existant] = await db.select().from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, cand.code)));
   if (!existant) {
-    await db.insert(assets).values({ projectId, code: cand.code, type: cand.type, ...valeurs }).onConflictDoNothing();
+    await db.insert(assets).values({ projectId, code: cand.code, type: cand.type, label: libelleCourt(cand.nom, cand.type), ...valeurs }).onConflictDoNothing();
     return;
   }
   const intact = !existant.promptGeneration?.trim() ? !existant.valide && !existant.fichier : ecritParLaFiche(existant, await runsDeFiche(db, projectId));

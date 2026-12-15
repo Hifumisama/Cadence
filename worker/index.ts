@@ -43,6 +43,7 @@ import { SKILL_H3IR } from "./h3ir";
 import { SKILL_CHEF_OPERATEUR } from "../lib/h3ir/chef-operateur";
 import { attenteDepassee, effacerSonde, noterSonde } from "./availability";
 import { piloterCreations } from "../lib/agents/creation-db";
+import { remplirLibellesManquants } from "../lib/assets/short-labels-db";
 import { projetEnCreation } from "./creation";
 import { piloterDemandes } from "../lib/tasks/requests-pilot";
 import type { TacheEnAttente } from "./scheduler";
@@ -554,6 +555,9 @@ async function boucle() {
     if (lots) console.log(`[worker] Reprise : ${lots} lot(s) d'agent rattrapé(s)`);
     const exports = await reprendreExports();
     if (exports) console.log(`[worker] Reprise : ${exports} export(s) d'épisode remis en file`);
+    // Assets created before short labels (« Nena »): their label comes from the brief, so that the references match them.
+    const libelles = await remplirLibellesManquants(db);
+    if (libelles) console.log(`[worker] Reprise : ${libelles} asset(s) sans libellé, libellé court rempli`);
   } catch (err) {
     console.error("[worker] Reprise des tâches interrompues impossible :", err);
   }

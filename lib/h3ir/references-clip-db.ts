@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { assets, briefs, planRefs, plans, scenes } from "../../db/schema";
 import type { Db } from "../agents/appliers/common";
-import { isCarriedObject } from "../agents/registry";
+import { isCarriedObject, libelleDuBrief } from "../agents/registry";
 import type { BriefContenu } from "../agents/types";
 import { horsAffiches } from "../assets/assets-visible";
 import { liaisonOuDefaut } from "../clips/clip-link";
@@ -56,12 +56,15 @@ async function chargerDonneesReferencesPlan(db: Db, planId: number): Promise<Don
     .from(assets)
     .where(and(eq(assets.projectId, p.projectId), horsAffiches))
     .orderBy(asc(assets.code));
+  const [b] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, p.projectId));
+  const contenu = b?.contenu as BriefContenu | undefined;
   const codeParId = new Map(registre.map((a) => [a.id, a.code]));
   const candidats: CandidatReference[] = registre
     .map((a) => ({
       code: a.code,
       type: a.type,
-      label: a.label,
+      // An asset created before short labels (2026-12-15) gets its label from the brief, read here (nothing is written).
+      label: a.label?.trim() ? a.label : libelleDuBrief(contenu, a),
       description: a.description,
       parent: a.deriveDeId != null ? (codeParId.get(a.deriveDeId) ?? null) : null,
       aUneImage: !!a.fichier,
@@ -84,8 +87,6 @@ async function chargerDonneesReferencesPlan(db: Db, planId: number): Promise<Don
         .limit(1)
     : [];
 
-  const [b] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, p.projectId));
-  const contenu = b?.contenu as BriefContenu | undefined;
   const elements = (contenu?.elements ?? [])
     // An object its owner never leaves has no asset of its own: evoking it raises no doubt.
     .filter((e) => e.nom?.trim() && e.nature && !isCarriedObject(e, contenu?.personnages))

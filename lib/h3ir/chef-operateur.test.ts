@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { lireApresFiche } from "../agents/sheets";
 import type { BriefH3ir } from "./brief";
 import { entreeChefOperateur, estResultatChefOperateur, finDuPlanFilme, sectionsPropres, verifierChefOperateur, type ResultatChefOperateur } from "./chef-operateur";
-import { depuisChefOperateur } from "./conversion";
+import { avecCadence, depuisChefOperateur } from "./conversion";
 import type { SectionsPrompt } from "./retouch";
 
 const BRIEF: BriefH3ir = {
@@ -95,10 +95,10 @@ test("depuisChefOperateur : fiche avec signature, références dans l'ordre donn
     modeleChef: "qwen",
   };
   assert.ok(estResultatChefOperateur(res));
-  const [ch] = depuisChefOperateur(res, { uuid: "u1", titre: "Le choc" }, { signature: "In the style of FF." });
+  const [ch] = depuisChefOperateur(res, { uuid: "u1", titre: "Le choc", fps: 24 }, { signature: "In the style of FF." });
   const apres = ch!.apres as { sections: Record<string, string>; refs: { slot: number; asset: string }[]; moteur: string };
   assert.equal(apres.moteur, "h3ir");
-  assert.ok(apres.sections.detailed_description!.startsWith("In the style of FF.\nGolden CGI look."));
+  assert.ok(apres.sections.detailed_description!.startsWith("In the style of FF.\nShot at a native 24 frames per second, smooth cinematic motion.\nGolden CGI look."));
   assert.deepEqual(apres.refs.map((r) => [r.slot, r.asset]), [[1, "CHAR_mai"], [2, "DEC_arene"]]);
   assert.match(ch!.libelle, /chef opérateur/);
   assert.ok(ch!.avertissements!.some((a) => /Plan dense/.test(a.texte)));
@@ -165,4 +165,14 @@ test("fin du plan précédent tel qu'il a été filmé : son dernier plan, ses �
   assert.ok(long.endsWith("fin"), "on garde la fin : c'est là que tout le monde se tient à la coupe");
   const { entree } = entreeChefOperateur(BRIEF, LIENS, { ...CTX, precedentFilme: "[Shot 2] the woman stands frame right." });
   assert.equal(entree.raccord.finDuPrecedentFilme, "[Shot 2] the woman stands frame right.");
+});
+
+test("avecCadence : la cadence du plan ouvre la description, une seule fois, et prend la nouvelle valeur sur place", () => {
+  const une = avecCadence("[Shot 1] A wide shot.", 24);
+  assert.equal(une, "Shot at a native 24 frames per second, smooth cinematic motion.\n[Shot 1] A wide shot.");
+  assert.equal(avecCadence(une, 24), une);
+  const signee = `In the style of FF.\n${une}`;
+  assert.equal(avecCadence(signee, 30), "In the style of FF.\nShot at a native 30 frames per second, smooth cinematic motion.\n[Shot 1] A wide shot.");
+  assert.equal(avecCadence("[Shot 1] x", null), "[Shot 1] x");
+  assert.equal(avecCadence("", 24), "");
 });

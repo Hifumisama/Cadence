@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { libelleCourt } from "../assets/assetCode";
+import { libelleDuBrief } from "../agents/registry";
 import { choisirReferences, motsDe, type CandidatReference, type EntreeReferencesPlan } from "./references-clip";
 
 // A registry built like that of a real test project (characters without a label, a derived state, sets and objects named by their code).
@@ -148,4 +150,44 @@ test("élément du brief évoqué : son asset s'il est seul à le porter, sinon 
 test("jamais de voix ni d affiche parmi les références", () => {
   const r = choisirReferences(entree("Océan, une vague. AFFICHE_P1."));
   assert.ok(!codes(r).some((x) => x.startsWith("VOICE_") || x.startsWith("AFFICHE_")));
+});
+
+// Project 87 (2026-12-15): codes with an epithet, names « Nom — épithète » in the brief. Without a label « Nena » matched nothing.
+const BRIEF_87 = {
+  personnages: [{ nom: "Nena — la ruelle" }, { nom: "Caelum — le vétéran" }, { nom: "Mog — le pelucheux" }],
+  lieux: [{ nom: "Basse-Ville — le marché" }, { nom: "Vaisseau — le faucon" }, { nom: "Vue aérienne de Rabanastre" }],
+  elements: [],
+} as unknown as Parameters<typeof libelleDuBrief>[0];
+const avecLibelle = (code: string, type: string, parent: string | null = null) => c(code, type, parent, libelleDuBrief(BRIEF_87, { code, type }));
+const REGISTRE_87 = [
+  avecLibelle("CHAR_nena_la_ruelle", "personnage"),
+  avecLibelle("CHAR_caelum_le_veteran", "personnage"),
+  avecLibelle("CHAR_mog_le_pelucheux", "personnage"),
+  avecLibelle("DEC_basse_ville_le_marche", "decor"),
+  avecLibelle("DEC_vaisseau_le_faucon", "decor"),
+  avecLibelle("DEC_vue_aerienne_de_rabanastre", "decor"),
+  avecLibelle("PROP_echarpe_rouge", "prop"),
+];
+
+test("libellé court : le nom propre d'un personnage, le nom entier d'un décor, le code lisible sans entrée au brief", () => {
+  assert.equal(libelleCourt("Nena — la ruelle", "personnage"), "Nena");
+  assert.equal(libelleCourt("Jean-Paul - le boulanger", "personnage"), "Jean-Paul");
+  assert.equal(libelleCourt("Basse-Ville — le marché", "decor"), "Basse-Ville — le marché");
+  assert.deepEqual(REGISTRE_87.map((x) => x.label), ["Nena", "Caelum", "Mog", "Basse-Ville — le marché", "Vaisseau — le faucon", "Vue aérienne de Rabanastre", "Echarpe rouge"]);
+});
+
+test("appariement par libellé court : « Nena », « Mog » et « le Faucon » trouvent leurs assets sans l'accessoiriste", () => {
+  const r = choisirReferences({
+    description: "À bord du Faucon, Nena serre son écharpe rouge pendant que Mog bat des ailes.\nMog : « Kupo ! »",
+    liaison: "coupe",
+    precedent: null,
+    candidats: REGISTRE_87,
+  });
+  assert.deepEqual(codes(r), ["CHAR_mog_le_pelucheux", "CHAR_nena_la_ruelle", "PROP_echarpe_rouge", "DEC_vaisseau_le_faucon"]);
+  assert.equal(r.suffit, true, JSON.stringify(r.doutes));
+});
+
+test("appariement : l'épithète d'un personnage ne le désigne pas (« la ruelle » est un lieu)", () => {
+  const r = choisirReferences({ description: "Dans le marché de Basse-Ville, une ruelle sombre.", liaison: "coupe", precedent: null, candidats: REGISTRE_87 });
+  assert.deepEqual(codes(r), ["DEC_basse_ville_le_marche"]);
 });

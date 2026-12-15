@@ -4,7 +4,7 @@ import "./fiche-asset.css";
 import "./fiche-asset-mise-en-page.css";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { lancerEssai, type BaseEssai, type ImageJointe } from "@/app/assets/essai-actions";
+import { lancerEssai, repartirDeZero, type BaseEssai, type ImageJointe } from "@/app/assets/essai-actions";
 import { adopterGeneration, supprimerGeneration } from "@/app/assets/generation-actions";
 import { ImagesJointes, type Jointe, type JointeDisponible } from "@/components/assets/AttachedImages";
 import { UploadFichierForm } from "@/components/assets/UploadFileForm";
@@ -212,6 +212,26 @@ export function AtelierAsset({
       router.refresh();
     });
   };
+
+  // « Repartir de zéro »: a new image WITHOUT a base (the asset's prompt, rewritten from the instruction when there is one). Attached images do not go.
+  const repartir = () =>
+    startTransition(async () => {
+      setRetour(null);
+      const r = await repartirDeZero(assetId, consigne);
+      if (!r.ok) {
+        setRetour({ ok: false, texte: r.erreur });
+        return;
+      }
+      if (r.uuid) {
+        lances.current.add(r.uuid);
+        setSelection(r.uuid);
+      } else setRetour({ ok: true, texte: "Nouvelle image lancée depuis le prompt de l'asset, sans image de base : elle arrive dans le journal." });
+      setConsigne("");
+      setJointes([]);
+      router.refresh();
+    });
+  // Offered as soon as an attempt would be a retouch (a state keeps starting from its parent's image: no fresh start for it).
+  const peutRepartir = retouche && base !== "parent" && !parent;
 
   const adopter = (e: GenerationVue) =>
     startTransition(async () => {
@@ -544,6 +564,21 @@ export function AtelierAsset({
             <button type="button" className="btn btn-or" onClick={() => lancer()} disabled={pending || attendParent}>
               <Icone nom="agent" taille={15} /> {pending ? "Envoi…" : retouche ? "Retoucher l'image" : "Créer l'image"}
             </button>
+            {peutRepartir ? (
+              <button
+                type="button"
+                className="btn btn-fant"
+                onClick={repartir}
+                disabled={pending}
+                title={
+                  consigne.trim()
+                    ? "Une nouvelle image sans base : l'agent réécrit le prompt de l'asset avec ta consigne (les images jointes ne sont pas prises)."
+                    : "Une nouvelle image sans base, depuis le prompt de l'asset tel quel (les images jointes ne sont pas prises)."
+                }
+              >
+                Repartir de zéro
+              </button>
+            ) : null}
             <span className="aide">
               <span className="kbd">Ctrl</span>+<span className="kbd">Entrée</span>
             </span>
