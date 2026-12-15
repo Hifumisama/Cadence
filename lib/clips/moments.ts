@@ -35,6 +35,25 @@ export function writingMoments(input: unknown): string[] {
   });
 }
 
+/** The number, among the moments a writing task was given (`writingMoments`), of the one the author marked as the film's strong moment
+ * (« … (temps fort) » in the brief); null when none is marked. The mark is read on the raw moments, `writingMoments` strips it. */
+export function markedMomentNumber(input: unknown): number | null {
+  const e = (input ?? {}) as { scene?: { moments?: unknown } | null; briefExtrait?: { moments?: unknown } | null };
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const marked = (m: string) => /\(temps fort\)/i.test(m);
+  const brief = list(e.briefExtrait?.moments);
+  if (!e.scene) {
+    const i = brief.findIndex(marked);
+    return i === -1 ? null : i + 1;
+  }
+  const i = list(e.scene.moments).findIndex((m) => {
+    if (marked(m)) return true;
+    const n = momentNumber(m, brief);
+    return n !== null && marked(brief[n - 1]!);
+  });
+  return i === -1 ? null : i + 1;
+}
+
 export type MomentGroup<P> =
   /** No moment to speak of (an older film): the clips as they are. */
   | { kind: "flat"; plans: P[] }

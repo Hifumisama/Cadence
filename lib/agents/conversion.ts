@@ -144,7 +144,8 @@ export type EpisodeCourant = {
   titre: string;
   resume: string;
   scenes: { id: number; titre: string }[];
-  plans: { uuid: string; titre: string; sceneId: number | null }[];
+  /** `creativite`: the stored value, to tell a temps fort already set (by hand or by an earlier screenplay). */
+  plans: { uuid: string; titre: string; sceneId: number | null; creativite?: string | null }[];
 };
 
 const norme = (s: string) => s.trim().toLowerCase();
@@ -206,7 +207,23 @@ export type OptionsScenario = {
   /** Batch: an episode that ALREADY has content sees its changes flagged as an overwrite
    * (special review section, unticked). An empty skeleton overwrites nothing. */
   signalerEcrasement?: boolean;
+  /** Number (among `moments`) of the moment the author marked as the film's strong moment: the CODE puts the temps fort on ONE clip showing it
+   * (`planTempsFort`), the episode skill having no field for it. */
+  momentTempsFort?: number | null;
 };
+
+/** The one clip of a whole-film screenplay that carries the marked strong moment: the first clip showing it, unless the screenwriter already marked a
+ * clip, a clip of the episode is already a temps fort (set by hand or earlier: never a second one), or no clip shows the moment. Pure. */
+function planTempsFort<P extends { moment?: number; tempsFort?: boolean }>(
+  scenes: readonly { plans: readonly P[] }[],
+  momentTempsFort: number | null | undefined,
+  existants: readonly { creativite?: string | null }[] = [],
+): P | null {
+  if (!momentTempsFort) return null;
+  const tous = scenes.flatMap((sc) => sc.plans);
+  if (tous.some((p) => p.tempsFort === true) || existants.some((p) => p.creativite === CREATIVITE_TEMPS_FORT)) return null;
+  return tous.find((p) => p.moment === momentTempsFort) ?? null;
+}
 
 /** Whole episode ("compléter / préparer l'épisode"): the episode, its scenes, its clips and their
  * descriptions (the dialogue is written there). What already exists (same title) is MODIFIED, the rest is created: never twice. The
@@ -239,6 +256,8 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
 
   let planCree = false;
   const scenes = mergeSameSetting(sortie.scenes, new Set(ep.scenes.map((s) => norme(s.titre))));
+  const planFort = planTempsFort(scenes, options.momentTempsFort, ep.plans);
+  const fort = (p: { tempsFort?: boolean }) => tempsFortDe(p === planFort ? { tempsFort: true } : p);
   for (const [i, sc] of scenes.entries()) {
     const existante = ep.scenes.find((s) => norme(s.titre) === norme(sc.titre));
     const cleScene = existante ? null : `${pref}scene-${i + 1}`;
@@ -285,7 +304,7 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
           libelle: `Plan · ${p.titre}`,
           operation: "modifier",
           sousGroupe: sc.titre,
-          apres: { description: p.description, dureeGenerationSecondes: p.dureeSecondes, ...liaisonDe(p), ...tempsFortDe(p), ...momentOf(p) },
+          apres: { description: p.description, dureeGenerationSecondes: p.dureeSecondes, ...liaisonDe(p), ...fort(p), ...momentOf(p) },
           avertissements: avert,
           ...ecrase(`La description et la durée actuelles de « ${p.titre} » seront remplacées.`),
         });
@@ -306,7 +325,7 @@ export function depuisScenarioEpisode(sortie: SortieScenarioEpisode, ep: Episode
             description: p.description,
             dureeGenerationSecondes: p.dureeSecondes,
             ...liaisonDe(p),
-            ...tempsFortDe(p),
+            ...fort(p),
             ...momentOf(p),
             episodeId: ep.id,
             ...(existante ? { sceneId: existante.id } : { sceneCle: cleScene }),
