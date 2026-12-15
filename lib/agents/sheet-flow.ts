@@ -153,6 +153,12 @@ export function sheetTurn(sheet: Fiche, history: readonly SheetMessage[]): Sheet
   };
 }
 
+/** Whether the sheet is validated, under the name it was proposed with or the one the author gave it (« Zelda » validated as « Amp »). */
+function isValidated(decisions: readonly SheetDecision[], cible: SheetTarget, nom: string): boolean {
+  const key = sheetKey(cible, nom);
+  return decisions.some((d) => d.etat === "validee" && d.cible === cible && (sheetKey(cible, d.nom) === key || sheetKey(cible, d.valeurs.nom) === key));
+}
+
 const designates = (message: string, card: SheetCard): boolean => !!message && sheetKey(card.cible, message).includes(sheetKey(card.cible, card.nom).slice(card.cible.length + 1));
 
 /** Whether the card answers the turn: the subject the author asked other variants of; in an automatic turn, the sheet that is due, a
@@ -161,8 +167,8 @@ function onSubject(card: SheetCard, turn: SheetTurn): boolean {
   const { expected, known, typed } = turn;
   if (!expected) return true;
   const key = sheetKey(card.cible, card.nom);
-  const validated = turn.decisions.some((d) => d.etat === "validee" && sheetKey(d.cible, d.nom) === key);
-  const matches = card.cible === expected.cible && (expected.nom === null ? !turn.decisions.some((d) => sheetKey(d.cible, d.nom) === key) : key === sheetKey(card.cible, expected.nom));
+  const validated = isValidated(turn.decisions, card.cible, card.nom);
+  const matches = card.cible === expected.cible && (expected.nom === null ? !turn.decisions.some((d) => sheetKey(d.cible, d.nom) === key || (d.etat === "validee" && sheetKey(d.cible, d.valeurs.nom) === key)) : key === sheetKey(card.cible, expected.nom));
   if (matches) return true;
   if (expected.why === "others") return false;
   if ((validated && card.variantes.length === 1 && typed) || designates(typed, card)) return true;
@@ -184,6 +190,9 @@ export function readTurnCard(raw: unknown, turn: SheetTurn): { card: SheetCard |
   const card = adoptExpectedName(read, expected, turn.known, turn.typed);
   // Never the very sheet the author has just validated or put off.
   if (sheetKey(card.cible, card.nom) === turn.justDecided) return { card: null, problem: missing };
+  // Three variants of a sheet already validated are never proposed again, unless the author asked for other ones (project 88: « Amp », validated
+  // under the name « Zelda » it had first, came back with the old variants). A single variant is a retouch, judged by `onSubject`.
+  if (card.variantes.length > 1 && expected?.why !== "others" && isValidated(turn.decisions, card.cible, card.nom)) return { card: null, problem: missing };
   if (!onSubject(card, turn)) return { card: null, problem: `La carte porte sur « ${card.nom} », ce n'est pas le sujet de ce tour : remplis le champ ${wanted(expected!)}.` };
   return { card, problem: null };
 }

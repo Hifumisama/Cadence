@@ -12,7 +12,9 @@ import {
   MAX_VARIANTS,
   PALETTE_ROLES,
   PLACE_SHAPES,
+  resumeWithTitle,
   sheetKey,
+  splitVariantLabel,
   type CharacterShape,
   type PaletteRole,
   type PlaceShape,
@@ -232,11 +234,13 @@ function readVariant(raw: Record<string, unknown>, target: SheetTarget, { cardNa
   const given = Object.fromEntries(Object.entries(raw).filter(([k, v]) => v !== undefined && v !== null && !(kept && REQUIRED.includes(k) && !text(v))));
   const v: Record<string, unknown> = kept ? { ...kept, ...given } : given;
   const label = text(v.nom, MAX_NAME);
-  // A character's variants are labelled « Bit (classique) »: the label tells variants apart, it is not the name.
-  const nom = target === "personnage" && cardName && bare(label).startsWith(`${bare(cardName)} (`) ? cardName : label || cardName;
+  // A variant is labelled « Bit (classique) » or « Naya — Braise Noire »: the label tells variants apart, it is not the name. The name is the
+  // card's; the title after the dash moves to the summary (the name goes down the film: speakers, asset codes, prompts).
+  const split = splitVariantLabel(label, cardName);
+  const nom = target === "personnage" && cardName && bare(label).startsWith(`${bare(cardName)} (`) ? cardName : split.nom || cardName;
   const palette = readPalette(raw.palette, nature, kept?.palette);
   if (!nom || !palette.length) return null;
-  const resume = text(v.resume);
+  const resume = text(resumeWithTitle(split.titre, text(v.resume, 240)), 300);
 
   if (nature === "lieu") {
     const description = text(v.description, 600) || text(film?.description, 600) || text([resume, text(v.lumiere), text(v.matieres)].filter(Boolean).join(". "), 600);
@@ -283,7 +287,7 @@ export function normaliseSheetCard(raw: unknown, decisions: readonly SheetDecisi
   const rawVariants = (Array.isArray(o.variantes) ? o.variantes : o.variantes ? [o.variantes] : []).map(record);
   if (!rawVariants.length) return null;
   const cible = readTarget(o.cible, rawVariants);
-  const givenName = text(o.nom, MAX_NAME) || text(rawVariants[0]!.nom, MAX_NAME);
+  const givenName = splitVariantLabel(text(o.nom, MAX_NAME) || text(rawVariants[0]!.nom, MAX_NAME)).nom;
   if (!givenName) return null;
   const retouched = rawVariants.length === 1 ? validatedSheet(decisions, cible, givenName) : undefined;
   const nom = retouched?.nom ?? givenName;
