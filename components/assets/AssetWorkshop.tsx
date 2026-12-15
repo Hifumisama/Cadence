@@ -3,11 +3,11 @@
 import "./fiche-asset.css";
 import "./fiche-asset-mise-en-page.css";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { lancerEssai, repartirDeZero, type BaseEssai, type ImageJointe } from "@/app/assets/essai-actions";
 import { adopterGeneration, supprimerGeneration } from "@/app/assets/generation-actions";
 import { ImagesJointes, type Jointe, type JointeDisponible } from "@/components/assets/AttachedImages";
-import { DiscussionAsset } from "@/components/assets/DiscussionAsset";
+import { BoutonDiscussionAsset, DiscussionAsset } from "@/components/assets/DiscussionAsset";
 import { UploadFichierForm } from "@/components/assets/UploadFileForm";
 import { Icone } from "@/components/ui/Icon";
 import { CANDIDATS_GARDES, STATUT_TRADUCTION, maxImagesJointes } from "@/lib/assets/asset-generation";
@@ -82,6 +82,8 @@ export function AtelierAsset({
   const router = useRouter();
   const [selection, setSelection] = useState<Selection>(essaiInitial && essais.some((e) => e.uuid === essaiInitial) ? essaiInitial : imageSrc ? "actuelle" : null);
   const [consigne, setConsigne] = useState("");
+  const [discussionOuverte, setDiscussionOuverte] = useState(false);
+  const fermerDiscussion = useCallback(() => setDiscussionOuverte(false), []);
   const [jointes, setJointes] = useState<Jointe[]>(jointesInitiales);
   const [retour, setRetour] = useState<{ ok: boolean; texte: string } | null>(null);
   const [aJeter, setAJeter] = useState<string | null>(null);
@@ -395,6 +397,7 @@ export function AtelierAsset({
                   {retenuActuel ? ` · issue de l'essai n°${numeros.get(retenuActuel.uuid)}` : ""}
                 </span>
                 <span className="leg-actions">
+                  {discussion ? <BoutonDiscussionAsset ouverte={discussionOuverte} basculer={() => setDiscussionOuverte((o) => !o)} /> : null}
                   {valide ? (
                     <span className="retenu-badge">
                       <Icone nom="valide" taille={14} />
@@ -415,6 +418,7 @@ export function AtelierAsset({
                   <span suppressHydrationWarning>{ilYa(regarde.createdAt)}</span>
                 </span>
                 <span className="leg-actions">
+                  {discussion && regarde.statut === "termine" ? <BoutonDiscussionAsset ouverte={discussionOuverte} basculer={() => setDiscussionOuverte((o) => !o)} /> : null}
                   {regarde.statut === "termine" ? (
                     retenu(regarde) ? (
                       <span className="retenu-badge">
@@ -600,8 +604,9 @@ export function AtelierAsset({
           </div>
         </section>
 
-        {discussion ? (
+        {discussion && discussionOuverte ? (
           <DiscussionAsset
+            fermer={fermerDiscussion}
             assetId={assetId}
             regard={regarde === "actuelle" ? "actuelle" : regarde && estPret(regarde) ? regarde.uuid : null}
             essais={essais.filter(estPret).map((e) => ({ uuid: e.uuid, numero: numeros.get(e.uuid) ?? 0 }))}

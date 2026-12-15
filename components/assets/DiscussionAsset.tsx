@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, X } from "lucide-react";
 import {
   accepterCarteDAsset, envoyerDiscussionDAsset, ouvrirDiscussionDAsset, refuserCarteDAsset, reprendreDiscussionDAsset, viderDiscussionDAsset,
 } from "@/app/assets/discussion-actions";
@@ -37,18 +37,34 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   description: "Description", couleur: "Couleur", ampleur: "Ampleur", comportement: "Comportement",
 };
 
-export function DiscussionAsset({ assetId, regard, essais, aImageActuelle }: Props) {
+/** Opens the drawer, from the image viewer of the workshop (test feedback 2026-12-15: under the instruction field the thread was cramped). */
+export function BoutonDiscussionAsset({ ouverte, basculer }: { ouverte: boolean; basculer: () => void }) {
+  return (
+    <button type="button" className="btn btn-fant btn-sm" aria-haspopup="dialog" aria-expanded={ouverte} onClick={basculer}>
+      <MessagesSquare size={14} aria-hidden="true" /> Discuter de l&rsquo;image
+    </button>
+  );
+}
+
+/** The discussion in a drawer on the right, like the plan's prompt drawer: the image stays visible on the left. Esc or the cross closes it. */
+export function DiscussionAsset({ fermer, ...props }: Props & { fermer: () => void }) {
   const router = useRouter();
   const { rafraichir } = useTaches();
-  const [ouverte, setOuverte] = useState(false);
+  useEffect(() => {
+    const echap = (e: KeyboardEvent) => e.key === "Escape" && fermer();
+    document.addEventListener("keydown", echap);
+    return () => document.removeEventListener("keydown", echap);
+  }, [fermer]);
   return (
-    <section className="discussion-asset" aria-label="Discussion avec le concept artist">
-      <button type="button" className="btn btn-fant discussion-plan-bouton" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)}>
-        <MessagesSquare size={16} aria-hidden="true" /> {ouverte ? "Fermer la discussion" : "Discuter avec le concept artist"}
-      </button>
-      {ouverte && <Panneau assetId={assetId} regard={regard} essais={essais} aImageActuelle={aImageActuelle}
-        apresAcceptation={() => { void rafraichir(); router.refresh(); }} />}
-    </section>
+    <aside className="tm-tiroir is-large discussion-asset-tiroir" aria-label="Discussion avec le concept artist">
+      <div className="tm-tiroir-hd">
+        <span className="tm-tiroir-etiquette">Concept artist</span>
+        <button type="button" className="tm-tiroir-fermer" aria-label="Fermer la discussion" onClick={fermer}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <Panneau {...props} apresAcceptation={() => { void rafraichir(); router.refresh(); }} />
+    </aside>
   );
 }
 
