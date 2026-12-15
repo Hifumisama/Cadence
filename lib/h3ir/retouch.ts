@@ -90,7 +90,8 @@ export function parolesDesSections(sections: SectionsPrompt): string[] {
 function labelsDe(sections: SectionsPrompt): string[] {
   const l: string[] = [];
   for (const nom of ORDRE_SECTIONS) for (const m of (sections[nom] ?? "").matchAll(LABELS)) l.push(m[0].replace(/\s+/g, "").toLowerCase());
-  return l.sort();
+  // The labels used, not how often: a retouch may name a subject once more (projet 88, plan 4: <Subject 3> cited a fifth time, two jobs refused).
+  return [...new Set(l)].sort();
 }
 
 /** Share of the text that changes between two versions: everything that remains between the common prefix and suffix, relative to the size of the text before. */
@@ -124,7 +125,7 @@ export function defautsRetouche(base: SectionsPrompt, sortie: SortieRetouche, re
 
   const a = labelsDe(base).join(" ");
   const b = labelsDe(s).join(" ");
-  if (a !== b) d(`les étiquettes <Subject>/<Picture>/<Audio> ne sont plus les mêmes (avant : ${a || "aucune"} ; après : ${b || "aucune"})`, `the <Subject>/<Picture>/<Audio> labels changed (before: ${a || "none"}; after: ${b || "none"}): keep exactly the same labels`);
+  if (a !== b) d(`les étiquettes <Subject>/<Picture>/<Audio> ne sont plus les mêmes (avant : ${a || "aucune"} ; après : ${b || "aucune"})`, `the <Subject>/<Picture>/<Audio> labels changed (before: ${a || "none"}; after: ${b || "none"}): use the same labels, none added and none dropped`);
 
   const attendues = repliques.map((r) => canon(r.texte)).sort();
   const presentes = parolesDesSections(s).sort();

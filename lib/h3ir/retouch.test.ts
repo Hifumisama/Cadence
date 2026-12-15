@@ -56,8 +56,10 @@ test("verifierRetouche : un mot changé dans la réplique est refusé (ponctuati
 });
 
 test("verifierRetouche : étiquettes changées, rien changé, section réécrite", () => {
-  const etiquette = { ...retouchee(), sections: { ...retouchee().sections, summary: SECTIONS.summary.replace("<Subject 1>", "<Subject 2>") } };
+  const etiquette = { ...retouchee(), sections: { ...retouchee().sections, summary: `${SECTIONS.summary} <Subject 9>` } };
   assert.match(verifierRetouche(SECTIONS, etiquette, [{ texte: "l'Air" }]).join(" | "), /étiquettes/);
+  const uneFoisDePlus = { ...retouchee(), sections: { ...retouchee().sections, summary: `${retouchee().sections.summary} <Subject 1>` } };
+  assert.doesNotMatch(verifierRetouche(SECTIONS, uneFoisDePlus, [{ texte: "l'Air" }]).join(" | "), /étiquettes/);
   assert.match(verifierRetouche(SECTIONS, { ...retouchee(), sections: SECTIONS }, []).join(" | "), /rien n'a été changé/);
   const longue = "x".repeat(400);
   const base = { ...SECTIONS, overall_soundscape: longue };
