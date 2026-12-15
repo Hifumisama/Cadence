@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONSIGNE_CONTINUITE_MUSIQUE, CONSIGNE_CONTINUITE_MUSIQUE_PRESENTE, musiqueDePlan, sectionMusique } from "./music";
+import { CONSIGNE_CONTINUITE_MUSIQUE, CONSIGNE_CONTINUITE_MUSIQUE_PRESENTE, musiqueDePlan, sansChronologie, sectionMusique } from "./music";
 
 test("musiqueDePlan : la description du brief, plus la consigne de continuité", () => {
   const m = musiqueDePlan("A joyful orchestral waltz at 160 BPM: pizzicato strings, marimba and warm brass");
@@ -33,4 +33,27 @@ test("sectionMusique : la conception décide (« aucune » = N/A, « discrète �
   assert.equal(sectionMusique("Orchestra swells.", brief, "presente"), `${brief}. ${CONSIGNE_CONTINUITE_MUSIQUE_PRESENTE}`);
   assert.equal(sectionMusique("Orchestra swells.", undefined, undefined), "Orchestra swells.", "pas de musique au brief : le texte compilé reste");
   assert.equal(musiqueDePlan("N/A"), null);
+});
+
+test("sansChronologie : la musique du projet 87 garde ses instruments et son tempo, pas le récit du film", () => {
+  const brief =
+    "A warm orchestral score carried by solo piano and strings, with a gentle celesta and muted French horn threading through. Tempo: slow and lyrical (around 60 BPM), 4/4 time. The low end is anchored by a soft contrabass and timpani rolls under the underground market scenes. As the ship ascends, woodwinds (clarinet, flute) join with a rising figure. At the summit, the full strings open into a broad, luminous melody over harp arpeggios and wordless choir — the emotional peak matching Nena's first snowfall. The score closes on a single sustained piano note with soft glockenspiel shimmer.";
+  assert.equal(
+    sansChronologie(brief),
+    "A warm orchestral score carried by solo piano and strings, with a gentle celesta and muted French horn threading through. Tempo: slow and lyrical (around 60 BPM), 4/4 time.",
+  );
+  const m = musiqueDePlan(brief)!;
+  assert.doesNotMatch(m, /ascends|summit|closes on|market/);
+});
+
+test("sansChronologie : d'autres briefs réels, et la première phrase si tout raconte", () => {
+  assert.equal(
+    sansChronologie("An orchestral battle theme: furious staccato strings driven by powerful brass and a war drum. When the whale awakens, the full orchestra drops to silence for a beat."),
+    "An orchestral battle theme: furious staccato strings driven by powerful brass and a war drum.",
+  );
+  assert.equal(
+    sansChronologie("Deep cello drones form a continuous bed beneath sparse horn calls that build in intensity as the prayer sequence unfolds."),
+    "Deep cello drones form a continuous bed beneath sparse horn calls that build in intensity as the prayer sequence unfolds.",
+  );
+  assert.equal(sansChronologie("A playful retro-synth funk at 112 BPM, with slap bass and bright brass stabs."), "A playful retro-synth funk at 112 BPM, with slap bass and bright brass stabs.");
 });
