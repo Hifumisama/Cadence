@@ -35,6 +35,21 @@ export function libelleAsset(a: { code: string; label?: string | null }): string
   return lisible ? lisible.charAt(0).toUpperCase() + lisible.slice(1) : a.code;
 }
 
+/** A spaced dash that separates a name from its epithet (« Nena — la ruelle », « Basse-Ville — le marché »); a hyphen inside a word is not one. */
+const TIRET_EPITHETE = /\s+[—–-]\s+/;
+
+/** The short label an asset is written with in a clip's text (references are matched on it, lib/h3ir/references-clip.ts): a character,
+ * an object or an effect keeps its proper name only (« Nena — la ruelle » → « Nena »: the epithet « la ruelle » is a place, never the
+ * character); a set keeps its whole name (its epithet « le marché » names the place too). "" for an empty name. Pure. */
+export function libelleCourt(nom: string, type: string): string {
+  const net = nom.replace(/\s+/g, " ").trim();
+  const court = type === "decor" ? net : (net.split(TIRET_EPITHETE)[0] ?? net).trim();
+  return court.slice(0, 120);
+}
+
+/** The parts of a label separated by a spaced dash (« Vaisseau — le faucon » → « Vaisseau », « le faucon »): each one names the asset. */
+export const partiesDuLibelle = (label: string): string[] => label.split(TIRET_EPITHETE).map((p) => p.trim()).filter(Boolean);
+
 export function construireCode(type: string, suffixe: string): string {
   const prefixe = PREFIXE_PAR_TYPE[type as TypeAsset] ?? "";
   return `${prefixe}${slugifyCode(suffixe)}`;

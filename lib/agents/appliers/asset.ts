@@ -4,6 +4,7 @@ import { TYPES_ASSET, construireCode, estMethodeAsset, slugifyCode } from "../..
 import { TYPE_AFFICHE } from "../../posters/posters";
 import { statutAsset } from "../../assets/asset-state";
 import { masterDe } from "../../assets/registry-assets";
+import { libelleDeCreation } from "../../assets/short-labels-db";
 import type { ChangementBrut } from "../changes";
 import { apres, entierRef, REFUS_SUPPRESSION, texte, type Applicateur, type Db } from "./common";
 
@@ -138,6 +139,8 @@ export const applicateurAsset: Applicateur = {
       const [cree] = await tx.insert(assets).values({
         projectId: ctx.projectId,
         code: v.code,
+        // The short name the clips' texts use (« Nena »): the references are matched on it (lib/h3ir/references-clip.ts).
+        label: await libelleDeCreation(tx, ctx.projectId, { code: v.code, type }),
         type,
         description: texte(a.description) ?? null,
         promptGeneration: texte(a.promptGeneration) ?? null,

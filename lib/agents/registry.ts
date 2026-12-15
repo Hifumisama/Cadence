@@ -1,4 +1,4 @@
-import { construireCode, slugifyCode } from "../assets/assetCode";
+import { construireCode, libelleAsset, libelleCourt, slugifyCode } from "../assets/assetCode";
 import { ressemblant } from "./similar-codes";
 import type { BriefContenu } from "./types";
 import { normaliserNuancier, normaliserPieces, nuancierEnTexte, piecesEnTexte, sansHex } from "./palette";
@@ -145,6 +145,17 @@ export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux"
     return e ? { section: "elements", entree: withoutScreenData(e) } : null;
   }
   return null;
+}
+
+/** The short label of an asset from the brief entry whose name builds its code (a character, a set, an exact element; `libelleCourt`), otherwise
+ * its code made readable (« PROP_echarpe_rouge » → « Echarpe rouge »). Filled at creation, and read in place of an empty label (assets created
+ * before 2026-12-15). Pure. */
+export function libelleDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: { code: string; type: string }): string {
+  const memeCode = (nom: string | undefined) => !!slugifyCode(nom ?? "") && construireCode(asset.type, nom ?? "") === asset.code;
+  const entrees: { nom?: string }[] =
+    asset.type === "personnage" ? (brief?.personnages ?? []) : asset.type === "decor" ? (brief?.lieux ?? []) : (brief?.elements ?? []).filter((e) => e.nature === asset.type);
+  const nom = entrees.find((e) => memeCode(e.nom))?.nom;
+  return nom ? libelleCourt(nom, asset.type) : libelleAsset({ code: asset.code });
 }
 
 /** The "contexte utilisé" label of the brief entry read by `concept-artist` (with the detail's status when it is still to be confirmed). */
