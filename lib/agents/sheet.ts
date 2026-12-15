@@ -989,14 +989,22 @@ export function demandesSurLeCadre(fiche: Fiche, sortie: unknown, verrous: reado
 
 /** A change of direction (user request 2026-11-18, project 261: the tone moved from melancholic to « joyeux, la mort danse avec toi » and
  * the moments and the place were never revised; a change request was once taken for a validation). */
-export type ChangementFiche = { cle: string; libelle: string; avant: string; apres: string };
+export type ChangementFiche = {
+  cle: string;
+  libelle: string;
+  avant: string;
+  apres: string;
+  /** The values themselves (the card compares them line by line): `valeurAvant` without the entries the user asked to take out. */
+  valeurAvant?: unknown;
+  valeurApres?: unknown;
+};
 
-/** Sections whose change carries others with it: what must be revised when they move. */
+/** Sections whose change carries others with it: what must be revised when they move. The lists (characters, places) are not here: a look,
+ * an outfit or an aspect that changes leaves the moments alone; only a character or a place taken out or renamed rewrites them
+ * (lib/agents/chat-change.ts, line by line). */
 export const DEPENDANCES_CHANGEMENT: Record<string, string[]> = {
   genreTon: ["moments", "musique", "lieux"],
-  lieux: ["moments"],
   arc: ["moments"],
-  personnages: ["moments"],
 };
 
 const enTexte = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v ?? ""));
@@ -1097,7 +1105,7 @@ export function changementsDeFiche(avant: Fiche, apres: Fiche, sortie: unknown, 
     // A precision or an addition is not a change of direction: only a value the user had that is replaced or removed.
     if (!contredit(sansRetraits(cle), apres.contenu[cle])) continue;
     const libelle = REQUIS.find((r) => r.cle === cle)?.libelle.replace(/ \(.*\)$/, "") ?? cle;
-    res.push({ cle, libelle, avant: enTexte(avant.contenu[cle]), apres: enTexte(apres.contenu[cle]) });
+    res.push({ cle, libelle, avant: enTexte(avant.contenu[cle]), apres: enTexte(apres.contenu[cle]), valeurAvant: sansRetraits(cle), valeurApres: apres.contenu[cle] });
   }
   return res;
 }

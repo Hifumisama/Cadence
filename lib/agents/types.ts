@@ -98,7 +98,7 @@ export type MessageConversation = {
   /** The « changement de direction » card under a screenwriter's message (lib/agents/chat-change.ts); the view drops what only the server needs. */
   changement?: CarteChangement;
   /** A user message sent by a change card's button: the models read its text, the screen shows only the card's « ✓ » line. */
-  decision?: "garder" | "nouveau";
+  decision?: "garder" | "nouveau" | "melange";
   /** A user message sent by another card (sequence, questions, choice…): shown as a discreet « ✓ » line (lib/agents/chat-trace.ts). */
   via?: ViaMessage;
   /** The mini sheet card of a character or a set under a screenwriter's message (lib/agents/visual-sheet.ts). */

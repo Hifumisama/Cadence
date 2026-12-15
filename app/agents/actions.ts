@@ -105,9 +105,9 @@ export async function repondreAuChoix(conversationUuid: string, libelles: string
   return rafraichir(await service.repondreAuChoix(conversationUuid, libelles));
 }
 
-/** Choice on a « changement de direction » card (keep the old version, or take the new one). */
-export async function trancherChangement(conversationUuid: string, indexMessage: number, choix: "garder" | "nouveau"): Promise<Resultat<{ runUuid: string }>> {
-  const v = verifier(z.tuple([uuidSchema, z.number().int().min(0), z.enum(["garder", "nouveau"])]), [conversationUuid, indexMessage, choix]);
+/** Choices on a « changement de direction » card: keep or take, one per line of the card. */
+export async function trancherChangement(conversationUuid: string, indexMessage: number, choix: ("garder" | "nouveau")[]): Promise<Resultat<{ runUuid: string }>> {
+  const v = verifier(z.tuple([uuidSchema, z.number().int().min(0), z.array(z.enum(["garder", "nouveau"])).min(1).max(50)]), [conversationUuid, indexMessage, choix]);
   if (!v.ok) return v;
   return rafraichir(await service.trancherChangement(conversationUuid, indexMessage, choix));
 }

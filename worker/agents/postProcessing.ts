@@ -15,7 +15,7 @@ import { renameToValidated } from "../../lib/agents/sheet-write";
 import { normaliseSheetCard } from "../../lib/agents/sheet-card";
 import { coveredBySheet, pendingSheet, sheetTurn, turnSheetCard } from "../../lib/agents/sheet-flow";
 import type { SheetCard } from "../../lib/agents/visual-sheet";
-import { carteChangement, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
+import { carteChangement, changementsAffiches, normaliserCarteChangement, pointsCadre } from "../../lib/agents/chat-change";
 import { normaliserQuestions } from "../../lib/agents/chat-questions";
 import { lireConception } from "../../lib/projects/design-db";
 import { creerRun } from "../../lib/agents/runs";
@@ -172,9 +172,10 @@ async function postNotes(tx: Tx, run: RunAgent, sortie: unknown) {
   // A main mini sheet neither validated nor put off holds the interview open, however complete the sheet.
   const complete = (await enregistrerFiche(tx, conv, fiche, sent)) && !pendingSheet(fiche, history);
   // A settled point the user just changed (the story, or the frame of a designed project): the screenwriter says it and a card under his
-  // message lets the user keep the old version, take the new one or mix them (lib/agents/chat-change.ts), before anything is announced.
+  // message lets the user take or keep each line (lib/agents/chat-change.ts), before anything is announced. No line (a precision, an
+  // addition): no card, the change applies.
   const carte = carteChangement(avant, changements, cadre);
-  const pourLaNote = [...cadre.map((c) => ({ cle: c.cle, libelle: c.cle, avant: String(avant.contenu[c.cle] ?? ""), apres: String(c.valeur) })), ...changements];
+  const pourLaNote = [...cadre.map((c) => ({ cle: c.cle, libelle: c.cle, avant: String(avant.contenu[c.cle] ?? ""), apres: String(c.valeur) })), ...changementsAffiches(carte, changements)];
   if (closesInterview(avant, complete, sent, carte !== null, pendingSheet(avant, history.slice(0, -1)) !== null)) {
     // The sheet has just become complete: it is the CODE that announces it (summary, assumptions, « étape suivante » button), without an agent
     // turn. If the user carries on, the agent resumes to refine (« complète » note of entreeTour).
