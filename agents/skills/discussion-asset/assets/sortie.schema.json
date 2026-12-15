@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "required": ["reponse"],
+  "additionalProperties": false,
+  "properties": {
+    "reponse": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A brief reply in French: the diagnosis first, grounded in the prompt, the brief entry or a visible flaw."
+    },
+    "carte": {
+      "description": "Optional card. prompt: { valeur: the complete rewritten prompt (English), raison (French) }. methode: generation or edition. brief (optional): an object keyed by field name (only the fields listed in champsBrief), each { valeur: the whole new text (French), raison }. Omit when the decision is still open."
+    }
+  }
+}

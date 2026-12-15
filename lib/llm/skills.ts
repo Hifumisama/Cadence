@@ -28,10 +28,16 @@ import { join, resolve } from "node:path";
  * `edition` (from images), `image` (the two image guides: the method is still to be recommended),
  * `affiche` (the presentation poster: the two image guides too). */
 
-/** Files read outside a skill's folder. None since 2026-11-09: `assistant-realisateur` reads its own copy of the lexicon, oriented to diagnosis
+/** Files read outside a skill's folder. `assistant-realisateur` reads its own copy of the lexicon, oriented to diagnosis
  * (agents/skills/assistant-realisateur/references/guide-lexique-diagnostic.md).
- * The poster is no longer a skill: it is the `affiche` variant of `concept-artist`, which loads its image guides through the `variantes` declaration. */
-const FICHIERS_PARTAGES: Record<string, string[]> = {};
+ * The poster is no longer a skill: it is the `affiche` variant of `concept-artist`, which loads its image guides through the `variantes` declaration.
+ * `discussion-asset` (2026-12-15) rewrites image prompts like `concept-artist`: it reads the same two image guides, without copying them. */
+const FICHIERS_PARTAGES: Record<string, string[]> = {
+  "discussion-asset": [
+    "agents/skills/concept-artist/references/guide-h3-image-generation.md",
+    "agents/skills/concept-artist/references/guide-h3-image-edition.md",
+  ],
+};
 
 export type OptionsChargement = {
   /** Use case that restricts the guides loaded (see above). */

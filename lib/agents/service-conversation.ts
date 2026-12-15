@@ -138,7 +138,7 @@ export async function arreterTravaux(conversationId: number): Promise<void> {
 
 export async function ouvrirConversation(projectId: number, portee: Portee, cible: CibleDemandee | null, profondeur?: Profondeur): Promise<Resultat<{ conversationUuid: string; reprise: boolean }>> {
   const p = profondeur ?? profondeurParDefaut(portee);
-  if (p === "discussion" && portee !== "plan") return ERR("La discussion doit cibler un plan.");
+  if (p === "discussion" && portee !== "plan" && portee !== "asset") return ERR("La discussion doit cibler un plan ou un asset.");
   const r = await resoudreCible(projectId, portee, cible);
   if ("erreur" in r) return ERR(r.erreur);
   const existante = await trouver(projectId, portee, r.cibleId, p);

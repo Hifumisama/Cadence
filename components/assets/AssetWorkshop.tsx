@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { lancerEssai, repartirDeZero, type BaseEssai, type ImageJointe } from "@/app/assets/essai-actions";
 import { adopterGeneration, supprimerGeneration } from "@/app/assets/generation-actions";
 import { ImagesJointes, type Jointe, type JointeDisponible } from "@/components/assets/AttachedImages";
+import { DiscussionAsset } from "@/components/assets/DiscussionAsset";
 import { UploadFichierForm } from "@/components/assets/UploadFileForm";
 import { Icone } from "@/components/ui/Icon";
 import { CANDIDATS_GARDES, STATUT_TRADUCTION, maxImagesJointes } from "@/lib/assets/asset-generation";
@@ -48,6 +49,7 @@ export function AtelierAsset({
   affiche = false,
   jointesInitiales = [],
   parent = null,
+  discussion = false,
 }: {
   assetId: number;
   code: string;
@@ -74,6 +76,8 @@ export function AtelierAsset({
   /** The asset this one is a state of (character or set): without its own image, an attempt starts from the parent's image, never from scratch.
    * `src` is null while the parent has no image yet. */
   parent?: { libelle: string; src: string | null } | null;
+  /** The concept artist's discussion is offered (not for a poster, nor for a state that always starts from its parent's image). */
+  discussion?: boolean;
 }) {
   const router = useRouter();
   const [selection, setSelection] = useState<Selection>(essaiInitial && essais.some((e) => e.uuid === essaiInitial) ? essaiInitial : imageSrc ? "actuelle" : null);
@@ -595,6 +599,15 @@ export function AtelierAsset({
             </span>
           </div>
         </section>
+
+        {discussion ? (
+          <DiscussionAsset
+            assetId={assetId}
+            regard={regarde === "actuelle" ? "actuelle" : regarde && estPret(regarde) ? regarde.uuid : null}
+            essais={essais.filter(estPret).map((e) => ({ uuid: e.uuid, numero: numeros.get(e.uuid) ?? 0 }))}
+            aImageActuelle={imageSrc != null}
+          />
+        ) : null}
 
         {/* ---- The attempt log ---- */}
         <aside className="journal" aria-label="Journal d'essais">

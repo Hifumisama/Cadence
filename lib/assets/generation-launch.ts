@@ -9,6 +9,7 @@ import { PLAFOND_LOT_IMAGES, preparerLot, type EcarteLot } from "./generation-ba
 import { MEDIA_ROOT, cheminAssetMedia, cheminSourceImportMedia, estImage, estNomSourceImport } from "../media";
 import { nbImagesEnAttente, rangDansLaFile } from "../tasks/queries-tasks";
 import { PLAFOND_FILE_IMAGES } from "../tasks/tasks";
+import type { Db } from "../agents/appliers/common";
 
 // Queueing of image generations, WITHOUT Next (nor revalidatePath): the worker also calls it (images launched
 // all by themselves during the creation of a project, see lib/assets/images-auto.ts). The server actions of
@@ -31,9 +32,10 @@ async function existe(chemin: string): Promise<boolean> {
 type SourceResolue = { origine: "asset" | "import"; assetId: number | null; fichier: string };
 
 /** Puts a request in the queue: several generations can wait (even
- * for a single asset), up to PLAFOND_FILE_IMAGES waiting in total. */
-async function poserGeneration(assetId: number, demande: DemandeGeneration, plafond: number = PLAFOND_FILE_IMAGES, adoptionAuto = false): Promise<ResultatLancement> {
-  const [asset] = await db.select().from(assets).where(eq(assets.id, assetId));
+ * for a single asset), up to PLAFOND_FILE_IMAGES waiting in total. `d`: the transaction that already holds the caller's writes (the concept artist's
+ * discussion, lib/agents/discussion-asset.ts: the prompt and the attempt go together or not at all). */
+export async function poserGeneration(assetId: number, demande: DemandeGeneration, plafond: number = PLAFOND_FILE_IMAGES, adoptionAuto = false, d: Db = db): Promise<ResultatLancement> {
+  const [asset] = await d.select().from(assets).where(eq(assets.id, assetId));
   if (!asset) return { ok: false, erreur: "Cet asset n'existe pas." };
   const raison = raisonDemandeInvalide(demande);
   if (raison) return { ok: false, erreur: raison };
@@ -47,7 +49,7 @@ async function poserGeneration(assetId: number, demande: DemandeGeneration, plaf
   if (demande.mode === "images") {
     for (const [i, src] of demande.sources.entries()) {
       if (src.origine === "asset") {
-        const [source] = await db.select().from(assets).where(eq(assets.id, src.assetId));
+        const [source] = await d.select().from(assets).where(eq(assets.id, src.assetId));
         if (!source || source.projectId !== asset.projectId) {
           return { ok: false, erreur: `Image ${i + 1} : cet asset n'existe pas dans le projet.` };
         }
@@ -67,10 +69,10 @@ async function poserGeneration(assetId: number, demande: DemandeGeneration, plaf
     }
   }
 
-  const [projet] = await db.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, asset.projectId));
+  const [projet] = await d.select({ clauseStyle: projects.clauseStyle, stylePromptImage: projects.stylePromptImage, styleReference: projects.styleReference }).from(projects).where(eq(projects.id, asset.projectId));
   const texte = demande.mode === "texte";
 
-  const genId = await db.transaction(async (tx) => {
+  const genId = await d.transaction(async (tx) => {
     const [gen] = await tx
       .insert(assetGenerations)
       .values({
