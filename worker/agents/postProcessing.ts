@@ -224,7 +224,9 @@ export function visibleInterviewReply(response: string, hasCard: boolean): strin
   const cardField = /\bdans le champ\s+[«`"]\s*(?:sequence|synopsis|questions|choix|carteFiche)\s*[»`"]/i;
   const replyField = /[«`"]\s*r[ée]ponse\s*[»`"]/i;
   const planning = /^\s*\d+[.)]\s+(?:Je vais (?:générer|rédiger)|Ma réponse doit)\b/im;
-  const leaked = fieldName.test(response) || (cardField.test(response) && replyField.test(response) && planning.test(response));
+  // The name of the field itself as the whole reply (« réponse », project 88), or nothing at all.
+  const bareName = /^\W*(?:sequence|synopsis|questions|choix|carteFiche|r[ée]ponse|reflexion|resteADefinir)\W*$/i.test(response);
+  const leaked = !response.trim() || bareName || fieldName.test(response) || (cardField.test(response) && replyField.test(response) && planning.test(response));
   if (!leaked) return response;
   return hasCard ? "Voici la carte pour poursuivre." : "Je n’ai pas pu formuler ma réponse. Tu peux me demander de reprendre.";
 }

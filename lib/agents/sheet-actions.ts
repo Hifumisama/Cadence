@@ -3,7 +3,7 @@ import { checkSheetValues } from "./sheet-values";
 import { writeSheet } from "./sheet-write";
 import type { MessageConversation } from "./types";
 import { namedQueue } from "./sheet-flow";
-import { isOpenProposal, sheetNames, sheetOthersMessage, sheetSkipAllMessage, sheetSkipMessage, sheetValidationMessage, sheetKey, type SheetSkip, type SheetTarget, type SheetValidation } from "./visual-sheet";
+import { isOpenProposal, resumeWithTitle, sheetNames, sheetOthersMessage, sheetSkipAllMessage, sheetSkipMessage, sheetValidationMessage, sheetKey, splitVariantLabel, type SheetSkip, type SheetTarget, type SheetValidation, type SheetVariant } from "./visual-sheet";
 
 /** What the three mini sheet buttons decide, from the history and the film sheet as read at the time of writing (the service reads
  * both inside the transaction that writes). Pure. */
@@ -28,6 +28,14 @@ const alreadyValidated = (history: readonly MessageConversation[], cible: SheetT
   return history.some((m) => m.role === "user" && m.validationFiche?.cible === cible && names.has(sheetKey(cible, m.validationFiche.nom)));
 };
 
+/** A card proposed before the names were read apart still carries « Naya — Braise Noire »: the title of the variant goes back to its
+ * summary, the name is the sheet's. A name the author wrote themselves (not the sheet's name before a dash) is left as typed. */
+function withoutVariantTitle(values: SheetVariant, nom: string): SheetVariant {
+  const { nom: name, titre } = splitVariantLabel(values.nom, nom);
+  if (!titre || sheetKey("personnage", values.nom.split(/\s+[—–-]\s+/)[0]!) !== sheetKey("personnage", nom)) return values;
+  return { ...values, nom: name, resume: resumeWithTitle(titre, values.resume) };
+}
+
 /** « Valider »: accepted on an open proposal, or on a sheet validated before (« Modifier » then « Revalider »). The values are checked
  * in full, then written into the film sheet. */
 export function decideValidation(history: readonly MessageConversation[], fiche: Fiche, validation: SheetValidation, at: string): SheetValidated {
@@ -35,10 +43,10 @@ export function decideValidation(history: readonly MessageConversation[], fiche:
   if (!hasOpenProposal(history, nom, cible) && !alreadyValidated(history, cible, nom)) return GONE;
   const checked = checkSheetValues(cible, validation.valeurs);
   if (!checked.ok) return checked;
-  const accepted: SheetValidation = { cible, nom, valeurs: checked.values };
+  const accepted: SheetValidation = { cible, nom, valeurs: withoutVariantTitle(checked.values, nom) };
   const written = writeSheet(fiche, accepted, history);
   if (!written.ok) return written;
-  return { ok: true, fiche: written.fiche, message: { role: "user", content: sheetValidationMessage(checked.values.nom), at, via: "fiche", validationFiche: accepted } };
+  return { ok: true, fiche: written.fiche, message: { role: "user", content: sheetValidationMessage(accepted.valeurs.nom), at, via: "fiche", validationFiche: accepted } };
 }
 
 /** « Plus tard », and « Garder l'ancienne » on a change asked in the chat: on an open proposal; nothing is written into the film sheet. */

@@ -97,6 +97,18 @@ const bare = (nom: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** A variant labelled « Naya — Braise Noire » carries the subject's name (« Naya ») and a title of the variant (« Braise Noire »): the name
+ * is the card's when it has one, else what comes before the dash. Without a dash the label is the name and there is no title. */
+export function splitVariantLabel(label: string, cardName = ""): { nom: string; titre: string } {
+  const m = /^(.+?)\s+[\u2014\u2013-]\s+(.+)$/.exec(label.trim());
+  if (!m) return { nom: label.trim(), titre: "" };
+  return { nom: cardName.trim() || m[1]!.trim(), titre: m[2]!.trim() };
+}
+
+/** The one-line summary of a variant that carries a title: « Braise Noire : … », unless the summary already says it. */
+export const resumeWithTitle = (titre: string, resume: string): string =>
+  !titre || bare(resume).includes(bare(titre)) ? resume : resume ? `${titre} : ${resume}` : titre;
+
 /** One sheet per target and name; the article, the case and the accents do not tell two sheets apart. */
 export const sheetKey = (cible: SheetTarget, nom: string): string => `${cible}:${bare(nom)}`;
 
