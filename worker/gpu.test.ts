@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import { DOMAINE_GENRE, domaineAliberer, domaineDe } from "../lib/renders/gpu";
 import { libererAvant, type Liberateurs } from "./gpu";
+
+// The code under test arms its timers with unref() (they must never keep the worker alive). In a test, they can be the only thing left
+// in the event loop: Node 22 (CI) then ends the file with the promise still pending and cancels the tests. A ref'd timer keeps it alive.
+let gardeEnVie: ReturnType<typeof setInterval>;
+before(() => { gardeEnVie = setInterval(() => undefined, 60_000); });
+after(() => clearInterval(gardeEnVie));
 import { decharger, decoderListeModeles, decoderModelesCharges, listerModeles, llmJoignable, modelesCharges } from "./llamaSwap";
 
 test("domaines : image et vidéo partagent ComfyUI, le LLM a le sien", () => {
