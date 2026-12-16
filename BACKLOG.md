@@ -41,6 +41,8 @@ Chaque chantier a sa fiche : problème · réussi si… · on arrête si… · b
    - Discussion avec le concept artist (diagnostic, accord, prompt réécrit) : **fusionné dans `dev`** (ticket 04), en tiroir ; écrire refuse la carte ouverte.
    - Scénariste : répliques que le film demande et narratrice « Nom (voix off) », puis test des connecteurs (therefore, but, because, while ; un « and then » au plus par plan) : **fait**, deux bancs sur le projet 88 (`.scratch/banc-scenariste/`, `.scratch/banc-scenariste-2/`). La voie médiane de Codex (fait précis à voir au lieu d'une technique de caméra) écartée : peu de gain, consignes perdues (`.scratch/suites-defi-noel/codex-contre-expertise-scenario-88.md`).
    - Temps fort validé perdu (réécrit par les notes, jamais posé par le scénario d'épisode) : **fusionné dans `dev`**.
+   - Fiche d'identité d'un personnage (ticket 05, maquette https://claude.ai/artifact/7dwizrDKKbRjQ7yJy7DTaB) : **fusionné**, en prod le 2026-12-16. Au film dans l'en-tête, fiche apparence et jeu éditable, source unique dans le brief (`visuel` et description mis d'accord). À tester sur Amp.
+   - Concept artist : propose ses décisions avant toute carte : **fait**, à tester.
    - À faire : relancer le scénariste sur un film qui a déjà ses plans. La page Démarrage renvoie au scénario fait (proposition impossible à accepter) et la conversion ne supprime jamais d'anciens plans (projet 88 appliqué par script).
    - À voir : garder la réflexion du modèle au banc et repérer où il tourne en rond (`flux_reflexion` n'en garde presque rien).
 
