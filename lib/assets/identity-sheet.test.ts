@@ -58,12 +58,15 @@ test("l'apparence se découpe et se recompose au format de l'entretien", () => {
   assert.equal(decouperApparence(composerApparence(f)).segments.cheveux, f.cheveux);
 });
 
-test("l'entrée d'un asset se retrouve par le code que son nom construit", () => {
-  const contenu = { personnages: [{ nom: "Naya" }, AMP] };
-  assert.equal(situerPersonnage(contenu, { code: "CHAR_amp", type: "personnage" })?.index, 1);
-  assert.equal(situerPersonnage(contenu, { code: "CHAR_zed", type: "personnage" }), null);
-  assert.equal(situerPersonnage(contenu, { code: "CHAR_amp", type: "decor" }), null);
-  assert.equal(situerPersonnage({}, { code: "CHAR_amp", type: "personnage" }), null);
+test("l'entrée d'un asset se retrouve par l'id qu'il garde, renommée ou non ; jamais par son nom", () => {
+  const NAYA = "88000000-0000-4000-8000-000000000338";
+  const contenu = { personnages: [{ id: NAYA, nom: "Naya" }, AMP] };
+  assert.equal(situerPersonnage(contenu, { type: "personnage", briefEntreeId: AMP.id })?.index, 1);
+  // Project 88: the asset was CHAR_naya_braise_noire when the entry was « Naya — Braise Noire »; renamed, it is still found.
+  assert.equal(situerPersonnage(contenu, { type: "personnage", briefEntreeId: NAYA })?.entree.nom, "Naya");
+  assert.equal(situerPersonnage(contenu, { type: "personnage", briefEntreeId: null }), null, "un asset sans entrée (fait à la main) n'a pas de fiche");
+  assert.equal(situerPersonnage(contenu, { type: "decor", briefEntreeId: AMP.id }), null);
+  assert.equal(situerPersonnage({}, { type: "personnage", briefEntreeId: AMP.id }), null);
 });
 
 test("les champs modifiés se comptent, et le bandeau dit ce que ça entraîne", () => {

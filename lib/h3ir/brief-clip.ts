@@ -125,15 +125,15 @@ export async function chargerBriefPlan(
 
   // The characters in the registry: the brief only keeps those of the characters who speak in the clip.
   const persos = await db
-    .select({ code: assets.code, label: assets.label })
+    .select({ code: assets.code, label: assets.label, briefEntreeId: assets.briefEntreeId })
     .from(assets)
     .where(and(eq(assets.projectId, projectId), eq(assets.type, "personnage")));
-  const personnages: PersonnageEntree[] = persos;
+  const personnages: PersonnageEntree[] = persos.map(({ code, label }) => ({ code, label }));
 
   const [leBrief] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
   const voixOff = codesEnVoixOff(
-    (leBrief?.contenu as { personnages?: { nom?: string; voix?: string }[] } | undefined)?.personnages ?? [],
-    persos.map((p) => p.code),
+    (leBrief?.contenu as { personnages?: { id?: string; voix?: string }[] } | undefined)?.personnages ?? [],
+    persos,
   );
 
   const resultat = briefDepuisPlan(

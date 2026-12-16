@@ -18,18 +18,31 @@ import {
   type OptionsPromptFiche,
 } from "./sheet-prompt";
 import type { BriefContenu } from "./types";
+import { withEntryIds } from "./brief-entry-ids";
 import type { SheetTarget } from "./visual-sheet";
 
 /** The prompt written at a sheet's validation, with the database (rules in sheet-prompt.ts). */
 
-/** The brief as it is now: the written one, otherwise the interview sheet turned into one (no brief yet during the interview). */
-async function briefActuel(db: Db, projectId: number): Promise<BriefContenu | null> {
+/** The brief as it is now: the written one, otherwise the interview sheet turned into one (no brief yet during the interview). `stored`: the
+ * written one; the other one's entry ids are made for this reading only (they find the entry's details), never kept on an asset: the asset is
+ * attached to its entry when the draft is written (`ecrireBrouillon`). */
+async function briefActuel(db: Db, projectId: number): Promise<{ contenu: BriefContenu; stored: boolean } | null> {
   const brief = await lireBriefDuProjet(db, projectId);
-  if (brief && brief.statut !== "partiel") return brief.contenu;
+  if (brief && brief.statut !== "partiel") return { contenu: brief.contenu, stored: true };
   const [conv] = await db.select().from(agentConversations).where(and(eq(agentConversations.projectId, projectId), eq(agentConversations.portee, "projet")));
   if (!conv) return null;
   const [projet] = await db.select({ nom: projects.nom }).from(projects).where(eq(projects.id, projectId));
-  return ficheVersBrief(await ficheCourante(db, conv), projet?.nom ?? "").contenu;
+  return { contenu: withEntryIds(ficheVersBrief(await ficheCourante(db, conv), projet?.nom ?? "").contenu), stored: false };
+}
+
+/** The asset of a sheet's candidate: the one that keeps its entry's id, otherwise the one bearing its code. */
+async function assetDuCandidat(db: Db, projectId: number, cand: { code: string; briefEntreeId: string | null }, stored: boolean) {
+  if (stored && cand.briefEntreeId) {
+    const [lie] = await db.select().from(assets).where(and(eq(assets.projectId, projectId), eq(assets.briefEntreeId, cand.briefEntreeId)));
+    if (lie) return lie;
+  }
+  const [parCode] = await db.select().from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, cand.code)));
+  return parCode ?? null;
 }
 
 const runsDeFiche = (db: Db, projectId: number) =>
@@ -48,12 +61,13 @@ async function clauseStyle(db: Db, projectId: number): Promise<string> {
 
 /** After a validation is written: posts the task for this character or set, unless nothing that feeds it has changed. */
 export async function lancerPromptFiche(db: Db, projectId: number, cible: SheetTarget, nom: string): Promise<void> {
-  const brief = await briefActuel(db, projectId);
+  const actuel = await briefActuel(db, projectId);
+  const brief = actuel?.contenu;
   const cand = brief && candidatDeFiche(brief, cible, nom);
-  if (!brief || !cand) return;
+  if (!actuel || !brief || !cand) return;
   const signature = signaturePromptFiche(brief, cand, await clauseStyle(db, projectId));
   const dernier = (await runsDeFiche(db, projectId)).filter((r) => codeDuRun(r) === cand.code).at(-1) ?? null;
-  const [asset] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, cand.code)));
+  const asset = await assetDuCandidat(db, projectId, cand, actuel.stored);
   if (!promptFicheALancer(dernier, signature, !!asset)) return;
   // `existantId: null`: the input is built from the sheet as validated, never from the asset an earlier validation wrote.
   const e = await entreePromptAssetCandidat(db, projectId, { ...cand, existantId: null }, CONSIGNE_REGISTRE, undefined, brief);
@@ -69,13 +83,16 @@ export async function ecrirePromptFiche(db: Db, projectId: number, options: unkn
   const { cible, nom, signature } = (options ?? {}) as Partial<OptionsPromptFiche>;
   const prompt = typeof sortie.promptGeneration === "string" ? sortie.promptGeneration.trim() : "";
   if (!prompt) throw new Error("Le prompt écrit pour la fiche est vide.");
-  const brief = await briefActuel(db, projectId);
+  const actuel = await briefActuel(db, projectId);
+  const brief = actuel?.contenu;
   const cand = brief && cible && candidatDeFiche(brief, cible, nom ?? "");
-  if (!brief || !cand || signaturePromptFiche(brief, cand, await clauseStyle(db, projectId)) !== signature) return;
+  if (!actuel || !brief || !cand || signaturePromptFiche(brief, cand, await clauseStyle(db, projectId)) !== signature) return;
   const valeurs = { description: cand.description, promptGeneration: prompt, methodeGeneration: "generation" };
-  const [existant] = await db.select().from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, cand.code)));
+  const existant = await assetDuCandidat(db, projectId, cand, actuel.stored);
   if (!existant) {
-    await db.insert(assets).values({ projectId, code: cand.code, type: cand.type, label: libelleCourt(cand.nom, cand.type), ...valeurs }).onConflictDoNothing();
+    // A written brief's entry id is kept; during the interview the asset is attached when the draft is written.
+    const briefEntreeId = actuel.stored ? cand.briefEntreeId : null;
+    await db.insert(assets).values({ projectId, code: cand.code, type: cand.type, label: libelleCourt(cand.nom, cand.type), briefEntreeId, ...valeurs }).onConflictDoNothing();
     return;
   }
   const intact = !existant.promptGeneration?.trim() ? !existant.valide && !existant.fichier : ecritParLaFiche(existant, await runsDeFiche(db, projectId));

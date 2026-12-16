@@ -12,13 +12,14 @@ const carteId = "0d3f7e5e-6ec4-4e0b-a4f0-0cf2a8e0a111";
 const essaiUuid = "7c2d3a9e-2a5e-4d5b-9c1e-1b6a7a8f9e10";
 const ligne = (table: PgTable, donnees: Record<string, unknown>) => Object.keys(getTableColumns(table)).map((cle) => donnees[cle] ?? null);
 
+const ID_AMP = "88000000-0000-4000-8000-000000000337";
 const contenuBrief = {
-  titre: "Pirates", personnages: [{ nom: "Amp", role: "Mécano", reconnaissable: "écusson", age: "adolescente, 15 ans", apparence: "yeux exorbités, sourire carnassier permanent" }],
+  titre: "Pirates", personnages: [{ id: ID_AMP, nom: "Amp", role: "Mécano", reconnaissable: "écusson", age: "adolescente, 15 ans", apparence: "yeux exorbités, sourire carnassier permanent" }],
   lieux: [], style: { nom: "CGI", clause: "Final Fantasy CGI film still" },
 };
 const ligneAsset = (promptGeneration = "A cinematic sheet of a young pirate.") => ligne(assets, {
   id: 337, projectId: 88, code: "CHAR_amp", label: "Amp", type: "personnage", description: "Une mécano de quinze ans.", promptGeneration,
-  methodeGeneration: "generation", fichier: "88/CHAR_amp.png", fichierAt: new Date("2026-12-15T10:00:00Z"), valide: false,
+  methodeGeneration: "generation", fichier: "88/CHAR_amp.png", fichierAt: new Date("2026-12-15T10:00:00Z"), valide: false, briefEntreeId: ID_AMP,
 });
 const ligneBrief = ligne(briefs, { id: 5, projectId: 88, statut: "valide", source: "conversation", contenu: contenuBrief, statuts: {}, version: 3 });
 

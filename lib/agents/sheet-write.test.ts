@@ -5,6 +5,7 @@ import { SCHEMA_BRIEF } from "./brief";
 import { carteChangement } from "./chat-change";
 import { processInterviewNotes } from "../../worker/agents/postProcessing";
 import { candidatsRegistre, detailsDuBrief } from "./registry";
+import { withEntryIds } from "./brief-entry-ids";
 import { FICHE_VIDE, appliquerNotes, delegatedLooksLeftBlank, detailsAPreciser, entreeNotes, essentielsManquants, ficheVersBrief, type Fiche } from "./sheet";
 import { checkSheetValues, dropStaleVisuals } from "./sheet-values";
 import { renameToValidated, writeSheet } from "./sheet-write";
@@ -146,7 +147,7 @@ test("revalider : la même entrée, sous l'ancien ou le nouveau nom ; un homonym
 
 test("aval : texte depuis visuel, couleurs par partie, jamais de hex ni de repère ; les pouvoirs restent hors de la description mais vont au concept artist", () => {
   const f = written(written(written(base, eleve), { cible: "personnage", nom: "Cocotte", valeurs: poule }), { cible: "lieu", nom: "Arène céleste", valeurs: arene });
-  const brief = f.contenu as unknown as BriefContenu;
+  const brief = withEntryIds(f.contenu as unknown as BriefContenu);
   const [h, c, l] = candidatsRegistre(brief, []).map((x) => x.description);
   assert.match(h!, /19 ans/);
   assert.match(h!, /brassière croisée bleu nuit, bandes aux avant-bras crème/);
@@ -158,7 +159,7 @@ test("aval : texte depuis visuel, couleurs par partie, jamais de hex ni de repè
   assert.match(l!, /lumière : au crépuscule, contre-jour, brume/i);
   assert.match(l!, /ciel bleu pâle, détails prune/);
   for (const t of [h!, c!, l!]) assert.doesNotMatch(t, /#[0-9a-f]{6}|Danse des lames/i);
-  const read = detailsDuBrief(brief, { code: "CHAR_kaori", type: "personnage" })!;
+  const read = detailsDuBrief(brief, { type: "personnage", briefEntreeId: brief.personnages.find((p) => p.nom === "Kaori")!.id })!;
   const visuel = JSON.stringify((read.entree as { visuel?: unknown }).visuel);
   assert.doesNotMatch(visuel, /#|repere/);
   assert.match(visuel, /Danse des lames/);

@@ -6,7 +6,7 @@ import { lireFiche } from "./identity-sheet";
 import { AMP } from "./identity-sheet-fixture";
 
 const contenu = { titre: "Flammes", personnages: [AMP], lieux: [], style: { nom: "CGI", clause: "x" } } as unknown as BriefContenu;
-const asset = { code: "CHAR_amp", type: "personnage", description: "Ancienne description : 15-16 ans.", fichier: "88/CHAR_amp.png", valide: true };
+const asset = { type: "personnage", briefEntreeId: AMP.id as string | null, description: "Ancienne description : 15-16 ans.", fichier: "88/CHAR_amp.png", valide: true };
 const base = lireFiche(AMP);
 const entreeApres = (r: ReturnType<typeof appliquerFiche>) => {
   assert.ok(r.ok, r.ok ? "" : r.erreur);
@@ -86,7 +86,7 @@ test("une palette sans nom ou aux noms doubles est refusée ; un asset sans entr
   assert.match(!sansNom.ok ? sansNom.erreur : "", /besoin d'un nom/);
   const doubles = appliquerFiche(contenu, asset, base, { ...base, palette: base.palette.map((c, i) => (i === 1 ? { ...c, nom: "Rouge vif" } : c)) });
   assert.match(!doubles.ok ? doubles.erreur : "", /même nom/);
-  const aucune = appliquerFiche(contenu, { ...asset, code: "CHAR_inconnu" }, base, base);
+  const aucune = appliquerFiche(contenu, { ...asset, briefEntreeId: null }, base, base);
   assert.match(!aucune.ok ? aucune.erreur : "", /pas d'entrée dans le brief/);
 });
 

@@ -55,7 +55,7 @@ function visuelEnAccord(visuelActuel: Record<string, unknown>, nom: string, f: F
  * `description`: the asset's current description, replaced (in the result) only when what is seen changed. */
 export function appliquerFiche(
   contenu: BriefContenu,
-  asset: { code: string; type: string; description: string | null; fichier: string | null; valide: boolean },
+  asset: { type: string; briefEntreeId: string | null; description: string | null; fichier: string | null; valide: boolean },
   base: FicheIdentite,
   nouvelle: FicheIdentite,
 ): ResultatApplication {

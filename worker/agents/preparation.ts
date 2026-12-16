@@ -4,6 +4,7 @@ import { dureesCoherentes } from "../../lib/agents/iteration-clip";
 import { MEDIA_ROOT, cheminAssetMedia } from "../../lib/media";
 import { binaires, contenuPlanche, ErreurPlanche, executerProcessus, extrairePlanche, type Planche } from "../../lib/renders/contact-sheet";
 import { partieImageJpeg, type MessageLlm } from "../../lib/llm/types";
+import { llmJson } from "../../lib/agents/brief-entry-ids";
 
 
 import { agentRuns } from "../../db/schema";
@@ -94,7 +95,7 @@ async function preparerIteration(run: RunAgent, deps: DepsPreparation): Promise<
   const messages: MessageLlm[] = [
     {
       role: "user",
-      content: [{ type: "text", text: JSON.stringify(texte, null, 2) }, ...contenuPlanche(planche)],
+      content: [{ type: "text", text: llmJson(texte, 2) }, ...contenuPlanche(planche)],
     },
   ];
   return { entree: messages, controle: pourLeControle(texte), execution: { dureeReelleSecondes: arrondi(planche.dureeSecondes), nbVignettes: planche.vignettes.length } };
@@ -121,7 +122,7 @@ async function preparerDescription(run: RunAgent): Promise<EntreePreparee> {
   const { planche, ...texte } = (run.entree ?? {}) as { planche?: { fichier?: string } } & Record<string, unknown>;
   if (!planche?.fichier) throw new Error("Entrée de scripte-planche : fichier de la planche absent.");
   const jpeg = await jpegReduit(resolve(MEDIA_ROOT, cheminAssetMedia(planche.fichier)));
-  const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: JSON.stringify(texte, null, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
+  const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: llmJson(texte, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
   return { entree: messages, controle: texte };
 }
 
@@ -134,6 +135,6 @@ async function preparerDiscussionAsset(run: RunAgent, deps: DepsPreparation): Pr
   const chemin = image.fichier ? resolve(racine, image.fichier) : "";
   if (!chemin.startsWith(racine + sep)) throw new Error("Entrée de discussion-asset : chemin d'image invalide.");
   const jpeg = await (deps.image ?? jpegReduit)(chemin);
-  const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: JSON.stringify(texte, null, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
+  const messages: MessageLlm[] = [{ role: "user", content: [{ type: "text", text: llmJson(texte, 2) }, partieImageJpeg(jpeg.toString("base64"))] }];
   return { entree: messages, controle: texte };
 }

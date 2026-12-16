@@ -136,10 +136,13 @@ test("portée d'une fiche : son plan, son épisode, le projet ; jamais une créa
   assert.match(verifierPortee({ type: "episode", cibleId: 7 }, { ...c, operation: "creer" }) ?? "", /Hors portée/);
 });
 
-test("codesEnVoixOff : un personnage dont le brief dit « voix off » ; les autres non", async () => {
+test("codesEnVoixOff : un personnage dont l'entrée du brief (par son id) dit « voix off » ; les autres non, même renommé", async () => {
   const { codesEnVoixOff } = await import("./conversion");
-  const persos = [{ nom: "Mai", voix: "Voix off lors de ses auto-instructions." }, { nom: "Le Garde", voix: "grave, posée" }];
-  assert.deepEqual([...codesEnVoixOff(persos, ["CHAR_mai", "CHAR_le_garde", "VOICE_off"])], ["CHAR_mai"]);
+  const MAI = "11111111-1111-4111-8111-111111111111";
+  const GARDE = "22222222-2222-4222-8222-222222222222";
+  const persos = [{ id: MAI, nom: "Mai la rêveuse", voix: "Voix off lors de ses auto-instructions." }, { id: GARDE, nom: "Le Garde", voix: "grave, posée" }];
+  const assets = [{ code: "CHAR_mai", briefEntreeId: MAI }, { code: "CHAR_le_garde", briefEntreeId: GARDE }, { code: "VOICE_off", briefEntreeId: null }];
+  assert.deepEqual([...codesEnVoixOff(persos, assets)], ["CHAR_mai"]);
 });
 
 test("ApresFiche.description : lue, et suffisante pour une écriture (la nouvelle intention du plan)", async () => {

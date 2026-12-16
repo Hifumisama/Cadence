@@ -1,5 +1,6 @@
 import { construireCode, libelleAsset, libelleCourt, slugifyCode } from "../assets/assetCode";
 import { ressemblant } from "./similar-codes";
+import { findBriefEntry, isEntryId, withoutEntryIds, type BriefEntryRef } from "./brief-entry-ids";
 import type { BriefContenu } from "./types";
 import { normaliserNuancier, normaliserPieces, nuancierEnTexte, piecesEnTexte, sansHex } from "./palette";
 import { readVisual } from "./sheet-values";
@@ -54,6 +55,8 @@ export type AssetExistant = {
   type: string;
   description: string | null;
   promptGeneration: string | null;
+  /** The brief entry the asset was made from (`assets.brief_entree_id`). */
+  briefEntreeId?: string | null;
 };
 
 export type CandidatRegistre = {
@@ -66,6 +69,8 @@ export type CandidatRegistre = {
   nom: string;
   /** Canonical description in French, from the brief. */
   description: string;
+  /** The brief entry it comes from (its `id`); null for a power of a character sheet (no entry of its own). */
+  briefEntreeId: string | null;
   /** The asset already exists in the registry. */
   existantId: number | null;
   /** It already has a generation prompt. */
@@ -135,57 +140,32 @@ export function withoutScreenData<T>(value: T): T {
 
 /** The colour chart the author validated on screen for this character or set, WITH its hex values (`withoutScreenData` removes them
  * from everything else): `concept-artist` returns them in `couleurs`. Null without a validated mini sheet. Pure. */
-export function couleursValidees(brief: Pick<BriefContenu, "personnages" | "lieux"> | null | undefined, asset: { code: string; type: string }): { role?: string; nom: string; hex: string }[] | null {
+export function couleursValidees(brief: Pick<BriefContenu, "personnages" | "lieux"> | null | undefined, asset: BriefEntryRef): { role?: string; nom: string; hex: string }[] | null {
   if (!brief || (asset.type !== "personnage" && asset.type !== "decor")) return null;
-  const entrees = ((asset.type === "personnage" ? brief.personnages : brief.lieux) ?? []) as { nom?: string; visuel?: { palette?: unknown } }[];
-  const entree = entrees.find((x) => !!slugifyCode(x.nom ?? "") && construireCode(asset.type, x.nom ?? "") === asset.code);
+  const entree = findBriefEntry(brief, asset)?.entree as { visuel?: { palette?: unknown } } | undefined;
   const palette = normaliserNuancier(entree?.visuel?.palette);
   return palette.length ? palette : null;
 }
 
 /** The brief entry an asset is derived from, as is (with its `tenue`, `aspect` sub-fields and their `statut`), for `concept-artist`:
- * the canonical description copies the costume and the look, but loses their status ("incertain", "déduit"); the skill reads it here. A character
- * or a place: same code as the one the registry builds from its name (a state, `CHAR_x_agee`, is not its subject: nothing). A prop or
- * a VFX: the brief element of the same nature whose name covers the code ("La lanterne de cuivre" ↔ `PROP_lanterne`), the code coming from
- * the inventory. Null without a match. Pure. */
+ * the canonical description copies the costume and the look, but loses their status ("incertain", "déduit"); the skill reads it here. It is the
+ * entry whose id the asset keeps (`assets.brief_entree_id`, ADR 0003): a renamed entry still is; a state (`CHAR_x_agee`) or a power has none.
+ * Without the entry's id (a model reads it). Null without a link. Pure. */
 export type DetailsDuBrief =
   | { section: "personnages"; entree: BriefContenu["personnages"][number] }
   | { section: "lieux"; entree: BriefContenu["lieux"][number] }
   | { section: "elements"; entree: NonNullable<BriefContenu["elements"]>[number] };
 
-export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: { code: string; type: string }): DetailsDuBrief | null {
-  if (!brief) return null;
-  const memeCode = (type: string, nom: string | undefined) => !!slugifyCode(nom ?? "") && construireCode(type, nom ?? "") === asset.code;
-  if (asset.type === "personnage") {
-    const p = (brief.personnages ?? []).find((x) => memeCode("personnage", x.nom));
-    return p ? { section: "personnages", entree: withoutScreenData(p) } : null;
-  }
-  if (asset.type === "decor") {
-    const l = (brief.lieux ?? []).find((x) => memeCode("decor", x.nom));
-    return l ? { section: "lieux", entree: withoutScreenData(l) } : null;
-  }
-  if (asset.type === "prop" || asset.type === "vfx") {
-    const elements = (brief.elements ?? []).filter((e) => e.nature === asset.type && slugifyCode(e.nom ?? ""));
-    const exact = elements.find((e) => memeCode(asset.type, e.nom));
-    if (exact) return { section: "elements", entree: withoutScreenData(exact) };
-    const suffixe = asset.code.includes("_") ? asset.code.slice(asset.code.indexOf("_") + 1) : asset.code;
-    const codes = elements.map((e) => ({ code: construireCode(asset.type, e.nom), type: asset.type, e }));
-    const proche = ressemblant(asset.type, suffixe, codes);
-    const e = proche ? codes.find((c) => c.code === proche)?.e : undefined;
-    return e ? { section: "elements", entree: withoutScreenData(e) } : null;
-  }
-  return null;
+export function detailsDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: BriefEntryRef): DetailsDuBrief | null {
+  const found = brief ? findBriefEntry(brief, asset) : null;
+  return found ? ({ section: found.section, entree: withoutEntryIds(withoutScreenData(found.entree)) } as DetailsDuBrief) : null;
 }
 
-/** The short label of an asset from the brief entry whose name builds its code (a character, a set, an exact element; `libelleCourt`), otherwise
- * its code made readable (« PROP_echarpe_rouge » → « Echarpe rouge »). Filled at creation, and read in place of an empty label (assets created
- * before 2026-12-15). Pure. */
-export function libelleDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: { code: string; type: string }): string {
-  const memeCode = (nom: string | undefined) => !!slugifyCode(nom ?? "") && construireCode(asset.type, nom ?? "") === asset.code;
-  const entrees: { nom?: string }[] =
-    asset.type === "personnage" ? (brief?.personnages ?? []) : asset.type === "decor" ? (brief?.lieux ?? []) : (brief?.elements ?? []).filter((e) => e.nature === asset.type);
-  const nom = entrees.find((e) => memeCode(e.nom))?.nom;
-  return nom ? libelleCourt(nom, asset.type) : libelleAsset({ code: asset.code });
+/** The short label of an asset from its brief entry (`libelleCourt` of its name), otherwise its code made readable (« PROP_echarpe_rouge »
+ * → « Echarpe rouge »). Filled at creation, and read in place of an empty label (assets created before 2026-12-15). Pure. */
+export function libelleDuBrief(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements"> | null | undefined, asset: BriefEntryRef & { code: string }): string {
+  const nom = findBriefEntry(brief, asset)?.entree.nom;
+  return typeof nom === "string" && nom.trim() ? libelleCourt(nom, asset.type) : libelleAsset({ code: asset.code });
 }
 
 /** The "contexte utilisé" label of the brief entry read by `concept-artist` (with the detail's status when it is still to be confirmed). */
@@ -224,20 +204,28 @@ export function isCarriedObject(element: { nom?: string; nature?: string }, pers
 const elementDescription = (e: NonNullable<BriefContenu["elements"]>[number]): string =>
   [e.description, e.couleur, e.ampleur, e.comportement].map(net).filter(Boolean).join(". ");
 
-/** The registry candidates for a brief, in brief order (characters, places, objects and effects, then powers). A name
- * that would give a code already taken by a previous candidate is ignored (no duplicate). An object or an effect that the registry
+/** The registry candidates for a brief, in brief order (characters, places, objects and effects, then powers). An entry's asset is the one
+ * that keeps its id (`briefEntreeId`), with its code as it is (a renamed entry keeps its asset); otherwise the asset bearing the code its name
+ * builds (the link is then stored at creation or by `linksToStore`). A name that would give a code already taken by a previous candidate is ignored (no duplicate). An object or an effect that the registry
  * (or, for a power, an effect of the brief) already holds under a close name is not proposed again. */
 export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements">, existants: AssetExistant[]): CandidatRegistre[] {
   const parCode = new Map(existants.map((a) => [a.code, a]));
+  const parEntree = new Map(existants.flatMap((a) => (isEntryId(a.briefEntreeId) ? [[a.briefEntreeId, a] as const] : [])));
+  /** The asset that keeps this entry's id, when it has this type. */
+  const lie = (type: TypeMaster, entreeId: string | null) => {
+    const a = entreeId ? parEntree.get(entreeId) : undefined;
+    return a && a.type === type ? a : undefined;
+  };
   const vus = new Set<string>();
   const sortie: CandidatRegistre[] = [];
-  const ajouter = (type: TypeMaster, nom: string, description: string) => {
-    const suffixe = shortSuffix(slugifyCode(nom));
+  const ajouter = (type: TypeMaster, nom: string, description: string, entreeId: string | null) => {
+    const garde = lie(type, entreeId);
+    const suffixe = garde ? garde.code.slice(garde.code.indexOf("_") + 1) : shortSuffix(slugifyCode(nom));
     if (!suffixe) return;
-    const code = construireCode(type, suffixe);
+    const code = garde?.code ?? construireCode(type, suffixe);
     if (vus.has(code)) return;
     vus.add(code);
-    const existant = parCode.get(code) ?? null;
+    const existant = garde ?? parCode.get(code) ?? null;
     const aPrompt = !!existant?.promptGeneration?.trim();
     sortie.push({
       cle: cleSousTacheAsset(code),
@@ -246,6 +234,7 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
       suffixe,
       nom: nom.trim(),
       description: description.trim(),
+      briefEntreeId: entreeId,
       existantId: existant?.id ?? null,
       aPrompt,
       aDescription: !!existant?.description?.trim(),
@@ -253,21 +242,22 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
       aTraiter: !existant || !aPrompt,
     });
   };
-  for (const p of brief.personnages ?? []) ajouter("personnage", p.nom ?? "", descriptionPersonnage(p));
-  for (const l of brief.lieux ?? []) ajouter("decor", l.nom ?? "", descriptionLieu(l));
+  const idDe = (e: { id?: string }): string | null => (isEntryId(e.id) ? e.id : null);
+  for (const p of brief.personnages ?? []) ajouter("personnage", p.nom ?? "", descriptionPersonnage(p), idDe(p));
+  for (const l of brief.lieux ?? []) ajouter("decor", l.nom ?? "", descriptionLieu(l), idDe(l));
   /** A name without its leading article (« La lanterne » → `PROP_lanterne`). */
-  const addElement = (type: "prop" | "vfx", nom: string, description: string) => {
+  const addElement = (type: "prop" | "vfx", nom: string, description: string, entreeId: string | null) => {
     const short = nom.trim().replace(/^(?:(?:le|la|les|un|une|des)\s+|l['’])/i, "");
     const suffixe = shortSuffix(slugifyCode(short));
     if (!suffixe) return;
-    if (!parCode.has(construireCode(type, suffixe))) {
+    if (!lie(type, entreeId) && !parCode.has(construireCode(type, suffixe))) {
       const proposed = sortie.map((c) => ({ code: c.code, type: c.type }));
       if (ressemblant(type, suffixe, existants.filter((a) => !proposed.some((c) => c.code === a.code)).map((a) => ({ code: a.code, type: a.type })))) return;
     }
-    ajouter(type, short, description);
+    ajouter(type, short, description, entreeId);
   };
   for (const e of brief.elements ?? []) {
-    if ((e.nature === "prop" || e.nature === "vfx") && !isCarriedObject(e, brief.personnages)) addElement(e.nature, e.nom ?? "", elementDescription(e));
+    if ((e.nature === "prop" || e.nature === "vfx") && !isCarriedObject(e, brief.personnages)) addElement(e.nature, e.nom ?? "", elementDescription(e), idDe(e));
   }
   for (const p of brief.personnages ?? []) {
     const sheet = readVisual("personnage", p);
@@ -275,7 +265,7 @@ export function candidatsRegistre(brief: Pick<BriefContenu, "personnages" | "lie
       const effects = sortie.filter((c) => c.type === "vfx");
       if (ressemblant("vfx", shortSuffix(slugifyCode(power)), effects)) continue; // the same effect as an element or another power
       if (powerCoveredBy(power, effects.map((c) => c.nom))) continue; // a sentence describing an effect the brief already names
-      addElement("vfx", power, `Pouvoir « ${net(power)} » de ${(p.nom ?? "").trim()} : le phénomène seul`);
+      addElement("vfx", power, `Pouvoir « ${net(power)} » de ${(p.nom ?? "").trim()} : le phénomène seul`, null);
     }
   }
   return sortie;

@@ -515,6 +515,7 @@ async function postSousTacheRegistre(
     suffixe,
     description: entree.asset?.descriptionCanonique ?? "",
     descriptionVide: existant ? !(existant.description ?? "").trim() : false,
+    briefEntreeId: (run.options as { briefEntreeId?: string } | null)?.briefEntreeId ?? null,
     existant: existant
       ? { id: existant.id, code: existant.code, type: existant.type, methodeGeneration: existant.methodeGeneration, deriveDeId: existant.deriveDeId }
       : null,

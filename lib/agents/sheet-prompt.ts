@@ -41,7 +41,7 @@ const stable = (v: unknown): string => {
 };
 
 /** Fingerprint of what feeds the prompt: the asset, its brief entry and the project's style. */
-export function signaturePromptFiche(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements">, cand: Pick<CandidatRegistre, "code" | "type" | "description">, clauseStyle: string): string {
+export function signaturePromptFiche(brief: Pick<BriefContenu, "personnages" | "lieux" | "elements">, cand: Pick<CandidatRegistre, "code" | "type" | "description" | "briefEntreeId">, clauseStyle: string): string {
   const couleurs = couleursValidees(brief, cand);
   const canon = stable({ code: cand.code, description: cand.description, details: detailsDuBrief(brief, cand), style: clauseStyle, ...(couleurs ? { couleurs } : {}) });
   return createHash("sha1").update(canon).digest("hex").slice(0, 16);

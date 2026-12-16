@@ -279,6 +279,9 @@ export const assets = pgTable("assets", {
   // no more `statut` or `critique` column. A file replaced by an adopted generation goes back to false.
   valide: boolean("valide").notNull().default(false),
   deriveDeId: integer("derive_de_id"),
+  // The brief entry (`personnages` / `lieux` / `elements`) this asset was created from: its `id`, kept for life (ADR 0003). The link
+  // never goes through a name again (a renamed entry keeps its asset). null = no entry (created by hand, a state like `CHAR_x_agee`, a power).
+  briefEntreeId: uuid("brief_entree_id"),
 }, (table) => [
   unique().on(table.projectId, table.code),
 ]);

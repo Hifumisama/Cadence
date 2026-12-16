@@ -49,7 +49,7 @@ async function briefUtilisable(db: Db, projectId: number) {
 export async function lirePersonnagesAffiche(db: Db, projectId: number, personnages?: { nom: string }[]) {
   const brief = personnages ? null : await lireBriefDuProjet(db, projectId);
   const lignes = await db
-    .select({ id: assets.id, code: assets.code, label: assets.label, type: assets.type, description: assets.description, fichier: assets.fichier })
+    .select({ id: assets.id, code: assets.code, label: assets.label, type: assets.type, description: assets.description, fichier: assets.fichier, briefEntreeId: assets.briefEntreeId })
     .from(assets)
     .where(and(eq(assets.projectId, projectId), eq(assets.type, "personnage"), isNull(assets.deriveDeId), horsAffiches))
     .orderBy(assets.code);
@@ -59,6 +59,7 @@ export async function lirePersonnagesAffiche(db: Db, projectId: number, personna
     libelle: libelleAsset(a),
     description: a.description ?? "",
     fichier: a.fichier,
+    briefEntreeId: a.briefEntreeId,
     aImage: imageActuelle({ id: 0, code: a.code, type: "personnage", fichier: a.fichier }) != null,
   }));
   const choix = personnagesAffiche(personnages ?? (brief && brief.statut !== "partiel" ? brief.contenu.personnages : []), registre);

@@ -5,6 +5,7 @@ import { chargerSkill } from "../llm/skills";
 import { fusionnerPartielDansBrouillon } from "./brief";
 import { extraitsBrief } from "./context";
 import { detailsDuBrief, withoutScreenData } from "./registry";
+import { withEntryIds } from "./brief-entry-ids";
 import { briefVersFiche, entreeNotes, ficheVersBrief, type Fiche } from "./sheet";
 import { decideOthers, decideSkip, decideSkipAll, decideValidation } from "./sheet-actions";
 import type { BriefContenu, MessageConversation } from "./types";
@@ -93,11 +94,10 @@ test("notes : deux écritures d'une fiche validée n'en font qu'une, et elle ne 
 });
 
 test("concept-artist : ni hex ni repère dans l'entrée ciblée comme dans l'extrait ; les pouvoirs passent (le concept artist décide de les montrer)", () => {
-  const brief = ficheVersBrief(validated().fiche, "T").contenu;
-  brief.lieux = [{ nom: "La grotte", description: "Roche #223344", aspect: { nuancier: [{ nom: "Ocre", hex: "#c8862f" }] } }];
+  const brief: BriefContenu = withEntryIds({ ...ficheVersBrief(validated().fiche, "T").contenu, lieux: [{ nom: "La grotte", description: "Roche #223344", aspect: { nuancier: [{ nom: "Ocre", hex: "#c8862f" }] } }] });
   const { extrait } = extraitsBrief(brief);
   assert.match(JSON.stringify(extrait), /Onde de feu/, "l'entrée de l'inventaire garde les pouvoirs");
-  const sent = JSON.stringify([withoutScreenData(extrait), detailsDuBrief(brief, { code: "CHAR_lion_argent", type: "personnage" }), detailsDuBrief(brief, { code: "DEC_la_grotte", type: "decor" })]);
+  const sent = JSON.stringify([withoutScreenData(extrait), detailsDuBrief(brief, { type: "personnage", briefEntreeId: brief.personnages[0]!.id }), detailsDuBrief(brief, { type: "decor", briefEntreeId: brief.lieux[0]!.id })]);
   assert.doesNotMatch(sent, /#[0-9a-f]{6}|repere/i);
   assert.match(sent, /Onde de feu/);
   assert.match(sent, /anthracite/);

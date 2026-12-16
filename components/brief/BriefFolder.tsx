@@ -8,7 +8,6 @@ import Link from "next/link";
 import { Icone } from "@/components/ui/Icon";
 import { AfficheFilm } from "./FilmPoster";
 import { ResumeFilm } from "./FilmSummary";
-import { construireCode, slugifyCode } from "@/lib/assets/assetCode";
 import { urlMiniature } from "@/lib/thumbnails";
 import { SECTIONS_BRIEF, type VueBrief } from "@/lib/agents/types";
 import { EditeurBrief } from "./BriefEditor";
@@ -19,7 +18,7 @@ import { memeEdition, type Edition } from "./types";
 type Objet = Record<string, unknown>;
 
 /** A character or a set from the registry, as the brief shows it (read-only). */
-export type EntreeRegistre = { code: string; type: "personnage" | "decor"; description: string; src: string | null };
+export type EntreeRegistre = { code: string; type: "personnage" | "decor"; briefEntreeId: string | null; description: string; src: string | null };
 
 /** « DEC_le_monde_de_l_avatar » → « Le monde de l avatar »: the readable name of an asset the brief does not know. */
 const nomDepuisCode = (code: string): string => {
@@ -113,9 +112,10 @@ export function BriefDossier({
   // The registry prevails as soon as it exists: locations = sets, characters = registry characters (the brief only keeps what it adds: role, voice…).
   const decors = registre.filter((a) => a.type === "decor");
   const persosRegistre = registre.filter((a) => a.type === "personnage");
-  const codePerso = (p: Objet) => construireCode("personnage", slugifyCode(texte(p.nom)));
-  const briefParCode = new Map(personnages.map((p, i) => [codePerso(p), { p, i }] as const));
-  const apparies = new Set(persosRegistre.filter((a) => briefParCode.has(a.code)).map((a) => briefParCode.get(a.code)!.i));
+  // A registry character shows its brief entry: the one whose id it keeps (ADR 0003), never found again by its name.
+  const briefParId = new Map(personnages.flatMap((p, i) => (typeof p.id === "string" ? [[p.id, { p, i }] as const] : [])));
+  const entreeDe = (a: EntreeRegistre) => (a.briefEntreeId ? briefParId.get(a.briefEntreeId) : undefined);
+  const apparies = new Set(persosRegistre.flatMap((a) => { const e = entreeDe(a); return e ? [e.i] : []; }));
   const lieuxViaRegistre = decors.length > 0;
   const persosViaRegistre = persosRegistre.length > 0;
 
@@ -274,7 +274,7 @@ export function BriefDossier({
             {personnages.length === 0 && !persosViaRegistre && !enCours(E("personnages", 0)) ? <p className="bf-vide">Aucun personnage dans le brief.</p> : null}
             <div className="bf-grille">
               {persosRegistre.map((a) => {
-                const lie = briefParCode.get(a.code)?.p;
+                const lie = entreeDe(a)?.p;
                 return carteRegistre(a, lie ? texte(lie.nom) || nomDepuisCode(a.code) : nomDepuisCode(a.code), lie && texte(lie.role) ? <p className="bf-registre-role">{texte(lie.role)}</p> : undefined);
               })}
               {personnages.map((p, i) =>

@@ -153,6 +153,8 @@ type Visual<V> = Omit<V, "nom" | "resume">;
 /** A brief character. `age` and `apparence` are mandatory for any new brief (they feed the image
  * AND the voice); they stay optional here for briefs written before. */
 export type PersonnageBrief = {
+  /** Set by the code, kept for life (ADR 0003): what an asset's `brief_entree_id` points to. Never written by a model. */
+  id?: string;
   nom: string;
   role: string;
   reconnaissable: string;
@@ -189,6 +191,8 @@ type TenueBrief = {
 };
 
 type LieuBrief = {
+  /** Set by the code, kept for life (ADR 0003): what an asset's `brief_entree_id` points to. Never written by a model. */
+  id?: string;
   nom: string;
   description: string;
   /** The place's look (optional): light and time of day, materials, palette, ambiance. */
@@ -200,6 +204,8 @@ type LieuBrief = {
 
 /** A visual effect (`vfx`) or an object that matters on screen (`prop`), like the asset types of the same name. */
 type ElementBrief = {
+  /** Set by the code, kept for life (ADR 0003): what an asset's `brief_entree_id` points to. Never written by a model. */
+  id?: string;
   nom: string;
   nature: "vfx" | "prop";
   description: string;

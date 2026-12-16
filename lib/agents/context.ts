@@ -147,7 +147,7 @@ export async function entreePromptAsset(db: Db, projectId: number, assetId: numb
 export async function entreePromptAssetCandidat(
   db: Db,
   projectId: number,
-  cand: { code: string; type: string; description: string; existantId: number | null },
+  cand: { code: string; type: string; description: string; existantId: number | null; briefEntreeId: string | null },
   consigne: string,
   retour?: string,
   /** The brief to read instead of the stored one: during the interview, the one built from the notes sheet (sheet-prompt-db.ts). */

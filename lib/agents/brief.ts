@@ -1,5 +1,6 @@
 import schemaBrief from "./brief-schema.json";
 import { keepValidatedEntries } from "./sheet-values";
+import { withoutEntryIds } from "./brief-entry-ids";
 import { SECTIONS_BRIEF, type BriefContenu, type CleSectionBrief, type SectionBrief, type StatutChamp } from "./types";
 
 /** The brief — pure functions (no database or disk access): from the interview's sheet (`notes-entretien`) to the content +
@@ -189,11 +190,11 @@ export function fusionnerPartielDansBrouillon(
 
 export type DifferenceSection = { cle: CleSectionBrief; avant: unknown; apres: unknown };
 
-/** The sections that differ between two briefs (`avant` null = no brief). */
+/** The sections that differ between two briefs (`avant` null = no brief). The entries' ids are not a difference (one side may not carry them yet). */
 export function diffSections(avant: BriefContenu | null, apres: BriefContenu): DifferenceSection[] {
   const a = (avant ?? {}) as unknown as Record<string, unknown>;
   const b = apres as unknown as Record<string, unknown>;
-  return SECTIONS_BRIEF.filter((s) => b[s.cle] !== undefined && !egal(a[s.cle], b[s.cle])).map((s) => ({
+  return SECTIONS_BRIEF.filter((s) => b[s.cle] !== undefined && !egal(withoutEntryIds(a[s.cle]), withoutEntryIds(b[s.cle]))).map((s) => ({
     cle: s.cle,
     avant: a[s.cle] ?? null,
     apres: b[s.cle],

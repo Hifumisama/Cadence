@@ -52,7 +52,7 @@ async function chargerDonneesReferencesPlan(db: Db, planId: number): Promise<Don
   const [scene] = p.sceneId == null ? [] : await db.select({ titre: scenes.titre, ambiance: scenes.ambiance }).from(scenes).where(eq(scenes.id, p.sceneId));
 
   const registre = await db
-    .select({ id: assets.id, code: assets.code, type: assets.type, label: assets.label, description: assets.description, fichier: assets.fichier, deriveDeId: assets.deriveDeId })
+    .select({ id: assets.id, code: assets.code, type: assets.type, label: assets.label, description: assets.description, fichier: assets.fichier, deriveDeId: assets.deriveDeId, briefEntreeId: assets.briefEntreeId })
     .from(assets)
     .where(and(eq(assets.projectId, p.projectId), horsAffiches))
     .orderBy(asc(assets.code));

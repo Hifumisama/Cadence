@@ -140,10 +140,10 @@ function normaliser(s: string): string {
 /** At most this many characters on a poster, each with its sheet as a reference. */
 const MAX_PERSONNAGES_AFFICHE = 3;
 
-/** The characters of a poster, in the brief's order (it says which ones count): each is the registry asset that bears its code, or else
- * its name in the code or the description. Without any match, the first character asset that has an image: better a known face than none. */
-export function personnagesAffiche<A extends { code: string; description: string; aImage: boolean }>(
-  personnagesBrief: { nom: string }[],
+/** The characters of a poster, in the brief's order (it says which ones count): each is the registry asset that keeps its entry's id
+ * (ADR 0003), or else the one that bears its code, or else its name in the code or the description (a list given by name, poster-clap). Without any match, the first character asset that has an image: better a known face than none. */
+export function personnagesAffiche<A extends { code: string; description: string; aImage: boolean; briefEntreeId?: string | null }>(
+  personnagesBrief: { id?: string; nom: string }[],
   personnagesRegistre: A[],
 ): { nom: string | null; asset: A }[] {
   const pris = new Set<A>();
@@ -155,6 +155,7 @@ export function personnagesAffiche<A extends { code: string; description: string
     const libres = personnagesRegistre.filter((a) => !pris.has(a));
     const code = normaliser(construireCode("personnage", p.nom));
     const trouve =
+      (p.id ? libres.find((a) => a.briefEntreeId === p.id) : undefined) ??
       libres.find((a) => normaliser(a.code) === code) ??
       libres.find((a) => {
         const texte = normaliser(`${a.code} ${a.description}`);

@@ -7,6 +7,8 @@ import { listerStyles } from "../../styles/styles-db";
 import type { ChangementBrut } from "../changes";
 import type { BriefContenu, StatutChamp } from "../types";
 import { synchroniserClauseStyle } from "../brief-db";
+import { attachAssetsToBrief } from "../brief-asset-links-db";
+import { sectionWithEntryIds, withEntryIds, withoutEntryIds } from "../brief-entry-ids";
 import { apres, REFUS_SUPPRESSION, type Applicateur } from "./common";
 
 /** `brief` target: `cibleRef` = « * » (the whole brief, creation) or a section key.
@@ -24,7 +26,8 @@ export const applicateurBrief: Applicateur = {
     const [existant] = await db.select().from(briefs).where(eq(briefs.projectId, ctx.projectId));
     const avertissements = [...(ch.avertissements ?? [])];
     if (ch.cibleRef === "*") {
-      sortie.avant = existant ? { contenu: existant.contenu } : null;
+      // Shown next to the model's version, which has no ids: compared without them (`withoutEntryIds`).
+      sortie.avant = existant ? { contenu: withoutEntryIds(existant.contenu) } : null;
       if (existant?.statut === "valide") {
         sortie.operation = "modifier";
         sortie.ecrase = "Le brief validé du projet sera remplacé en entier.";
@@ -33,7 +36,7 @@ export const applicateurBrief: Applicateur = {
     } else if (ch.cibleRef && estCleSection(ch.cibleRef)) {
       if (!existant) return { ...sortie, refuseRaison: "Aucun brief à modifier : crée-le d'abord." };
       const contenu = existant.contenu as Record<string, unknown>;
-      sortie.avant = contenu[ch.cibleRef] ?? null;
+      sortie.avant = withoutEntryIds(contenu[ch.cibleRef] ?? null);
       const statuts = existant.statuts as Record<string, StatutChamp>;
       if (existant.statut === "valide" && statuts[ch.cibleRef] === "fourni") {
         sortie.ecrase = `La section « ${ch.cibleRef} », posée par toi, sera remplacée.`;
@@ -66,6 +69,8 @@ export const applicateurBrief: Applicateur = {
         const choisi = resoudreStyle(conception, await listerStyles());
         if (choisi.ok) contenu = retablirStyleDuCode(contenu, { clause: choisi.style.clause, promptImage: choisi.style.promptImage });
       }
+      // The model never writes the entries' ids: a rewritten entry takes back the one of the entry it replaces (its asset follows it).
+      contenu = withEntryIds(contenu, precedent?.contenu);
       const statuts = (a.statuts ?? {}) as Record<string, StatutChamp>;
       await tx
         .insert(briefs)
@@ -75,6 +80,7 @@ export const applicateurBrief: Applicateur = {
           set: { statut: "valide", contenu, statuts, version: sql`${briefs.version} + 1`, updatedAt: maintenant },
         });
       await synchroniserClauseStyle(tx, ctx.projectId);
+      await attachAssetsToBrief(tx, ctx.projectId);
       return;
     }
     const [existant] = await tx.select().from(briefs).where(eq(briefs.projectId, ctx.projectId));
@@ -84,12 +90,13 @@ export const applicateurBrief: Applicateur = {
     await tx
       .update(briefs)
       .set({
-        contenu: { ...(existant.contenu as Record<string, unknown>), [cle]: a.valeur },
+        contenu: { ...(existant.contenu as Record<string, unknown>), [cle]: sectionWithEntryIds(cle, a.valeur, (existant.contenu as Record<string, unknown>)[cle]) },
         statuts: { ...(existant.statuts as Record<string, StatutChamp>), [cle]: statut },
         version: existant.version + 1,
         updatedAt: maintenant,
       })
       .where(eq(briefs.id, existant.id));
     await synchroniserClauseStyle(tx, ctx.projectId); // the project's style clause follows the brief
+    await attachAssetsToBrief(tx, ctx.projectId);
   },
 };

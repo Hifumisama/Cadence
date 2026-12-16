@@ -4,6 +4,7 @@
 
 import { DEPENDANCES_CHANGEMENT, REQUIS, fichePourAgent, demandeAuScenariste, essentielsManquants, libelleDetail, minMessagesFiche, momentsDeFiche, momentsRequis, momentsTranches, premierMessageGrosBloc, suppositions, valeurVide, type ChangementFiche, type Fiche } from "./sheet";
 import { SECTIONS_BRIEF } from "./types";
+import { withoutEntryIds } from "./brief-entry-ids";
 import { synopsisDejaValide } from "./chat-synopsis";
 import type { SentMessage } from "./card-messages";
 import { compactValues, expectedSheet, type ExpectedSheet, type SheetMessage } from "./sheet-flow";
@@ -21,9 +22,9 @@ export function messagesPourLlm(messages: MessageLlm[]): MessageLlm[] {
 }
 
 /** Compact serialization of the sheet (one-line JSON: the model re-reads it, it does not copy it word for word). The hex values of a
- * validated sheet's colours (they carry a `role`) are for the screen only: left out. */
+ * validated sheet's colours (they carry a `role`) are for the screen only: left out, like the brief entries' ids (a sheet rebuilt from a draft carries them). */
 const brouillonEnTexte = (o: unknown): string =>
-  JSON.stringify(o, (_key, v: unknown) => {
+  JSON.stringify(withoutEntryIds(o), (_key, v: unknown) => {
     if (!v || typeof v !== "object" || !("hex" in v) || !("role" in v)) return v;
     const { hex: _hex, ...rest } = v as Record<string, unknown>;
     return rest;

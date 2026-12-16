@@ -26,6 +26,7 @@ const colonnes = {
   fichier: assets.fichier,
   fichierAt: assets.fichierAt,
   valide: assets.valide,
+  briefEntreeId: assets.briefEntreeId,
 };
 
 /** After an asset is validated: posts the task, unless this image was already described. Never blocks, never throws into the validation. */

@@ -2,13 +2,14 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db";
 import { assets, briefs } from "../../db/schema";
 import type { BriefContenu } from "../agents/types";
+import { withEntryIds } from "../agents/brief-entry-ids";
 import { appliquerFiche } from "./identity-sheet-apply";
 import { lireFiche, situerPersonnage, type CleChamp, type FicheIdentite } from "./identity-sheet";
 
 /** The identity sheet of a character, with the database (rules in identity-sheet.ts and identity-sheet-apply.ts). */
 
 /** The sheet of an asset read from its brief entry, or null when the asset has none (created by hand, or not a character): no sheet then. */
-export async function lireFicheDeAsset(projectId: number, asset: { code: string; type: string }): Promise<FicheIdentite | null> {
+export async function lireFicheDeAsset(projectId: number, asset: { type: string; briefEntreeId: string | null }): Promise<FicheIdentite | null> {
   if (asset.type !== "personnage") return null;
   const [brief] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
   const lieu = situerPersonnage(brief?.contenu, asset);
@@ -28,7 +29,7 @@ export async function enregistrerFicheDeAsset(assetId: number, base: FicheIdenti
     const resultat = appliquerFiche(brief.contenu as BriefContenu, asset, base, nouvelle);
     if (!resultat.ok) return resultat;
     if (resultat.champs.length === 0) return { ok: true, champs: [], invalidee: false, descriptionReecrite: false };
-    await tx.update(briefs).set({ contenu: resultat.contenu, version: brief.version + 1, updatedAt: new Date() }).where(eq(briefs.id, brief.id));
+    await tx.update(briefs).set({ contenu: withEntryIds(resultat.contenu, brief.contenu), version: brief.version + 1, updatedAt: new Date() }).where(eq(briefs.id, brief.id));
     const miseAJour: Partial<typeof assets.$inferInsert> = {};
     if (resultat.description !== null) miseAJour.description = resultat.description;
     if (resultat.invaliderImage) miseAJour.valide = false;
