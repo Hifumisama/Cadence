@@ -29,6 +29,8 @@ uniquement (statuts, validation).
 - **Pas de versionnage d'assets.** Une retouche remplace le nœud. Pas de suffixe `_v2`.
 - **ComfyUI déterministe au 1er pass** : même seed + prompt + refs = même résultat. La seed se fixe dans le
   JSON d'appel API.
+- **Liens par identifiant** (ADR 0003) : une entité se retrouve par son id, jamais par un nom ou un libellé
+  (ni en reconstruisant un code depuis un nom). Seule exception : résoudre une fois la sortie d'un LLM, puis stocker l'id.
 - **Migrations** : ne jamais ajouter puis utiliser une valeur d'enum Postgres dans des migrations qui peuvent
   être jouées en un seul lot sur une base neuve.
 

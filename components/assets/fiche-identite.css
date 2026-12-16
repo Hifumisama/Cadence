@@ -160,7 +160,8 @@
 }
 .fa .fi-grille {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  /* At most 3 blocks per row: a column is never narrower than a third of the row (minus the 2 gaps). */
+  grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - 32px) / 3)), 1fr));
   gap: 16px;
   align-items: start;
 }
