@@ -1,6 +1,6 @@
 import { normaliserNuancier } from "../agents/palette";
 import { PALETTE_ROLES } from "../agents/visual-sheet";
-import { construireCode, slugifyCode } from "./assetCode";
+import { findBriefEntry, type BriefEntryRef } from "../agents/brief-entry-ids";
 
 /** The identity sheet of a character (2026-12-16, ticket 05): what the interview fixed (age, look, outfit, bearing, voice, recognisable trait,
  * colours), read from the character's brief entry and shown on the asset page. The brief entry is the SOURCE; the mini sheet (`visuel`) and the
@@ -122,16 +122,11 @@ export function composerApparence(f: Pick<FicheIdentite, "sexe" | "silhouette" |
     .join(" ");
 }
 
-/** The entry of the brief a character asset comes from: the one whose name builds the asset's code (as the registry does). */
-export function situerPersonnage(contenu: unknown, asset: { code: string; type: string }): { index: number; entree: Record<string, unknown> } | null {
+/** The entry of the brief a character asset comes from: the one whose id it keeps (`assets.brief_entree_id`, ADR 0003), renamed or not. */
+export function situerPersonnage(contenu: unknown, asset: BriefEntryRef): { index: number; entree: Record<string, unknown> } | null {
   if (asset.type !== "personnage") return null;
-  const liste = record(contenu).personnages;
-  if (!Array.isArray(liste)) return null;
-  const index = liste.findIndex((e) => {
-    const nom = texte(record(e).nom);
-    return !!slugifyCode(nom) && construireCode("personnage", nom) === asset.code;
-  });
-  return index < 0 ? null : { index, entree: record(liste[index]) };
+  const found = findBriefEntry(contenu, asset);
+  return found ? { index: found.index, entree: found.entree } : null;
 }
 
 const NATURES_CONNUES: readonly string[] = NATURES.map((n) => n.valeur);

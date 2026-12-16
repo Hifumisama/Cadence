@@ -115,46 +115,68 @@ test("candidatsRegistre : la tenue et l'aspect des lieux notés à l'entretien r
 
 // --- brief details passed to concept-artist (2026-11-08) ---
 
+const ID_IRIS = "a0000000-0000-4000-8000-000000000001";
+const ID_TEMPLE = "a0000000-0000-4000-8000-000000000002";
+const ID_SOUFFLE = "a0000000-0000-4000-8000-000000000003";
+const ID_LANTERNE = "a0000000-0000-4000-8000-000000000004";
 const briefDetaille = {
-  personnages: [{ nom: "Iris", role: "narratrice", reconnaissable: "un collier", tenue: { coupe: "tunique longue", statut: "incertain" as const } }],
-  lieux: [{ nom: "Le temple", description: "Un temple perché.", aspect: { lumiere: "aube rose", statut: "deduit" as const } }],
+  personnages: [{ id: ID_IRIS, nom: "Iris", role: "narratrice", reconnaissable: "un collier", tenue: { coupe: "tunique longue", statut: "incertain" as const } }],
+  lieux: [{ id: ID_TEMPLE, nom: "Le temple", description: "Un temple perché.", aspect: { lumiere: "aube rose", statut: "deduit" as const } }],
   elements: [
-    { nom: "Le souffle de vent d'Iris", nature: "vfx" as const, description: "Un tourbillon d'air", couleur: "bleu pâle", statut: "fourni" as const },
-    { nom: "La lanterne de cuivre", nature: "prop" as const, description: "Une lanterne", ampleur: "tient dans la main" },
+    { id: ID_SOUFFLE, nom: "Le souffle de vent d'Iris", nature: "vfx" as const, description: "Un tourbillon d'air", couleur: "bleu pâle", statut: "fourni" as const },
+    { id: ID_LANTERNE, nom: "La lanterne de cuivre", nature: "prop" as const, description: "Une lanterne", ampleur: "tient dans la main" },
   ],
 };
 
-test("detailsDuBrief : le personnage et le lieu de même code, avec leur tenue / aspect et leur statut", () => {
-  const p = detailsDuBrief(briefDetaille, { code: "CHAR_iris", type: "personnage" });
+test("detailsDuBrief : l'entrée dont l'asset garde l'id, avec sa tenue / son aspect et leur statut, sans son id", () => {
+  const p = detailsDuBrief(briefDetaille, { type: "personnage", briefEntreeId: ID_IRIS });
   assert.equal(p?.section, "personnages");
   assert.equal(p?.section === "personnages" ? p.entree.tenue?.statut : null, "incertain");
+  assert.equal((p?.entree as { id?: string }).id, undefined, "l'id ne va pas au modèle");
   assert.equal(libelleDetailsDuBrief(p!), "Brief · Iris : tenue (incertain)");
-  const l = detailsDuBrief(briefDetaille, { code: "DEC_le_temple", type: "decor" });
+  const l = detailsDuBrief(briefDetaille, { type: "decor", briefEntreeId: ID_TEMPLE });
   assert.equal(l?.section, "lieux");
   assert.equal(libelleDetailsDuBrief(l!), "Brief · Le temple : aspect (déduit)");
 });
 
-test("detailsDuBrief : un état (autre code) n'est pas son sujet ; un autre type ne correspond pas", () => {
-  assert.equal(detailsDuBrief(briefDetaille, { code: "CHAR_iris_agee", type: "personnage" }), null);
-  assert.equal(detailsDuBrief(briefDetaille, { code: "DEC_iris", type: "decor" }), null);
-  assert.equal(detailsDuBrief(null, { code: "CHAR_iris", type: "personnage" }), null);
+test("detailsDuBrief : renommée, l'entrée suit son asset ; sans lien (état, asset fait à la main), rien ; jamais par le nom", () => {
+  const renomme = { ...briefDetaille, personnages: [{ ...briefDetaille.personnages[0]!, nom: "Iris — la conteuse" }] };
+  assert.equal(detailsDuBrief(renomme, { type: "personnage", briefEntreeId: ID_IRIS })?.entree.nom, "Iris — la conteuse");
+  assert.equal(detailsDuBrief(briefDetaille, { type: "personnage", briefEntreeId: null }), null, "un état (CHAR_iris_agee) n'a pas d'entrée");
+  assert.equal(detailsDuBrief(briefDetaille, { type: "decor", briefEntreeId: ID_IRIS }), null, "l'id d'un personnage n'est pas un décor");
+  assert.equal(detailsDuBrief(null, { type: "personnage", briefEntreeId: ID_IRIS }), null);
+  assert.equal(detailsDuBrief(briefDetaille, { code: "CHAR_iris", type: "personnage" } as never), null, "le code ne suffit plus");
 });
 
-test("detailsDuBrief : un prop ou un VFX retrouve son élément par les mots du code, de même nature seulement", () => {
-  const v = detailsDuBrief(briefDetaille, { code: "VFX_souffle_vent", type: "vfx" });
+test("detailsDuBrief : un prop ou un VFX retrouve son élément par son id", () => {
+  const v = detailsDuBrief(briefDetaille, { type: "vfx", briefEntreeId: ID_SOUFFLE });
   assert.equal(v?.section === "elements" ? v.entree.nom : null, "Le souffle de vent d'Iris");
   assert.equal(libelleDetailsDuBrief(v!), "Brief · Le souffle de vent d'Iris : élément");
-  const p = detailsDuBrief(briefDetaille, { code: "PROP_lanterne", type: "prop" });
+  const p = detailsDuBrief(briefDetaille, { type: "prop", briefEntreeId: ID_LANTERNE });
   assert.equal(p?.section === "elements" ? p.entree.nom : null, "La lanterne de cuivre");
-  assert.equal(detailsDuBrief(briefDetaille, { code: "VFX_lanterne", type: "vfx" }), null);
-  assert.equal(detailsDuBrief(briefDetaille, { code: "PROP_epee", type: "prop" }), null);
+  assert.equal(detailsDuBrief(briefDetaille, { type: "prop", briefEntreeId: "a0000000-0000-4000-8000-000000000099" }), null);
 });
 
-test("couleurs validées : la palette de la mini fiche, codes compris ; rien sans fiche ni pour un accessoire", () => {
-  const brief = { personnages: [{ nom: "Maya", visuel: { palette: [{ role: "peau", nom: "cuivre", hex: "#B5745A" }] } }], lieux: [] } as unknown as Parameters<typeof couleursValidees>[0];
-  assert.deepEqual(couleursValidees(brief, { code: "CHAR_maya", type: "personnage" }), [{ role: "peau", nom: "cuivre", hex: "#b5745a" }]);
-  assert.equal(couleursValidees(brief, { code: "CHAR_iris", type: "personnage" }), null);
-  assert.equal(couleursValidees(brief, { code: "CHAR_maya", type: "prop" }), null);
+test("couleurs validées : la palette de la mini fiche de l'entrée liée, codes compris ; rien sans lien ni pour un accessoire", () => {
+  const ID = "a0000000-0000-4000-8000-000000000010";
+  const brief = { personnages: [{ id: ID, nom: "Maya", visuel: { palette: [{ role: "peau", nom: "cuivre", hex: "#B5745A" }] } }], lieux: [] } as unknown as Parameters<typeof couleursValidees>[0];
+  assert.deepEqual(couleursValidees(brief, { type: "personnage", briefEntreeId: ID }), [{ role: "peau", nom: "cuivre", hex: "#b5745a" }]);
+  assert.equal(couleursValidees(brief, { type: "personnage", briefEntreeId: null }), null);
+  assert.equal(couleursValidees(brief, { type: "prop", briefEntreeId: ID }), null);
+});
+
+test("candidatsRegistre : l'entrée renommée garde son asset et son code (projet 88, Naya)", () => {
+  const ID_NAYA = "a0000000-0000-4000-8000-000000000020";
+  const b = { personnages: [{ id: ID_NAYA, nom: "Naya", role: "pilote", reconnaissable: "braise au front" }], lieux: [] };
+  const [naya] = candidatsRegistre(b, [existant({ code: "CHAR_naya_braise_noire", id: 338, briefEntreeId: ID_NAYA, promptGeneration: "A pilot." })]);
+  assert.equal(naya!.code, "CHAR_naya_braise_noire");
+  assert.equal(naya!.existantId, 338);
+  assert.equal(naya!.briefEntreeId, ID_NAYA);
+  assert.equal(naya!.aTraiter, false);
+  assert.equal(naya!.libelle, "Personnage · Naya");
+  const [neuf] = candidatsRegistre(b, []);
+  assert.equal(neuf!.code, "CHAR_naya");
+  assert.equal(neuf!.briefEntreeId, ID_NAYA, "la création gardera l'id de l'entrée");
 });
 
 test("shortSuffix : un code issu d'une phrase est coupé entre deux mots, à 40 caractères au plus (projet 88)", () => {

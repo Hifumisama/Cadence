@@ -155,16 +155,18 @@ export async function genererTraitements(
   return { ok: true, propositionUuid: prop!.uuid, nbSousTaches: sousTaches.length };
 }
 
+const existantsDuRegistre = (projectId: number) =>
+  db
+    .select({ id: assets.id, code: assets.code, type: assets.type, description: assets.description, promptGeneration: assets.promptGeneration, briefEntreeId: assets.briefEntreeId })
+    .from(assets)
+    .where(and(eq(assets.projectId, projectId), horsAffiches));
+
 /** The masters the brief describes (characters, places), with what already exists in the registry.
  * Empty as long as the project has no written brief. */
 export async function candidatsDuProjet(projectId: number): Promise<CandidatRegistre[]> {
   const brief = await lireBriefDuProjet(db, projectId);
   if (!brief || brief.statut === "partiel") return [];
-  const existants = await db
-    .select({ id: assets.id, code: assets.code, type: assets.type, description: assets.description, promptGeneration: assets.promptGeneration })
-    .from(assets)
-    .where(and(eq(assets.projectId, projectId), horsAffiches));
-  return candidatsRegistre(brief.contenu, existants);
+  return candidatsRegistre(brief.contenu, await existantsDuRegistre(projectId));
 }
 
 /** Step 2: "créer le registre d'assets" — ONE batch of `concept-artist` subtasks, one per master of the
@@ -185,7 +187,7 @@ export async function genererRegistre(
 
   // Prompts started at the sheets' validation (sheet-prompt.ts): wait for them, then drop those the brief has moved away from.
   if (await promptFicheEnCours(db, conv.projectId)) return ERR(ATTENTE_PROMPTS_FICHE);
-  if (!options.codes) await retirerAssetsDeFichePerimes(db, conv.projectId, candidatsRegistre(brief.contenu, []));
+  if (!options.codes) await retirerAssetsDeFichePerimes(db, conv.projectId, candidatsRegistre(brief.contenu, await existantsDuRegistre(conv.projectId)));
 
   const candidats = await candidatsDuProjet(conv.projectId);
   if (candidats.length === 0) return ERR("Le brief ne décrit aucun personnage, lieu, objet ni effet : rien à créer.");
@@ -218,7 +220,8 @@ export async function genererRegistre(
       propositionId: propId,
       cleSousTache: cleSousTacheAsset(c.code),
       libelleSousTache: c.libelle,
-      options: e.variante ? { variante: e.variante } : null,
+      // The brief entry the asset is made from: stored on the asset it creates (never shown to the model).
+      options: e.variante || c.briefEntreeId ? { ...(e.variante ? { variante: e.variante } : {}), ...(c.briefEntreeId ? { briefEntreeId: c.briefEntreeId } : {}) } : null,
     });
   }
   const [prop] = await db.select({ uuid: propositions.uuid }).from(propositions).where(eq(propositions.id, propId));

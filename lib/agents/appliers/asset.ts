@@ -7,12 +7,13 @@ import { masterDe } from "../../assets/registry-assets";
 import { libelleDeCreation } from "../../assets/short-labels-db";
 import type { ChangementBrut } from "../changes";
 import { apres, entierRef, REFUS_SUPPRESSION, texte, type Applicateur, type Db } from "./common";
+import { isEntryId } from "../brief-entry-ids";
 
 /** `asset` target: create (code built from the type and a suffix, never typed in full,
  * unique in the project, never a voice: it is created at the voice casting) or modify the description,
  * the generation prompt, the method, the duration of a sound.
  * `apres` (creation) = { type, suffixe, description?, promptGeneration?, methodeGeneration?,
- * deriveDeCode? | deriveDeCle?, dureeSecondes? }; (modification) = only the fields changed, plus `siInchange` (registry step): the texts the
+ * deriveDeCode? | deriveDeCle?, dureeSecondes?, briefEntreeId? (registry: the brief entry it is made from) }; (modification) = only the fields changed, plus `siInchange` (registry step): the texts the
  * task was given; a field that now holds another text was typed since and is not written. */
 
 const CHAMPS_MODIFIABLES = ["description", "promptGeneration", "methodeGeneration"] as const;
@@ -24,6 +25,13 @@ const masterDuParent = (db: Db, id: number) =>
 async function parCode(db: Db, projectId: number, code: string) {
   const [a] = await db.select().from(assets).where(and(eq(assets.projectId, projectId), eq(assets.code, code)));
   return a ?? null;
+}
+
+/** The brief entry a created asset keeps: the one given, unless another asset of the project already keeps it (one asset per entry). */
+async function entreeLibre(db: Db, projectId: number, id: unknown): Promise<string | null> {
+  if (!isEntryId(id)) return null;
+  const [pris] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.projectId, projectId), eq(assets.briefEntreeId, id)));
+  return pris ? null : id;
 }
 
 /** Checks for a creation; returns the reason for a refusal, or the retained code. The parent is an existing
@@ -136,11 +144,13 @@ export const applicateurAsset: Applicateur = {
       if ("erreur" in v) throw new Error(v.erreur);
       const type = texte(a.type)!;
       const methode = texte(a.methodeGeneration);
+      const briefEntreeId = await entreeLibre(tx, ctx.projectId, a.briefEntreeId);
       const [cree] = await tx.insert(assets).values({
         projectId: ctx.projectId,
         code: v.code,
         // The short name the clips' texts use (« Nena »): the references are matched on it (lib/h3ir/references-clip.ts).
-        label: await libelleDeCreation(tx, ctx.projectId, { code: v.code, type }),
+        label: await libelleDeCreation(tx, ctx.projectId, { code: v.code, type, briefEntreeId }),
+        briefEntreeId,
         type,
         description: texte(a.description) ?? null,
         promptGeneration: texte(a.promptGeneration) ?? null,

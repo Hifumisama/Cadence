@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import { briefs, projects } from "../../db/schema";
 import { briefVide, clauseDuBrief, fusionnerPartielDansBrouillon, notesDuBrief, promptImageDuBrief } from "./brief";
 import type { Db } from "./appliers/common";
+import { attachAssetsToBrief } from "./brief-asset-links-db";
+import { withEntryIds } from "./brief-entry-ids";
 import type { BriefContenu, StatutChamp } from "./types";
 
 /** The brief is the SINGLE SOURCE of the project's style clause and notes (2026-10-02,
@@ -31,14 +33,17 @@ export async function creerBriefPartiel(db: Db, projectId: number): Promise<void
 
 /** Writes the DRAFT brief of a project (never over a validated brief). A partial brief (style, notes… set by hand):
  * what the user set wins over what the agent wrote. Used for the draft coming from the interview's
- * notes sheet, as soon as it is complete. */
+ * notes sheet, as soon as it is complete. The entries keep the ids of the draft they replace (`withEntryIds`), and the assets the mini
+ * sheets created before the draft existed are attached to their entry. */
 export async function ecrireBrouillon(db: Db, projectId: number, genere: { contenu: BriefContenu; statuts: Record<string, StatutChamp> }): Promise<void> {
   const [existant] = await db.select().from(briefs).where(eq(briefs.projectId, projectId));
   if (existant?.statut === "valide") throw new Error("Le projet a déjà un brief validé : le brouillon n'a pas été écrit par-dessus.");
-  const { contenu, statuts } =
+  const fusionne =
     existant?.statut === "partiel"
       ? fusionnerPartielDansBrouillon(genere, { contenu: existant.contenu as BriefContenu, statuts: existant.statuts as Record<string, StatutChamp> })
       : genere;
+  const statuts = fusionne.statuts;
+  const contenu = withEntryIds(fusionne.contenu, existant?.contenu);
   if (existant) {
     await db
       .update(briefs)
@@ -47,4 +52,5 @@ export async function ecrireBrouillon(db: Db, projectId: number, genere: { conte
   } else {
     await db.insert(briefs).values({ projectId, statut: "brouillon", source: "conversation", contenu, statuts });
   }
+  await attachAssetsToBrief(db, projectId);
 }

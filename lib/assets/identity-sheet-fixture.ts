@@ -1,5 +1,6 @@
 /** The shape of Amp's entry (project 88, 2026-12-16), including its contradictions: age 19 against 15-16, long hair against short. */
 export const AMP = {
+  id: "88000000-0000-4000-8000-000000000337",
   nom: "Amp",
   role: "Héroïne et narratrice",
   age: "Jeune adulte de dix-neuf ans",

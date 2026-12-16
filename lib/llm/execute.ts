@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { corpsPourSkill, creerFournisseur, maxTokensPourSkill, modelePourSkill, type Env } from "./config";
+import { llmJson } from "../agents/brief-entry-ids";
 import { chargerSkill } from "./skills";
 import { enregistrerTrace, type EnregistreurTrace, type StatutTrace, type TraceAEnregistrer } from "./traces";
 import { valider } from "./validation";
@@ -52,12 +53,12 @@ export type ResultatSkill = {
   skill: { nom: string; caracteres: number; jetonsEstimes: number };
 };
 
-/** An input can be a text, an object (serialized as readable JSON) or a conversation already in messages — whose content can be mixed (text + images,
+/** An input can be a text, an object (serialized as readable JSON, without the brief entries' ids: `llmJson`) or a conversation already in messages — whose content can be mixed (text + images,
  * see `PartieContenu`): this is the route for a contact sheet of thumbnails. */
 export function versMessages(entree: string | object | MessageLlm[]): MessageLlm[] {
   if (typeof entree === "string") return [{ role: "user", content: entree }];
   if (Array.isArray(entree)) return entree as MessageLlm[];
-  return [{ role: "user", content: JSON.stringify(entree) }];
+  return [{ role: "user", content: llmJson(entree) }];
 }
 
 export function messageDeRenvoi(erreurs: string[]): string {

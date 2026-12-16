@@ -4,10 +4,11 @@ import { choisirReferences, type CandidatReference } from "../h3ir/references-cl
 import { keepTypedTexts } from "./appliers/asset";
 import { construireEntreeReferencesPlan, problemesReferencesPlan } from "./references-clip";
 import { candidatsRegistre, detailsDuBrief, isCarriedObject } from "./registry";
+import { withEntryIds } from "./brief-entry-ids";
 import type { BriefContenu } from "./types";
 
 const sheet = { resume: "r", nom: "Maya", nature: "humanoide", age: "20 ans", genre: "femme", silhouette: "fine", visage: "rond", cheveux: "roux", tenue: { pieces: [{ piece: "veste", role: "principale" }], matieres: "lin" }, accessoires: ["bâton de marche en frêne"], signe: "cicatrice", pouvoirs: ["Danse des lames", "Souffle de vent"], palette: [{ role: "principale", nom: "rouge", hex: "#aa0000" }] };
-const brief = {
+const brief = withEntryIds({
   personnages: [{ nom: "Maya", role: "r", reconnaissable: "x", tenue: { accessoires: "lunettes rondes, gants" }, visuel: sheet }],
   lieux: [],
   elements: [
@@ -15,7 +16,7 @@ const brief = {
     { nom: "Le souffle de vent de Maya", nature: "vfx", description: "Un vent pâle" },
     { nom: "Les lunettes de Maya", nature: "prop", description: "x" },
   ],
-} as unknown as BriefContenu;
+}) as unknown as BriefContenu;
 
 test("registre : objets et effets du brief, un VFX par pouvoir, sans doublon ni objet porté en permanence", () => {
   const c = candidatsRegistre(brief, []);

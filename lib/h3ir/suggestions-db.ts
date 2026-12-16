@@ -44,7 +44,7 @@ export async function creerAssetSuggere(db: Db, planId: number, code: string): P
       deriveDeId = await masterDe(parent.id, async (x) => (await db.select({ p: assets.deriveDeId }).from(assets).where(eq(assets.id, x)))[0]?.p ?? null);
     }
   }
-  const label = await libelleDeCreation(db, p.projectId, s);
+  const label = await libelleDeCreation(db, p.projectId, { ...s, briefEntreeId: null }); // a clip's suggestion has no brief entry
   const cree = await db
     .insert(assets)
     .values({ projectId: p.projectId, code: s.code, type: s.type, label, description: s.description || null, methodeGeneration: deriveDeId ? null : "generation", deriveDeId })

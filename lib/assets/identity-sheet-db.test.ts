@@ -9,7 +9,7 @@ import { lireFiche } from "./identity-sheet";
 import { AMP } from "./identity-sheet-fixture";
 
 const ligne = (table: PgTable, donnees: Record<string, unknown>) => Object.keys(getTableColumns(table)).map((cle) => donnees[cle] ?? null);
-const ligneAsset = ligne(assets, { id: 337, projectId: 88, code: "CHAR_amp", label: "Amp", type: "personnage", description: "Vieille description 15-16 ans.", methodeGeneration: "generation", fichier: "88/CHAR_amp.png", fichierAt: new Date("2026-12-15T10:00:00Z"), valide: true });
+const ligneAsset = ligne(assets, { id: 337, projectId: 88, code: "CHAR_amp", label: "Amp", type: "personnage", description: "Vieille description 15-16 ans.", methodeGeneration: "generation", fichier: "88/CHAR_amp.png", fichierAt: new Date("2026-12-15T10:00:00Z"), valide: true, briefEntreeId: AMP.id });
 const ligneBrief = ligne(briefs, { id: 5, projectId: 88, statut: "valide", source: "conversation", contenu: { titre: "Flammes", personnages: [AMP], lieux: [], style: { nom: "CGI", clause: "x" } }, statuts: {}, version: 3 });
 
 function simuler(t: TestContext) {

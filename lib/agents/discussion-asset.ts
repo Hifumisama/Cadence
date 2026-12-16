@@ -12,7 +12,7 @@ import { formatParDefaut } from "../assets/asset-generation";
 import { poserGeneration } from "../assets/generation-launch";
 import { MEDIA_ROOT, cheminAssetMedia, cheminGenerationMedia, cheminSourceImportMedia, estImage } from "../media";
 import { entreePromptAsset } from "./context";
-import { detailsDuBrief } from "./registry";
+import { findBriefEntry, withEntryIds, type BriefEntryRef } from "./brief-entry-ids";
 import { historiqueDiscussion } from "./discussion-plan";
 import { champsBriefActuels, champsBriefDe, traiterSortieAsset, type ChampBrief, type PropositionAsset } from "./discussion-asset-output";
 import type { ContexteTourDiscussion } from "./discussion-output";
@@ -76,13 +76,9 @@ const resumeCarte = (c: CarteAsset) => ({
 
 // --- the asset's state --------------------------------------------------------
 
-/** Where the asset's brief entry lives in the stored brief. */
-function situerEntreeBrief(contenu: BriefContenu | null, asset: { code: string; type: string }) {
-  const details = contenu ? detailsDuBrief(contenu, asset) : null;
-  if (!contenu || !details) return null;
-  const liste = (contenu[details.section] ?? []) as { nom?: string }[];
-  const index = liste.findIndex((e) => e.nom === details.entree.nom);
-  return index < 0 ? null : { section: details.section, index, entree: liste[index]! };
+/** Where the asset's brief entry lives in the stored brief: the entry whose id the asset keeps (`findBriefEntry`, ADR 0003). */
+function situerEntreeBrief(contenu: BriefContenu | null, asset: BriefEntryRef) {
+  return contenu ? findBriefEntry(contenu, asset) : null;
 }
 
 /** The asset, its brief entry and the fields a card is checked against. `verrou`: lock the rows (accepting). */
@@ -308,7 +304,7 @@ export async function accepterCarteAsset(uuid: string, carteId: string, champsCo
         const liste = [...((courant.contenu[section] ?? []) as Record<string, unknown>[])];
         liste[index] = { ...liste[index], ...Object.fromEntries(corrections.map((b) => [b.champ, b.valeur])) };
         await tx.update(briefs).set({
-          contenu: { ...(courant.brief.contenu as Record<string, unknown>), [section]: liste },
+          contenu: withEntryIds({ ...(courant.brief.contenu as Record<string, unknown>), [section]: liste }, courant.brief.contenu),
           version: courant.brief.version + 1,
           updatedAt: new Date(),
         }).where(eq(briefs.id, courant.brief.id));

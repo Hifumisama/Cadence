@@ -8,7 +8,7 @@ import { calculerAuFilm, type CasePlan } from "./appearances";
 export async function lireAuFilm(
   projectId: number,
   episodeId: number,
-  asset: { id: number; code: string; label: string | null },
+  asset: { id: number; code: string; label: string | null; briefEntreeId: string | null },
   perimes: ReadonlySet<number>,
 ): Promise<CasePlan[]> {
   const lignes = await db
@@ -22,8 +22,8 @@ export async function lireAuFilm(
     .from(planRefs)
     .where(and(eq(planRefs.assetId, asset.id), inArray(planRefs.planId, lignes.map((l) => l.planId))));
   const [brief] = await db.select({ contenu: briefs.contenu }).from(briefs).where(eq(briefs.projectId, projectId));
-  const personnages = (brief?.contenu as { personnages?: { nom?: string; voix?: string }[] } | undefined)?.personnages ?? [];
-  const enVoixOff = codesEnVoixOff(personnages, [asset.code]).has(asset.code);
+  const personnages = (brief?.contenu as { personnages?: { id?: string; voix?: string }[] } | undefined)?.personnages ?? [];
+  const enVoixOff = codesEnVoixOff(personnages, [asset]).has(asset.code);
   return calculerAuFilm(
     lignes.map((l, i) => ({ ...l, position: i + 1 })),
     refs,

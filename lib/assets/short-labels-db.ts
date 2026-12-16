@@ -12,8 +12,8 @@ async function briefDuProjet(db: Db, projectId: number): Promise<BriefContenu | 
   return b?.contenu as BriefContenu | undefined;
 }
 
-/** The label of an asset about to be created: from the brief entry whose name builds its code, otherwise its code made readable. */
-export async function libelleDeCreation(db: Db, projectId: number, asset: { code: string; type: string }): Promise<string> {
+/** The label of an asset about to be created: from the brief entry it is made from, otherwise its code made readable. */
+export async function libelleDeCreation(db: Db, projectId: number, asset: { code: string; type: string; briefEntreeId: string | null }): Promise<string> {
   return libelleDuBrief(await briefDuProjet(db, projectId), asset);
 }
 
@@ -21,7 +21,7 @@ export async function libelleDeCreation(db: Db, projectId: number, asset: { code
  * the user typed never moves; run at each worker start (nothing to do once caught up). Returns the number of assets labelled. */
 export async function remplirLibellesManquants(db: Db): Promise<number> {
   const vides = await db
-    .select({ id: assets.id, projectId: assets.projectId, code: assets.code, type: assets.type })
+    .select({ id: assets.id, projectId: assets.projectId, code: assets.code, type: assets.type, briefEntreeId: assets.briefEntreeId })
     .from(assets)
     .where(and(or(isNull(assets.label), eq(assets.label, "")), inArray(assets.type, [...TYPES_ASSET])));
   const briefsParProjet = new Map<number, BriefContenu | undefined>();

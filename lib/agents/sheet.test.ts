@@ -472,13 +472,14 @@ test("notes-entretien : les sections patchables reprennent EXACTEMENT les sous-s
   const notes = chargerSkill("notes-entretien").schema as unknown as { properties: { modifications: { properties: Record<string, unknown> }; sources: { items: { properties: { section: { enum: string[] } } } } } };
   const brief = SCHEMA_BRIEF as unknown as { properties: Record<string, unknown> };
   assert.deepEqual(Object.keys(notes.properties.modifications.properties).sort(), [...SECTIONS_PATCHABLES].sort());
-  // The notes get the brief's sub-schemas without what only the code writes: the `visuel` blocks and the roles of the colour charts.
+  // The notes get the brief's sub-schemas without what only the code writes: the entries' ids, the `visuel` blocks and the roles of the colour charts.
   const written = structuredClone(brief.properties) as Record<string, any>;
   for (const [section, sub] of [["personnages", "tenue"], ["lieux", "aspect"]] as const) {
     const item = written[section].items.properties;
     delete item.visuel;
     delete item[sub].properties.nuancier.items.properties.role;
   }
+  for (const section of ["personnages", "lieux", "elements"]) delete written[section].items.properties.id;
   for (const cle of SECTIONS_PATCHABLES) assert.deepEqual(notes.properties.modifications.properties[cle], written[cle], cle);
   assert.deepEqual([...notes.properties.sources.items.properties.section.enum].sort(), [...SECTIONS_PATCHABLES].sort(), "`fin` ne se dit que dans le champ de premier niveau");
 });

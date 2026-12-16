@@ -75,6 +75,8 @@ export type AssetDuRegistre = {
   description: string;
   existant: AssetCourant | null;
   descriptionVide?: boolean;
+  /** The brief entry the asset comes from: the created asset keeps its id (`assets.brief_entree_id`). */
+  briefEntreeId?: string | null;
 };
 
 export function depuisRegistreAsset(sortie: SortiePromptAsset, a: AssetDuRegistre): ChangementBrut[] {
@@ -98,6 +100,7 @@ export function depuisRegistreAsset(sortie: SortiePromptAsset, a: AssetDuRegistr
         description: a.description.trim(),
         promptGeneration: sortie.promptGeneration,
         methodeGeneration: "generation",
+        ...(a.briefEntreeId ? { briefEntreeId: a.briefEntreeId } : {}),
       },
       avertissements: avertissementsRemarques(sortie.remarques ?? []),
     },
@@ -560,11 +563,12 @@ export function depuisCorrectionPlan(sortie: SortieScenarioEpisode, plan: { uuid
   ];
 }
 
-/** The codes of the characters whose brief says the voice is a voice-over (thoughts, inner monologue): their `voix` says so plainly. */
-export function codesEnVoixOff(personnages: { nom?: string; voix?: string }[], codes: string[]): Set<string> {
+/** The codes of the character assets whose brief entry (the one whose id they keep) says the voice is a voice-over (thoughts, inner monologue):
+ * its `voix` says so plainly. */
+export function codesEnVoixOff(personnages: { id?: string; voix?: string }[], assets: { code: string; briefEntreeId: string | null }[]): Set<string> {
   const voixOff = /voix\s*off|pens[ée]e|monologue|int[ée]rieur|inner|voice-?over/i;
-  const noms = personnages.filter((p) => typeof p.nom === "string" && voixOff.test(p.voix ?? "")).map((p) => slugifyCode(p.nom!));
-  return new Set(codes.filter((c) => noms.includes(slugifyCode(c.includes("_") ? c.slice(c.indexOf("_") + 1) : c))));
+  const ids = new Set(personnages.filter((p) => typeof p.id === "string" && voixOff.test(p.voix ?? "")).map((p) => p.id));
+  return new Set(assets.filter((a) => a.briefEntreeId && ids.has(a.briefEntreeId)).map((a) => a.code));
 }
 
 /** "PROP_lettre" (prop type) → suffix "lettre": the prefix the model wrote is removed, the final code

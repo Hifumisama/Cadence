@@ -141,6 +141,10 @@
           "reconnaissable"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Set by the application, never by you: leave it out."
+          },
           "nom": {
             "type": "string"
           },
@@ -590,6 +594,10 @@
           "description"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Set by the application, never by you: leave it out."
+          },
           "nom": {
             "type": "string"
           },
@@ -788,6 +796,10 @@
           "description"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Set by the application, never by you: leave it out."
+          },
           "nom": {
             "type": "string",
             "description": "(French) Short name: « Le souffle de vent de Lina », « La lanterne de cuivre »."

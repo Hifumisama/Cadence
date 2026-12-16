@@ -35,7 +35,7 @@ export default async function BriefPage({ params }: { params: Promise<{ projectI
   // Once the registry is created, the characters and places live there: the brief shows its view, it no longer keeps an editable copy.
   const registre = (await getAllAssets(pid))
     .filter((a) => a.type === "personnage" || a.type === "decor")
-    .map((a) => ({ code: a.code, type: a.type as "personnage" | "decor", description: a.description ?? "", src: assetMediaSrc(a.fichier) }));
+    .map((a) => ({ code: a.code, type: a.type as "personnage" | "decor", briefEntreeId: a.briefEntreeId, description: a.description ?? "", src: assetMediaSrc(a.fichier) }));
   // « partiel » : no brief written, only the style and notes could have been set by hand.
   const redige = brief.statut !== "partiel";
   const styleVue = { ...(await vueStyle(brief.contenu.style, conception?.style.source === "bibliotheque" ? conception.style.styleId : null)), projectId: pid, reference: projet.styleReference };

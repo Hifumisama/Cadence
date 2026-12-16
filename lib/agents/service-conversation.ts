@@ -17,6 +17,8 @@ import { choixActif, selectionValide, formulerReponse } from "./choice";
 import { enregistrerFiche, ficheCourante } from "./sheet-db";
 import { choixGlobal, conceptionApresDecision, ficheApresDecision, messageDecision, normaliserCarteChangement, type CarteChangement, type ChoixChangement, type ChoixLigne } from "./chat-change";
 import { ecrireBrouillon, creerBriefPartiel, synchroniserClauseStyle } from "./brief-db";
+import { attachAssetsToBrief } from "./brief-asset-links-db";
+import { sectionWithEntryIds } from "./brief-entry-ids";
 import { estCleSection, sectionsFigees, sousSchemaSection, SCHEMA_BRIEF } from "./brief";
 import { informationsFormat } from "../projects/design";
 import { valider } from "../llm/validation";
@@ -361,16 +363,19 @@ export async function modifierChampBrief(projectId: number, section: string, val
   await db.transaction(async (tx) => {
     const [b] = await tx.select().from(briefs).where(eq(briefs.projectId, projectId));
     if (!b) throw new Error("Brief introuvable.");
+    const avant = (b.contenu as Record<string, unknown>)[section];
     await tx
       .update(briefs)
       .set({
-        contenu: { ...(b.contenu as Record<string, unknown>), [section]: valeur },
+        // The form sends the entries back with their id; one it lost (raw JSON edited) takes back the id of the entry it rewrites.
+        contenu: { ...(b.contenu as Record<string, unknown>), [section]: sectionWithEntryIds(section, valeur, avant) },
         statuts: { ...(b.statuts as Record<string, StatutChamp>), [section]: "fourni" },
         version: b.version + 1,
         updatedAt: new Date(),
       })
       .where(eq(briefs.id, b.id));
     await synchroniserClauseStyle(tx, projectId); // no effect on a draft: not yet the reference
+    await attachAssetsToBrief(tx, projectId); // an entry added for an asset made by hand
     // The film's title is the PROJECT's: correcting it in the brief renames the project (a single name, everywhere).
     if (section === "titre" && typeof valeur === "string" && valeur.trim()) await tx.update(projects).set({ nom: valeur.trim() }).where(eq(projects.id, projectId));
   });
