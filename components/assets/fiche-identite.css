@@ -1,0 +1,384 @@
+/* Fiche d'identité d'un personnage (ticket 05, maquette 2026-12-16) : « Au film » dans l'en-tête, fiche « apparence et jeu » sous l'atelier.
+   Limité au conteneur `.fa`. Or et écarlate pour les statuts seulement (périmé, en modification) ; le reste en encres neutres. */
+
+.fa .identite-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.fa .identite-resume .sep {
+  color: var(--ink-4);
+}
+
+/* ---------- Au film ---------- */
+.fa .fi-film {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fa .fi-film-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+}
+.fa .fi-titre-petit {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.fa .fi-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.fa .fi-legende > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fa .fi-puce {
+  display: inline-block;
+  width: 12px;
+  height: 6px;
+  border-radius: 2px;
+}
+.fa .fi-puce.ecran,
+.fa .fi-case.ecran {
+  background: var(--ink);
+  color: var(--ground);
+}
+.fa .fi-puce.voix_off,
+.fa .fi-case.voix_off {
+  background: #6c6878;
+  color: var(--ink);
+}
+.fa .fi-puce.absente,
+.fa .fi-case.absente {
+  background: var(--line);
+  color: var(--ink-4);
+}
+.fa .fi-frise {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
+}
+.fa .fi-case {
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.fa .fi-case.choisie {
+  border-color: var(--or-glow);
+}
+.fa .fi-case.perime {
+  border-style: dashed;
+  border-color: rgba(200, 16, 46, 0.7);
+}
+.fa .fi-case.perime.choisie {
+  border-color: var(--or-glow);
+}
+.fa .fi-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: 14px;
+}
+.fa .fi-detail-n {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.fa .fi-detail-titre {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.fa .fi-detail-titre:hover {
+  color: var(--or-glow);
+}
+.fa .fi-perime {
+  font-size: 12px;
+  color: var(--ecarlate-glow);
+}
+.fa .fi-delier {
+  margin-left: auto;
+  min-height: 32px;
+}
+.fa .fi-replique {
+  flex: 1 1 100%;
+  font-family: var(--font-brand);
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+/* ---------- Fiche · apparence et jeu ---------- */
+.fa .fi {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 36px;
+}
+.fa .fi-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+.fa .fi-titre {
+  font-family: var(--font-brand);
+  font-size: 30px;
+}
+.fa .fi-etat {
+  padding: 2px 10px;
+  border: 1px solid var(--or-soft);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--or-glow);
+}
+.fa .fi-modifier {
+  margin-left: auto;
+  min-height: 40px;
+}
+.fa .fi-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.fa .fi-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.fa fieldset.fi-carte legend {
+  padding: 0 6px;
+}
+.fa .fi-donnees {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.fa .fi-donnees dt {
+  color: var(--ink-3);
+}
+.fa .fi-donnees dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fa .fi-vide {
+  color: var(--ink-4);
+}
+.fa .fi-signe {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-brand);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.fa .fi-texte {
+  font-size: 14px;
+}
+.fa .fi-onglets {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.fa .fi-onglets button {
+  min-height: 36px;
+  margin-bottom: -1px;
+  padding: 0 12px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.fa .fi-onglets button.actif {
+  border-bottom-color: var(--or);
+  color: var(--ink);
+}
+.fa .fi-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.fa .fi-liste li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fa .fi-pastille {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ink-4);
+  border-radius: 2px;
+}
+.fa .fi-pastille.sans {
+  background: none;
+  border-style: dashed;
+}
+.fa .fi-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+.fa .fi-palette li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fa .fi-echantillon {
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.fa .fi-role {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.fa .fi-nom-couleur {
+  color: var(--ink-2);
+}
+
+/* ---------- Édition ---------- */
+.fa .fi-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fa .fi-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fa .fi-champ label,
+.fa .fi-etiquette {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.fa .fi-aide-champ {
+  color: var(--ink-4);
+}
+.fa .fi-deux {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.fa .fi-form .field {
+  width: 100%;
+  min-height: 40px;
+  background: var(--ground);
+  border-color: var(--line-strong);
+  border-radius: 4px;
+  font-size: 14px;
+}
+.fa .fi-form textarea.field {
+  resize: vertical;
+}
+.fa .fi-form .field:focus-visible {
+  outline: 2px solid var(--or);
+  outline-offset: 1px;
+}
+.fa .fi-palette-edition,
+.fa .fi-pieces {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fa .fi-palette-edition li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.fa .fi-pieces li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.fa .fi-palette-edition input[type="color"] {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  background: var(--ground);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.fa .fi-ajout {
+  align-self: flex-start;
+}
+.fa .fi-bandeau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--or-soft);
+  border-radius: var(--r);
+}
+.fa .fi-bandeau-texte {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.fa .fi-bandeau-texte strong {
+  font-weight: 500;
+  color: var(--or-glow);
+}
+.fa .fi-bandeau-aide {
+  color: var(--ink-3);
+}
+.fa .fi-bandeau-aide a {
+  color: var(--or-glow);
+}
+.fa .fi-bandeau .btn {
+  min-height: 44px;
+}
