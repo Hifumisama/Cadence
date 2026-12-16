@@ -4,6 +4,11 @@ import { notFound } from "next/navigation";
 import { getAssetsRegistre, getFirstEpisodeId, getProject } from "@/lib/queries";
 import { AtelierAsset } from "@/components/assets/AssetWorkshop";
 import { EnteteAsset, FicheProvider } from "@/components/assets/AssetSheet";
+import { AuFilm } from "@/components/assets/AuFilm";
+import { FicheIdentite } from "@/components/assets/FicheIdentite";
+import { lireAuFilm } from "@/lib/assets/appearances-db";
+import { NATURES } from "@/lib/assets/identity-sheet";
+import { lireFicheDeAsset } from "@/lib/assets/identity-sheet-db";
 import { getAssetsAvecImage, getGenerationsAsset, imageActuelle } from "@/lib/assets/queries-generations";
 import { Topbar } from "@/components/ui/Topbar";
 import { delierRef } from "@/app/assets/actions";
@@ -12,12 +17,16 @@ import { editionImposee } from "@/lib/assets/asset-state";
 import { Icone } from "@/components/ui/Icon";
 import "@/components/assets/fiche-asset.css";
 import "@/components/assets/fiche-asset-mise-en-page.css";
+import "@/components/assets/fiche-identite.css";
 
 export const dynamic = "force-dynamic";
 
 /** The sheet of an asset: the header (name, type, state, description, appearances) then the image workshop (large image,
  * instruction in French, attempt log). Each text is corrected on
- * click, in place. Mockup: docs/maquettes/fiche-asset.html. */
+ * click, in place. Mockup: docs/maquettes/fiche-asset.html.
+ *
+ * A character gets two more things (ticket 05): « Au film » in the header (one case per clip of the episode: on screen, voice-over, absent), and under
+ * the workshop the identity sheet read from its brief entry. Without a brief entry (an asset made by hand), the header keeps its editable description. */
 export default async function AssetDetailPage({
   params,
   searchParams,
@@ -34,7 +43,7 @@ export default async function AssetDetailPage({
   if (!noeud) notFound();
 
   const generations = await getGenerationsAsset(noeud.id);
-  const blocage = noeud.citations.length > 0 ? "Encore cité par une fiche de plan : délie-le d'abord (pastilles « Apparaît dans »)." : null;
+  const blocage = noeud.citations.length > 0 ? "Encore cité par une fiche de plan : délie-le d'abord (« Au film » ou pastilles « Apparaît dans »)." : null;
   const episodeBase = premierEpisodeId ? `/p/${pid}/e/${premierEpisodeId}` : `/p/${pid}`;
   const perimes = await getPlansPerimes({ assetId: noeud.id });
   const plansRendus = await nbPlansRendusCitant(noeud.id);
@@ -45,6 +54,9 @@ export default async function AssetDetailPage({
   const libellesParId = new Map(tous.map((a) => [a.id, libelleAsset(a)]));
   // A character or set state starts from its parent's image (lib/assets/asset-state.ts).
   const parentEtat = editionImposee(noeud) ? (tous.find((a) => a.id === noeud.deriveDeId) ?? null) : null;
+  const personnage = noeud.type === "personnage";
+  const fiche = personnage ? await lireFicheDeAsset(pid, noeud) : null;
+  const auFilm = personnage && premierEpisodeId ? await lireAuFilm(pid, premierEpisodeId, noeud, new Set(perimes.keys())) : null;
   const registreJoignable = (await getAssetsAvecImage(pid, noeud.id)).map((a) => ({ id: a.id, libelle: libellesParId.get(a.id) ?? a.code, src: a.src }));
 
   return (
@@ -94,8 +106,12 @@ export default async function AssetDetailPage({
               aImage={noeud.fichier != null}
               blocageSuppression={blocage}
               redirectTo={`/p/${pid}/assets`}
+              identite={fiche ? { age: fiche.age, sexe: fiche.sexe, nature: NATURES.find((n) => n.valeur === fiche.nature)?.libelle ?? "" } : null}
             >
-              {/* Appearances: the clips that cite this asset (unlink: one click, no confirmation) */}
+              {auFilm ? (
+                <AuFilm projectId={pid} cases={auFilm} />
+              ) : (
+              /* Appearances: the clips that cite this asset (unlink: one click, no confirmation) */
               <div className="apparus">
                 <span>Apparaît dans</span>
                 {noeud.citations.length > 0 ? (
@@ -125,9 +141,10 @@ export default async function AssetDetailPage({
                   <span className="aucun">Aucun plan ne l&rsquo;utilise encore.</span>
                 )}
               </div>
+              )}
             </EnteteAsset>
 
-            <div className="panneau">
+            <div className="panneau" id="atelier-asset">
               <AtelierAsset
                 assetId={noeud.id}
                 code={noeud.code}
@@ -144,6 +161,8 @@ export default async function AssetDetailPage({
                 parent={parentEtat ? { libelle: libelleAsset(parentEtat), src: imageActuelle(parentEtat)?.src ?? null } : null}
               />
             </div>
+
+            {fiche ? <FicheIdentite assetId={noeud.id} fiche={fiche} aImage={noeud.fichier != null} /> : null}
           </div>
         </FicheProvider>
       </main>

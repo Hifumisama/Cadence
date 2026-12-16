@@ -203,7 +203,7 @@ function NomAsset({ assetId, libelle }: { assetId: number; libelle: string }) {
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Header: type and identifier, name, status (computed), actions — all visible —, description, appearances.
+   Header: type and identifier, name, status (computed), actions — all visible —, description (or identity), appearances.
    --------------------------------------------------------------------------------------------------------------- */
 
 export function EnteteAsset({
@@ -218,10 +218,14 @@ export function EnteteAsset({
   aImage,
   blocageSuppression,
   redirectTo,
+  identite,
   children,
 }: {
   /** Rendered under the description (the appearances). */
   children?: React.ReactNode;
+  /** A character with a brief entry (ticket 05): age, gender and nature take the place of the description, which is then a derived copy (shown in the
+   * workshop). Absent: the header keeps its editable description. */
+  identite?: { age: string; sexe: string; nature: string } | null;
   projectId: number;
   assetId: number;
   code: string;
@@ -291,9 +295,20 @@ export function EnteteAsset({
         <div className="nom">
           <NomAsset assetId={assetId} libelle={libelle} />
         </div>
-        <div className="desc">
-          <BlocTexte assetId={assetId} champ="description" libelle="Description" valeur={description} nu vide="Aucune description. Clique pour en écrire une." />
-        </div>
+        {identite ? (
+          <p className="identite-resume" aria-label="Identité">
+            {[identite.age, identite.sexe, identite.nature].filter(Boolean).map((t, i) => (
+              <span key={i} className="identite-resume-item">
+                {i > 0 ? <span className="sep" aria-hidden="true">· </span> : null}
+                {t}
+              </span>
+            ))}
+          </p>
+        ) : (
+          <div className="desc">
+            <BlocTexte assetId={assetId} champ="description" libelle="Description" valeur={description} nu vide="Aucune description. Clique pour en écrire une." />
+          </div>
+        )}
       </div>
 
       <div className="etat-zone">
